@@ -1,0 +1,487 @@
+#!/usr/bin/env bash
+# Black Devin unified control plane CLI
+# Manages security posture, firewall modes, MAC randomization, isolated lab containers,
+# air-gapped KVM cyber range networking, auditing, and Timeshift snapshots.
+set -euo pipefail
+
+MODE_DIR="/var/lib/black-devin"
+MODE_FILE="${MODE_DIR}/mode"
+LAB_PREFIX="bd-lab-"
+LAB_HOME_BASE="${HOME}/.local/share/black-devin-labs"
+
+# Colors (disabled when stdout is not a tty)
+if [[ -t 1 ]]; then
+    C_CYAN='\033[1;36m'
+    C_GREEN='\033[1;32m'
+    C_YELLOW='\033[1;33m'
+    C_RED='\033[1;31m'
+    C_DIM='\033[0;37m'
+    C_RESET='\033[0m'
+else
+    C_CYAN='' C_GREEN='' C_YELLOW='' C_RED='' C_DIM='' C_RESET=''
+fi
+
+usage() {
+    cat <<'EOF'
+Black Devin Control Plane (black-devin-ctl)
+
+Usage:
+  black-devin-ctl status
+  black-devin-ctl mode <daily|lab|tor>
+  black-devin-ctl mac [status | refresh <iface>]
+  black-devin-ctl lab create <name> [--image kali|debian|ubuntu|alpine|<img_ref>] [--isolated]
+  black-devin-ctl lab enter <name>
+  black-devin-ctl lab list
+  black-devin-ctl lab destroy <name> [--purge]
+  black-devin-ctl net <status|start|stop>
+  black-devin-ctl audit
+  black-devin-ctl snapshot <create [comment] | list>
+  black-devin-ctl --help
+EOF
+}
+
+require_root() {
+    if [[ "${EUID}" -ne 0 ]]; then
+        echo -e "${C_RED}ERROR:${C_RESET} This command requires root privileges. Run with: sudo black-devin-ctl $*" >&2
+        exit 1
+    fi
+}
+
+badge_ok()   { printf "${C_GREEN}[OK]${C_RESET} %s\n" "$1"; }
+badge_warn() { printf "${C_YELLOW}[--]${C_RESET} %s\n" "$1"; }
+badge_off()  { printf "${C_RED}[OFF]${C_RESET} %s\n" "$1"; }
+
+cmd_status() {
+    local os_pretty="Unknown" build_profile="unknown" cur_mode="daily"
+    if [[ -f /etc/os-release ]]; then
+        os_pretty="$(. /etc/os-release && printf '%s' "${PRETTY_NAME:-Unknown}")"
+    fi
+    if [[ -f /etc/black-devin-build.conf ]]; then
+        build_profile="$(. /etc/black-devin-build.conf && printf '%s' "${PROFILE:-unknown}")"
+    fi
+    if [[ -f "${MODE_FILE}" ]]; then
+        cur_mode="$(cat "${MODE_FILE}" 2>/dev/null || echo daily)"
+    fi
+
+    echo -e "${C_CYAN}=== Black Devin System Status ===${C_RESET}"
+    echo "  OS:      ${os_pretty} (profile=${build_profile})"
+    echo "  Kernel:  $(uname -r)"
+    echo "  Mode:    ${cur_mode}"
+    echo
+
+    # UFW
+    if command -v ufw >/dev/null 2>&1; then
+        if [[ "${EUID}" -eq 0 ]]; then
+            local ufw_line
+            ufw_line="$(ufw status verbose 2>/dev/null | grep -E '^(Status:|Default:)' | tr '\n' ' ' || true)"
+            if [[ "$ufw_line" == *"active"* ]]; then
+                badge_ok "UFW: ${ufw_line}"
+            else
+                badge_off "UFW: ${ufw_line:-inactive}"
+            fi
+        elif systemctl is-enabled --quiet ufw.service 2>/dev/null; then
+            badge_ok "UFW: enabled (run with sudo for full rules)"
+        else
+            badge_warn "UFW: installed (run with sudo for live status)"
+        fi
+    else
+        badge_off "UFW: not installed"
+    fi
+
+    # AppArmor
+    if command -v aa-enabled >/dev/null 2>&1 && aa-enabled --quiet 2>/dev/null; then
+        local prof_cnt="?"
+        if [[ -r /sys/kernel/security/apparmor/profiles ]]; then
+            prof_cnt="$(wc -l < /sys/kernel/security/apparmor/profiles)"
+        fi
+        badge_ok "AppArmor: enabled (profiles=${prof_cnt})"
+    else
+        badge_off "AppArmor: disabled or unavailable"
+    fi
+
+    # systemd-resolved & DNS-over-TLS
+    if systemctl is-active --quiet systemd-resolved.service 2>/dev/null; then
+        local dot_cfg="default"
+        if [[ -f /etc/systemd/resolved.conf.d/10-black-devin-privacy.conf ]]; then
+            dot_cfg="$(grep -m1 '^DNSOverTLS=' /etc/systemd/resolved.conf.d/10-black-devin-privacy.conf | cut -d= -f2 || echo default)"
+        fi
+        badge_ok "DNS (systemd-resolved): active (DNSOverTLS=${dot_cfg})"
+    else
+        badge_off "DNS (systemd-resolved): inactive"
+    fi
+
+    # auditd
+    if systemctl is-active --quiet auditd.service 2>/dev/null; then
+        local rule_cnt=0
+        if [[ -d /etc/audit/rules.d ]]; then
+            rule_cnt="$(find /etc/audit/rules.d -maxdepth 1 -name '*.rules' 2>/dev/null | wc -l)"
+        fi
+        badge_ok "auditd: active (rule files=${rule_cnt})"
+    else
+        badge_warn "auditd: inactive or not installed"
+    fi
+
+    # zramswap
+    if command -v swapon >/dev/null 2>&1; then
+        local zram_info
+        zram_info="$(swapon --show=NAME,SIZE,USED --noheadings 2>/dev/null | grep -i zram | head -n1 || true)"
+        if [[ -n "$zram_info" ]]; then
+            badge_ok "zram swap: ${zram_info}"
+        else
+            badge_warn "zram swap: no active zram device"
+        fi
+    fi
+
+    # Tor & Avahi
+    local tor_state="inactive" avahi_state="inactive"
+    systemctl is-active --quiet tor.service 2>/dev/null && tor_state="active"
+    systemctl is-active --quiet avahi-daemon.service 2>/dev/null && avahi_state="active"
+    if [[ "$tor_state" == "active" ]]; then
+        badge_ok "Tor: active (127.0.0.1:9050)"
+    else
+        badge_warn "Tor: inactive (opt-in via: sudo black-devin-ctl mode tor)"
+    fi
+    if [[ "$avahi_state" == "active" ]]; then
+        badge_warn "Avahi mDNS: active (broadcasting hostname on LAN)"
+    else
+        badge_ok "Avahi mDNS: inactive (privacy preserved)"
+    fi
+
+    # Virtualization & Containers
+    echo
+    echo -e "${C_CYAN}=== Dev & Cyber Lab Stack ===${C_RESET}"
+    if [[ -e /dev/kvm ]]; then
+        badge_ok "KVM hardware virtualization: /dev/kvm available"
+    else
+        badge_warn "KVM: /dev/kvm not present (nested/software emulation)"
+    fi
+    if systemctl is-active --quiet libvirtd.service 2>/dev/null || systemctl is-active --quiet libvirtd.socket 2>/dev/null; then
+        badge_ok "libvirtd: active/socket-activated"
+    else
+        badge_warn "libvirtd: inactive or not installed"
+    fi
+    if command -v virsh >/dev/null 2>&1; then
+        local net_state
+        net_state="$(virsh net-info lab-isolated 2>/dev/null | awk -F: '/Active:/ {gsub(/ /,"",$2); print $2}' || echo unknown)"
+        badge_ok "KVM lab-isolated (10.99.0.0/24): ${net_state}"
+    fi
+    if command -v podman >/dev/null 2>&1; then
+        badge_ok "Podman: $(podman --version)"
+    else
+        badge_warn "Podman: not installed"
+    fi
+
+    # Network interfaces & MAC addresses
+    echo
+    echo -e "${C_CYAN}=== Network Interfaces & MACs ===${C_RESET}"
+    ip -br link show 2>/dev/null | awk '$1 != "lo" {printf "  %-16s %-10s %s\n", $1, $2, $3}' || true
+}
+
+cmd_mode() {
+    local target="${1:-}"
+    if [[ "$target" != "daily" && "$target" != "lab" && "$target" != "tor" ]]; then
+        echo "ERROR: Mode must be 'daily', 'lab', or 'tor'." >&2
+        exit 1
+    fi
+    require_root mode "$target"
+    mkdir -p "${MODE_DIR}"
+
+    case "$target" in
+        daily)
+            echo "==> Switching to 'daily' privacy mode..."
+            if command -v ufw >/dev/null 2>&1; then
+                ufw --force delete allow from 10.99.0.0/24 >/dev/null 2>&1 || true
+                ufw --force delete allow from 192.168.122.0/24 >/dev/null 2>&1 || true
+                ufw default deny incoming >/dev/null || true
+                ufw default allow outgoing >/dev/null || true
+                ufw --force enable >/dev/null || true
+            fi
+            if systemctl is-active --quiet tor.service 2>/dev/null; then
+                systemctl stop tor.service || true
+            fi
+            echo "daily" > "${MODE_FILE}"
+            badge_ok "Mode set to 'daily' (strict firewall, lab subnets closed, Tor stopped)."
+            ;;
+        lab)
+            echo "==> Switching to 'lab' cyber range mode..."
+            if command -v ufw >/dev/null 2>&1; then
+                ufw default deny incoming >/dev/null || true
+                ufw default allow outgoing >/dev/null || true
+                ufw allow from 10.99.0.0/24 comment 'black-devin-lab' >/dev/null || true
+                ufw allow from 192.168.122.0/24 comment 'black-devin-lab' >/dev/null || true
+                ufw --force enable >/dev/null || true
+            fi
+            echo "lab" > "${MODE_FILE}"
+            badge_ok "Mode set to 'lab' (external deny, local lab subnets 10.99.0.0/24 & 192.168.122.0/24 allowed)."
+            ;;
+        tor)
+            echo "==> Switching to 'tor' opt-in anonymity mode..."
+            if ! systemctl list-unit-files tor.service >/dev/null 2>&1; then
+                echo "ERROR: tor.service is not installed." >&2
+                exit 1
+            fi
+            systemctl start tor.service
+            local ready=0
+            for _ in $(seq 1 15); do
+                if ss -tln 2>/dev/null | grep -q ':9050 '; then
+                    ready=1
+                    break
+                fi
+                sleep 1
+            done
+            echo "tor" > "${MODE_FILE}"
+            if [[ "$ready" -eq 1 ]]; then
+                badge_ok "Tor SOCKS5 proxy listening on 127.0.0.1:9050."
+            else
+                badge_warn "Tor started; SOCKS port 9050 not listening yet (check: sudo journalctl -u tor)."
+            fi
+            echo "  Use: torsocks <cmd>   or   proxychains4 <cmd>"
+            ;;
+    esac
+}
+
+cmd_mac() {
+    local sub="${1:-status}"
+    shift || true
+    case "$sub" in
+        status)
+            ip -br link show 2>/dev/null | awk '$1 != "lo" {printf "  %-16s %-10s %s\n", $1, $2, $3}'
+            ;;
+        refresh)
+            local iface="${1:-}"
+            if [[ -z "$iface" ]]; then
+                echo "ERROR: Interface required (e.g. sudo black-devin-ctl mac refresh wlan0)." >&2
+                exit 1
+            fi
+            require_root mac refresh "$iface"
+            if ! command -v macchanger >/dev/null 2>&1; then
+                echo "ERROR: macchanger is not installed." >&2
+                exit 1
+            fi
+            ip link set dev "$iface" down
+            macchanger -r "$iface"
+            ip link set dev "$iface" up
+            badge_ok "Randomized MAC on ${iface}."
+            ;;
+        *)
+            echo "ERROR: Unknown mac subcommand '$sub'. Use: status | refresh <iface>" >&2
+            exit 1
+            ;;
+    esac
+}
+
+resolve_image() {
+    case "${1:-debian}" in
+        kali)   echo "docker.io/kalilinux/kali-rolling" ;;
+        debian) echo "docker.io/library/debian:trixie" ;;
+        ubuntu) echo "docker.io/library/ubuntu:24.04" ;;
+        alpine) echo "docker.io/library/alpine:latest" ;;
+        *)      echo "$1" ;;
+    esac
+}
+
+cmd_lab() {
+    local sub="${1:-list}"
+    shift || true
+    case "$sub" in
+        create)
+            local name="${1:-}"
+            shift || true
+            if [[ -z "$name" ]]; then
+                echo "ERROR: Lab name required (e.g. black-devin-ctl lab create triage --image alpine --isolated)." >&2
+                exit 1
+            fi
+            local img_arg="debian" isolated=0
+            while [[ $# -gt 0 ]]; do
+                case "$1" in
+                    --image)    img_arg="${2:-}"; shift 2 ;;
+                    --isolated) isolated=1; shift ;;
+                    *) echo "ERROR: Unknown lab create option: $1" >&2; exit 1 ;;
+                esac
+            done
+            local img
+            img="$(resolve_image "$img_arg")"
+            local cname="${LAB_PREFIX}${name}"
+            local ws="${LAB_HOME_BASE}/${name}"
+            mkdir -p "$ws"
+
+            if ! command -v podman >/dev/null 2>&1; then
+                echo "ERROR: podman is required for lab containers." >&2
+                exit 1
+            fi
+
+            if [[ "$isolated" -eq 1 ]]; then
+                echo "==> Creating air-gapped (--network=none) Podman lab '${cname}' from ${img}..."
+                podman create --name "$cname" \
+                    --hostname "$name" \
+                    --network=none \
+                    --security-opt no-new-privileges \
+                    -v "${ws}:/workspace:Z" \
+                    -w /workspace \
+                    -it "$img" /bin/sh
+                podman start "$cname" >/dev/null
+                badge_ok "Isolated lab '${name}' ready (workspace=${ws}, network=none)."
+            elif command -v distrobox >/dev/null 2>&1; then
+                echo "==> Creating Distrobox lab '${cname}' from ${img}..."
+                distrobox create --name "$cname" --image "$img" --home "$ws" --yes
+                badge_ok "Distrobox lab '${name}' ready (enter with: black-devin-ctl lab enter ${name})."
+            else
+                echo "==> Creating Podman lab '${cname}' from ${img}..."
+                podman create --name "$cname" \
+                    --hostname "$name" \
+                    -v "${ws}:/workspace:Z" \
+                    -w /workspace \
+                    -it "$img" /bin/sh
+                podman start "$cname" >/dev/null
+                badge_ok "Podman lab '${name}' ready (workspace=${ws})."
+            fi
+            ;;
+        enter)
+            local name="${1:-}"
+            if [[ -z "$name" ]]; then
+                echo "ERROR: Lab name required." >&2
+                exit 1
+            fi
+            local cname="${LAB_PREFIX}${name}"
+            if command -v distrobox >/dev/null 2>&1 && distrobox list --no-color 2>/dev/null | awk -F'|' '{gsub(/ /,"",$2); print $2}' | grep -qx "$cname"; then
+                exec distrobox enter "$cname"
+            fi
+            podman start "$cname" >/dev/null 2>&1 || true
+            if podman exec "$cname" sh -c 'command -v bash >/dev/null 2>&1' 2>/dev/null; then
+                exec podman exec -it "$cname" bash
+            else
+                exec podman exec -it "$cname" sh
+            fi
+            ;;
+        list)
+            if ! command -v podman >/dev/null 2>&1; then
+                echo "ERROR: podman is not installed." >&2
+                exit 1
+            fi
+            echo -e "${C_CYAN}=== Black Devin Lab Containers ===${C_RESET}"
+            podman ps -a --filter "name=^${LAB_PREFIX}" \
+                --format "table {{.Names}}\t{{.Status}}\t{{.Image}}\t{{.Networks}}"
+            ;;
+        destroy)
+            local name="${1:-}"
+            shift || true
+            if [[ -z "$name" ]]; then
+                echo "ERROR: Lab name required." >&2
+                exit 1
+            fi
+            local purge=0
+            if [[ "${1:-}" == "--purge" ]]; then
+                purge=1
+            fi
+            local cname="${LAB_PREFIX}${name}"
+            if command -v distrobox >/dev/null 2>&1 && distrobox list --no-color 2>/dev/null | awk -F'|' '{gsub(/ /,"",$2); print $2}' | grep -qx "$cname"; then
+                distrobox rm -f "$cname"
+            else
+                podman rm -f "$cname"
+            fi
+            if [[ "$purge" -eq 1 ]]; then
+                rm -rf "${LAB_HOME_BASE}/${name}"
+                badge_ok "Destroyed lab '${name}' and purged workspace."
+            else
+                badge_ok "Destroyed lab '${name}' (workspace preserved at ${LAB_HOME_BASE}/${name})."
+            fi
+            ;;
+        *)
+            echo "ERROR: Unknown lab subcommand '$sub'. Use: create | enter | list | destroy" >&2
+            exit 1
+            ;;
+    esac
+}
+
+cmd_net() {
+    local sub="${1:-status}"
+    if ! command -v virsh >/dev/null 2>&1; then
+        echo "ERROR: libvirt-clients (virsh) is not installed." >&2
+        exit 1
+    fi
+    case "$sub" in
+        status)
+            virsh net-list --all
+            ;;
+        start)
+            require_root net start
+            virsh net-start lab-isolated
+            badge_ok "Started air-gapped cyber range network 'lab-isolated' (10.99.0.0/24)."
+            ;;
+        stop)
+            require_root net stop
+            virsh net-destroy lab-isolated
+            badge_ok "Stopped cyber range network 'lab-isolated'."
+            ;;
+        *)
+            echo "ERROR: Unknown net subcommand '$sub'. Use: status | start | stop" >&2
+            exit 1
+            ;;
+    esac
+}
+
+cmd_audit() {
+    echo -e "${C_CYAN}=== Black Devin Security Audit ===${C_RESET}"
+    if command -v aa-status >/dev/null 2>&1 && [[ "${EUID}" -eq 0 ]]; then
+        echo "-- AppArmor --"
+        aa-status --enabled 2>/dev/null && echo "AppArmor enabled" || true
+        aa-status 2>/dev/null | head -n 10 || true
+    fi
+    if command -v ausearch >/dev/null 2>&1 && [[ "${EUID}" -eq 0 ]]; then
+        echo
+        echo "-- Recent auditd events (today, tail 15) --"
+        ausearch --start today 2>/dev/null | tail -n 15 || echo "(no events today)"
+    fi
+    if command -v lynis >/dev/null 2>&1; then
+        echo
+        echo "-- Lynis quick audit --"
+        if [[ "${EUID}" -eq 0 ]]; then
+            lynis audit system --quick
+        else
+            echo -e "${C_DIM}Run with sudo to execute full lynis & ausearch checks: sudo black-devin-ctl audit${C_RESET}"
+        fi
+    else
+        badge_warn "lynis is not installed (included in cyber/full profiles)."
+    fi
+}
+
+cmd_snapshot() {
+    local sub="${1:-list}"
+    shift || true
+    if ! command -v timeshift >/dev/null 2>&1; then
+        echo "ERROR: timeshift is not installed." >&2
+        exit 1
+    fi
+    require_root snapshot "$sub"
+    case "$sub" in
+        create)
+            local comment="${*:-black-devin-manual}"
+            timeshift --create --comments "$comment"
+            ;;
+        list)
+            timeshift --list
+            ;;
+        *)
+            echo "ERROR: Unknown snapshot subcommand '$sub'. Use: create [comment] | list" >&2
+            exit 1
+            ;;
+    esac
+}
+
+ACTION="${1:-status}"
+shift || true
+case "$ACTION" in
+    status)       cmd_status "$@" ;;
+    mode)         cmd_mode "$@" ;;
+    mac)          cmd_mac "$@" ;;
+    lab)          cmd_lab "$@" ;;
+    net)          cmd_net "$@" ;;
+    audit)        cmd_audit "$@" ;;
+    snapshot)     cmd_snapshot "$@" ;;
+    -h|--help|help)
+        usage ;;
+    *)
+        echo "ERROR: Unknown command '${ACTION}'." >&2
+        usage >&2
+        exit 1 ;;
+esac

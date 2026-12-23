@@ -143,7 +143,14 @@ chmod 644 /etc/skel/.gitconfig 2>/dev/null || true
 chmod 644 /etc/skel/.mozilla/firefox/profiles.ini 2>/dev/null || true
 chmod 644 /etc/skel/.mozilla/firefox/black-devin-lab/user.js 2>/dev/null || true
 chmod 644 /usr/share/applications/black-devin-firefox-lab.desktop 2>/dev/null || true
+chmod 644 /etc/bash_completion.d/black-devin 2>/dev/null || true
+chmod 644 /etc/libvirt/qemu/networks/lab-isolated.xml 2>/dev/null || true
 chmod 644 /etc/black-devin-build.conf 2>/dev/null || true
+
+# Initialize operational mode state for black-devin-ctl
+mkdir -p /var/lib/black-devin
+echo "daily" > /var/lib/black-devin/mode
+chmod 644 /var/lib/black-devin/mode
 
 chmod 755 /usr/local/bin/* 2>/dev/null || true
 chmod 755 /usr/local/sbin/* 2>/dev/null || true

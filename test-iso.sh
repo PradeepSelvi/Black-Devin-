@@ -168,17 +168,29 @@ PYEOF
         -cdrom "$ISO" -boot d -vga std -display none \
         -monitor "unix:${TEST_DIR}/uefi.mon,server,nowait" \
         -daemonize -pidfile "${TEST_DIR}/uefi.pid"
-    sleep 5
     python3 - "${TEST_DIR}/uefi.mon" "${TEST_DIR}/uefi-menu.ppm" <<'PYEOF'
-import socket, sys, time
+import os, socket, sys, time
 sock_path, out_ppm = sys.argv[1], sys.argv[2]
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 s.connect(sock_path)
-time.sleep(0.3)
-s.sendall(b"sendkey down\n")
-time.sleep(0.4)
-s.sendall(f"screendump {out_ppm}\n".encode())
-time.sleep(1.5)
+captured = False
+for t in range(1, 16):
+    time.sleep(1.0)
+    if t in (4, 6, 8):
+        s.sendall(b"sendkey down\n")
+    s.sendall(f"screendump {out_ppm}\n".encode())
+    time.sleep(0.3)
+    if os.path.isfile(out_ppm):
+        data = open(out_ppm, "rb").read()
+        if len(data) > 100000:
+            tail = data[-300000:]
+            cols = {tail[i:i+3] for i in range(0, len(tail) - 2, 300)}
+            if len(cols) >= 20:
+                captured = True
+                break
+if not captured:
+    s.sendall(f"screendump {out_ppm}\n".encode())
+    time.sleep(1.0)
 s.sendall(b"quit\n")
 s.close()
 PYEOF

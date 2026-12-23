@@ -59,6 +59,26 @@ sudo OS_HOSTNAME=my-host WIN_USER=prade ./build.sh
 - **`cyber` profile** ([config/profiles/cyber.list](config/profiles/cyber.list)): Non-root packet capture (`wireshark`, `tshark`), recon/pivoting (`masscan`, `socat`, `proxychains4`, `arp-scan`, `ngrep`), web/AppSec (`sqlmap`, `gobuster`, `ffuf`, `sslscan`, `whatweb`, `hydra`, `john`, `aircrack-ng`), reverse engineering (`gdb-multiarch`, `binwalk`, `elfutils`, `patchelf`, `nasm`, `checksec`, `python3-pwntools`), forensics/auditing (`yara`, `sleuthkit`, `foremost`, `exiftool`, `lynis`, `auditd`), and secrets (`keepassxc`, `age`).
 - **Dual Firefox ESR Profiles:** Default profile stays hardened for daily browsing; launch `firefox-lab` (or **Firefox Cyber Lab (Proxy :8080)** in the app menu) for an isolated `black-devin-lab` profile pre-wired to `127.0.0.1:8080`.
 
+## Control Plane & On-Demand Setup
+
+- **`black-devin-ctl`** — unified CLI for security posture, networking, labs, auditing, and snapshots:
+  ```bash
+  black-devin-ctl status                       # Security, DNS, auditd, zram, KVM, MAC summary
+  sudo black-devin-ctl mode daily|lab|tor      # Switch strict daily / lab subnet / opt-in Tor mode
+  sudo black-devin-ctl mac refresh wlan0       # Randomize MAC address on demand
+  black-devin-ctl lab create triage --image alpine --isolated  # Air-gapped (--network=none) Podman lab
+  black-devin-ctl lab create kali --image kali # Distrobox lab container
+  black-devin-ctl lab enter triage             # Enter lab container
+  sudo black-devin-ctl net start|stop|status   # Manage air-gapped KVM lab-isolated (10.99.0.0/24)
+  sudo black-devin-ctl audit                   # AppArmor, auditd events, Lynis quick audit
+  sudo black-devin-ctl snapshot create "pre-update"  # Timeshift snapshot (Btrfs @ / @home via Calamares)
+  ```
+- **`black-devin-setup`** — keep the ISO lean and install heavy toolchains on demand:
+  ```bash
+  black-devin-setup list
+  sudo black-devin-setup flathub vscodium rust go node docker mitmproxy ghidra burp zaproxy seclists
+  ```
+
 ## Test the ISO (QEMU)
 
 ```bash

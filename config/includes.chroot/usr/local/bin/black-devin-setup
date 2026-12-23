@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+# Black Devin on-demand heavy developer & cybersecurity toolchain installer
+# Keeps the base ISO lean while making IDEs, SDKs, RE suites, and wordlists one command away.
+set -euo pipefail
+
+TARGETS_LIST=(flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists)
+
+INVOKE_USER="${SUDO_USER:-${USER:-root}}"
+INVOKE_HOME="$(getent passwd "$INVOKE_USER" 2>/dev/null | cut -d: -f6 || echo "${HOME:-/root}")"
+
+require_root() {
+    if [[ "${EUID}" -ne 0 ]]; then
+        echo "ERROR: Please run with sudo: sudo black-devin-setup $*" >&2
+        exit 1
+    fi
+}
+
+is_installed() {
+    case "$1" in
+        flathub)   command -v flatpak >/dev/null 2>&1 && flatpak remotes 2>/dev/null | grep -qw flathub ;;
+        vscodium)  command -v codium >/dev/null 2>&1 ;;
+        vscode)    command -v code >/dev/null 2>&1 ;;
+        rust)      [[ -x "${INVOKE_HOME}/.cargo/bin/rustc" ]] || command -v rustc >/dev/null 2>&1 ;;
+        go)        command -v go >/dev/null 2>&1 ;;
+        node)      command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 ;;
+        docker)    command -v docker >/dev/null 2>&1 ;;
+        mitmproxy) [[ -x "${INVOKE_HOME}/.local/bin/mitmproxy" ]] || command -v mitmproxy >/dev/null 2>&1 ;;
+        ghidra)    [[ -x /usr/local/bin/ghidra ]] ;;
+        burp)      [[ -x /usr/local/bin/burpsuite ]] ;;
+        zaproxy)   command -v flatpak >/dev/null 2>&1 && flatpak list --app 2>/dev/null | grep -q org.zaproxy.ZAP ;;
+        seclists)  [[ -d /usr/share/seclists ]] ;;
+        *)         return 1 ;;
+    esac
+}
+
+describe() {
+    case "$1" in
+        flathub)   echo "Add Flathub remote for Flatpak GUI apps" ;;
+        vscodium)  echo "VSCodium open-source IDE (official signed APT repo)" ;;
+        vscode)    echo "Visual Studio Code IDE (official Microsoft APT repo)" ;;
+        rust)      echo "Rust toolchain via rustup (rustc, cargo) for ${INVOKE_USER}" ;;
+        go)        echo "Go compiler toolchain (golang-go)" ;;
+        node)      echo "Node.js + npm runtime" ;;
+        docker)    echo "Docker Engine + docker-compose" ;;
+        mitmproxy) echo "mitmproxy intercepting HTTP/HTTPS proxy (via pipx)" ;;
+        ghidra)    echo "NSA Ghidra reverse engineering suite (latest release)" ;;
+        burp)      echo "PortSwigger Burp Suite Community Edition" ;;
+        zaproxy)   echo "OWASP ZAP web security scanner (Flatpak)" ;;
+        seclists)  echo "SecLists wordlists collection (/usr/share/seclists)" ;;
+    esac
+}
+
+cmd_list() {
+    echo "Black Devin On-Demand Setup Modules (black-devin-setup)"
+    echo
+    for t in "${TARGETS_LIST[@]}"; do
+        local status="[available]"
+        if is_installed "$t"; then
+            status="[installed]"
+        fi
+        printf "  %-12s %-11s %s\n" "$t" "$status" "$(describe "$t")"
+    done
+    echo
+    echo "Usage: sudo black-devin-setup <module> [module2 ...]"
+}
+
+install_flathub() {
+    apt-get update && apt-get install -y flatpak
+    flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+}
+
+install_vscodium() {
+    apt-get update && apt-get install -y curl gpg
+    mkdir -p /etc/apt/keyrings
+    curl -fsSL https://gitlab.com/paulcarroty/vscodium-deb-rpm-repo/raw/master/pub.gpg \
+        | gpg --dearmor -o /etc/apt/keyrings/vscodium-archive-keyring.gpg --yes
+    cat > /etc/apt/sources.list.d/vscodium.list <<'EOF'
+deb [signed-by=/etc/apt/keyrings/vscodium-archive-keyring.gpg] https://download.vscodium.com/debs vscodium main
+EOF
+    apt-get update && apt-get install -y codium
+}
+
+install_vscode() {
+    apt-get update && apt-get install -y curl gpg
+    mkdir -p /etc/apt/keyrings
+    curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
+        | gpg --dearmor -o /etc/apt/keyrings/packages.microsoft.gpg --yes
+    cat > /etc/apt/sources.list.d/vscode.list <<'EOF'
+deb [arch=amd64 signed-by=/etc/apt/keyrings/packages.microsoft.gpg] https://packages.microsoft.com/repos/code stable main
+EOF
+    apt-get update && apt-get install -y code
+}
+
+install_rust() {
+    apt-get update && apt-get install -y curl build-essential
+    if [[ "$INVOKE_USER" != "root" ]]; then
+        su - "$INVOKE_USER" -c 'curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y'
+    else
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+    fi
+}
+
+install_go() {
+    apt-get update && apt-get install -y golang-go
+}
+
+install_node() {
+    apt-get update && apt-get install -y nodejs npm
+}
+
+install_docker() {
+    apt-get update && apt-get install -y docker.io docker-compose
+    systemctl enable --now docker.service || true
+    if [[ "$INVOKE_USER" != "root" ]] && id "$INVOKE_USER" >/dev/null 2>&1; then
+        usermod -aG docker "$INVOKE_USER" || true
+        echo "==> Added ${INVOKE_USER} to 'docker' group (re-login to apply)."
+    fi
+}
+
+install_mitmproxy() {
+    apt-get update && apt-get install -y pipx
+    if [[ "$INVOKE_USER" != "root" ]]; then
+        su - "$INVOKE_USER" -c 'pipx install mitmproxy && pipx ensurepath'
+    else
+        pipx install mitmproxy && pipx ensurepath
+    fi
+}
+
+install_ghidra() {
+    apt-get update && apt-get install -y default-jdk curl unzip jq
+    local dl_url tmp_zip
+    dl_url="$(curl -fsSL https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest \
+        | jq -r '.assets[] | select(.name | test("ghidra_.*_PUBLIC_.*\\.zip$")) | .browser_download_url' | head -n1)"
+    if [[ -z "$dl_url" || "$dl_url" == "null" ]]; then
+        echo "ERROR: Could not resolve latest Ghidra release URL." >&2
+        exit 1
+    fi
+    tmp_zip="$(mktemp /tmp/ghidra-XXXXXX.zip)"
+    echo "==> Downloading ${dl_url}..."
+    curl -fL "$dl_url" -o "$tmp_zip"
+    rm -rf /opt/ghidra
+    mkdir -p /opt/ghidra
+    unzip -q "$tmp_zip" -d /opt/ghidra
+    rm -f "$tmp_zip"
+    local ghidra_run
+    ghidra_run="$(find /opt/ghidra -maxdepth 2 -type f -name 'ghidraRun' | head -n1)"
+    cat > /usr/local/bin/ghidra <<EOF
+#!/bin/sh
+exec "${ghidra_run}" "\$@"
+EOF
+    chmod 755 /usr/local/bin/ghidra
+    cat > /usr/share/applications/ghidra.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Ghidra
+Comment=NSA Software Reverse Engineering Suite
+Exec=/usr/local/bin/ghidra
+Icon=utilities-terminal
+Terminal=false
+Categories=Development;Security;
+EOF
+    chmod 644 /usr/share/applications/ghidra.desktop
+    echo "==> Ghidra installed to /opt/ghidra (launcher: ghidra)."
+}
+
+install_burp() {
+    apt-get update && apt-get install -y default-jre curl
+    mkdir -p /opt/burpsuite
+    echo "==> Downloading latest Burp Suite Community JAR..."
+    curl -fL "https://portswigger-cdn.net/burp/releases/download?product=community&type=Jar" \
+        -o /opt/burpsuite/burpsuite_community.jar
+    cat > /usr/local/bin/burpsuite <<'EOF'
+#!/bin/sh
+exec java -jar /opt/burpsuite/burpsuite_community.jar "$@"
+EOF
+    chmod 755 /usr/local/bin/burpsuite
+    cat > /usr/share/applications/burpsuite.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Burp Suite Community
+Comment=Web Application Security Testing Proxy
+Exec=/usr/local/bin/burpsuite
+Icon=security-high
+Terminal=false
+Categories=Network;Security;
+EOF
+    chmod 644 /usr/share/applications/burpsuite.desktop
+    echo "==> Burp Suite Community installed (launcher: burpsuite)."
+}
+
+install_zaproxy() {
+    install_flathub
+    flatpak install -y flathub org.zaproxy.ZAP
+}
+
+install_seclists() {
+    apt-get update && apt-get install -y git
+    if [[ -d /usr/share/seclists/.git ]]; then
+        git -C /usr/share/seclists pull --ff-only
+    else
+        git clone --depth 1 https://github.com/danielmiessler/SecLists.git /usr/share/seclists
+    fi
+    echo "==> SecLists ready at /usr/share/seclists."
+}
+
+if [[ $# -eq 0 || "${1:-}" == "list" || "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    cmd_list
+    exit 0
+fi
+
+require_root "$@"
+
+for target in "$@"; do
+    case "$target" in
+        flathub)   install_flathub ;;
+        vscodium)  install_vscodium ;;
+        vscode)    install_vscode ;;
+        rust)      install_rust ;;
+        go)        install_go ;;
+        node)      install_node ;;
+        docker)    install_docker ;;
+        mitmproxy) install_mitmproxy ;;
+        ghidra)    install_ghidra ;;
+        burp)      install_burp ;;
+        zaproxy)   install_zaproxy ;;
+        seclists)  install_seclists ;;
+        *)
+            echo "ERROR: Unknown setup module '${target}'." >&2
+            cmd_list >&2
+            exit 1 ;;
+    esac
+done
