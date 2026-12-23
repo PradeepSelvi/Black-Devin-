@@ -12,6 +12,7 @@ OS_PUBLISHER="${OS_PUBLISHER:-PradeepKumar}"
 ISO_VOLUME="${ISO_VOLUME:-BLACK_DEVIN}"
 LIVE_USER="${LIVE_USER:-user}"
 DESKTOP="${DESKTOP:-xfce}"          # "xfce" or "cli"
+PROFILE="${PROFILE:-full}"          # "core", "dev", "cyber", or "full"
 DEBIAN_DIST="${DEBIAN_DIST:-trixie}"
 case "${DEBIAN_DIST}" in
     bookworm) DEFAULT_DEBIAN_VERSION="12" ;;
@@ -29,7 +30,13 @@ if [[ "$DESKTOP" != "xfce" && "$DESKTOP" != "cli" ]]; then
     exit 1
 fi
 
-echo "==> Configuring ${OS_NAME} (${DEBIAN_DIST}/${ARCH}, desktop=${DESKTOP})..."
+# Validate PROFILE option
+if [[ "$PROFILE" != "core" && "$PROFILE" != "dev" && "$PROFILE" != "cyber" && "$PROFILE" != "full" ]]; then
+    echo "ERROR: PROFILE must be 'core', 'dev', 'cyber', or 'full' (got: '$PROFILE')." >&2
+    exit 1
+fi
+
+echo "==> Configuring ${OS_NAME} (${DEBIAN_DIST}/${ARCH}, desktop=${DESKTOP}, profile=${PROFILE})..."
 
 # Ensure config directories exist
 mkdir -p config/package-lists config/hooks/normal config/includes.chroot
@@ -41,9 +48,21 @@ OS_HOSTNAME="${OS_HOSTNAME}"
 OS_PUBLISHER="${OS_PUBLISHER}"
 LIVE_USER="${LIVE_USER}"
 DESKTOP="${DESKTOP}"
+PROFILE="${PROFILE}"
 DEBIAN_DIST="${DEBIAN_DIST}"
 DEBIAN_VERSION="${DEBIAN_VERSION}"
 EOF
+
+# Toggle modular profile package lists cleanly
+rm -f config/package-lists/profile-dev.list.chroot config/package-lists/profile-cyber.list.chroot
+if [[ "$PROFILE" == "dev" || "$PROFILE" == "full" ]]; then
+    cp -f config/profiles/dev.list config/package-lists/profile-dev.list.chroot
+    echo "==> Enabled dev profile (config/package-lists/profile-dev.list.chroot)."
+fi
+if [[ "$PROFILE" == "cyber" || "$PROFILE" == "full" ]]; then
+    cp -f config/profiles/cyber.list config/package-lists/profile-cyber.list.chroot
+    echo "==> Enabled cyber profile (config/package-lists/profile-cyber.list.chroot)."
+fi
 
 # Toggle desktop package list cleanly based on DESKTOP=xfce vs DESKTOP=cli
 DESKTOP_LIST="config/package-lists/desktop.list.chroot"
@@ -119,4 +138,4 @@ if [[ -f config/hooks/normal/0100-custom-setup.hook.chroot ]]; then
     chmod +x config/hooks/normal/0100-custom-setup.hook.chroot
 fi
 
-echo "==> Configuration complete for ${OS_NAME} (hostname=${OS_HOSTNAME}, desktop=${DESKTOP})."
+echo "==> Configuration complete for ${OS_NAME} (hostname=${OS_HOSTNAME}, desktop=${DESKTOP}, profile=${PROFILE})."

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Firefox Cyber Lab (Proxy :8080)
+GenericName=AppSec Proxy Browser
+Comment=Launch isolated Firefox ESR profile proxied through 127.0.0.1:8080
+Exec=/usr/local/bin/firefox-lab %u
+Icon=firefox-esr
+Terminal=false
+Categories=Network;WebBrowser;Security;
+StartupNotify=true

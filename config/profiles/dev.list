@@ -1,0 +1,45 @@
+# Black Devin - Software Development Profile (Debian 13 trixie)
+
+# --- Rootless Containers & Reproducible Sandboxes ---
+podman
+podman-compose
+skopeo
+distrobox
+uidmap
+slirp4netns
+fuse-overlayfs
+
+# --- Virtualization (QEMU / KVM / Libvirt) ---
+qemu-system-x86
+qemu-utils
+libvirt-daemon-system
+libvirt-clients
+virt-manager
+ovmf
+bridge-utils
+
+# --- Build Systems, Debuggers, Profilers & DB Clients ---
+cmake
+ninja-build
+pkgconf
+gdb
+valgrind
+ltrace
+linux-perf
+python3-dev
+pipx
+shellcheck
+sqlite3
+postgresql-client
+redis-tools
+
+# --- Modern Developer CLI & Editor UX ---
+neovim
+zsh
+fzf
+bat
+eza
+btop
+git-delta
+httpie
+direnv

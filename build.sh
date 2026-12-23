@@ -78,6 +78,7 @@ chmod 755 build.sh configure.sh 2>/dev/null || true
 find config/hooks -type f -name '*.hook.*' -exec chmod 755 {} + 2>/dev/null || true
 chmod 755 config/includes.chroot/usr/local/bin/* 2>/dev/null || true
 chmod 755 config/includes.chroot/usr/local/sbin/* 2>/dev/null || true
+chmod 755 config/includes.chroot/lib/live/config/* 2>/dev/null || true
 chmod 755 config/includes.chroot/etc/skel/Desktop/*.desktop 2>/dev/null || true
 
 # Auto-purge cache if target Debian distribution changed (prevents mixed caches)

@@ -9,6 +9,7 @@ OS_HOSTNAME="black-devin"
 OS_PUBLISHER="PradeepKumar"
 LIVE_USER="user"
 DESKTOP="xfce"
+PROFILE="full"
 DEBIAN_DIST="trixie"
 DEBIAN_VERSION="13"
 if [[ -f /etc/black-devin-build.conf ]]; then
@@ -16,7 +17,7 @@ if [[ -f /etc/black-devin-build.conf ]]; then
     source /etc/black-devin-build.conf
 fi
 
-echo "==> [Black Devin hook] Applying system setup (hostname=${OS_HOSTNAME}, desktop=${DESKTOP})..."
+echo "==> [Black Devin hook] Applying system setup (hostname=${OS_HOSTNAME}, desktop=${DESKTOP}, profile=${PROFILE})..."
 
 # 1. Hostname & /etc/hosts (kept for chroot hygiene; live boot sets hostname via kernel cmdline)
 echo "${OS_HOSTNAME}" > /etc/hostname
@@ -72,6 +73,33 @@ if systemctl list-unit-files apparmor.service >/dev/null 2>&1; then
     systemctl enable apparmor.service || true
 fi
 systemctl enable zramswap.service tlp.service thermald.service fstrim.timer 2>/dev/null || true
+systemctl enable libvirtd.service auditd.service 2>/dev/null || true
+
+# 4b. Ensure non-root Wireshark capture capabilities & Calamares lab group defaults
+if dpkg -s wireshark-common >/dev/null 2>&1; then
+    echo "wireshark-common wireshark-common/install-setuid boolean true" | debconf-set-selections || true
+    DEBIAN_FRONTEND=noninteractive dpkg-reconfigure wireshark-common || true
+fi
+if [[ -f /etc/calamares/modules/users.conf ]]; then
+    python3 - <<'PYEOF'
+import grp, pathlib
+p = pathlib.Path("/etc/calamares/modules/users.conf")
+text = p.read_text(encoding="utf-8")
+add_groups = []
+for g in ("kvm", "libvirt", "wireshark"):
+    try:
+        grp.getgrnam(g)
+        if f"    - {g}" not in text:
+            add_groups.append(g)
+    except KeyError:
+        pass
+if add_groups and "    - bluetooth\n" in text:
+    extra = "".join(f"    - {g}\n" for g in add_groups)
+    text = text.replace("    - bluetooth\n", "    - bluetooth\n" + extra, 1)
+    p.write_text(text, encoding="utf-8")
+    print(f"==> [Black Devin hook] Added Calamares defaultGroups: {', '.join(add_groups)}")
+PYEOF
+fi
 
 # 5. Disable privacy-leaky / unexpected auto-start services
 # - avahi-daemon broadcasts hostname/mDNS on the LAN
@@ -110,10 +138,16 @@ chmod 644 /etc/xdg/xfce4/whiskermenu/defaults.rc 2>/dev/null || true
 chmod 644 /etc/xdg/xfce4/terminal/terminalrc 2>/dev/null || true
 chmod 644 /usr/share/pixmaps/black-devin-logo.png 2>/dev/null || true
 chmod 644 /boot/grub/themes/black-devin/* 2>/dev/null || true
+chmod 644 /etc/audit/rules.d/* 2>/dev/null || true
+chmod 644 /etc/skel/.gitconfig 2>/dev/null || true
+chmod 644 /etc/skel/.mozilla/firefox/profiles.ini 2>/dev/null || true
+chmod 644 /etc/skel/.mozilla/firefox/black-devin-lab/user.js 2>/dev/null || true
+chmod 644 /usr/share/applications/black-devin-firefox-lab.desktop 2>/dev/null || true
 chmod 644 /etc/black-devin-build.conf 2>/dev/null || true
 
 chmod 755 /usr/local/bin/* 2>/dev/null || true
 chmod 755 /usr/local/sbin/* 2>/dev/null || true
+chmod 755 /lib/live/config/9991-black-devin-groups 2>/dev/null || true
 chmod 755 /etc/skel/Desktop/install-black-devin.desktop 2>/dev/null || true
 
 # 8b. systemd-resolved's postinst converts /etc/resolv.conf into a dangling symlink

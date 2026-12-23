@@ -1,0 +1,45 @@
+# Black Devin - Cybersecurity Lab Profile (Debian 13 trixie)
+
+# --- Packet Capture, Recon & Network Pivoting ---
+wireshark
+tshark
+masscan
+netcat-openbsd
+socat
+bind9-dnsutils
+whois
+arp-scan
+mtr-tiny
+proxychains4
+ngrep
+
+# --- Web, AppSec & Credential Auditing ---
+sqlmap
+gobuster
+ffuf
+sslscan
+whatweb
+hydra
+john
+aircrack-ng
+
+# --- Reverse Engineering & Binary Analysis ---
+gdb-multiarch
+binwalk
+elfutils
+patchelf
+nasm
+checksec
+python3-capstone
+python3-pwntools
+
+# --- Forensics, Auditing & Secrets ---
+yara
+sleuthkit
+foremost
+libimage-exiftool-perl
+lynis
+auditd
+audispd-plugins
+keepassxc
+age

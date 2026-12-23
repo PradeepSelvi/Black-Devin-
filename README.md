@@ -43,9 +43,21 @@ sudo ./build.sh --purge
 # Minimal CLI-only image (no XFCE/LightDM/Calamares)
 sudo DESKTOP=cli ./build.sh
 
+# Modular build profiles (default: PROFILE=full)
+sudo PROFILE=core  ./build.sh   # Lightweight hardened desktop
+sudo PROFILE=dev   ./build.sh   # + Podman/Distrobox, QEMU/KVM, compilers, debuggers, modern CLI
+sudo PROFILE=cyber ./build.sh   # + Wireshark, recon/web/RE/forensics, auditd, Firefox Lab proxy
+sudo PROFILE=full  ./build.sh   # Dev + Cyber Lab combined
+
 # Custom hostname or Windows username
 sudo OS_HOSTNAME=my-host WIN_USER=prade ./build.sh
 ```
+
+## Modular Profiles (Dev & Cyber Lab)
+
+- **`dev` profile** ([config/profiles/dev.list](config/profiles/dev.list)): Rootless containers (`podman`, `podman-compose`, `skopeo`, `distrobox`), virtualization (`qemu-system-x86`, `libvirt-daemon-system`, `virt-manager`, `ovmf`), build/debug tools (`cmake`, `ninja-build`, `gdb`, `valgrind`, `ltrace`, `linux-perf`, `pipx`, `shellcheck`, DB clients), and modern CLI (`neovim`, `zsh`, `fzf`, `bat`, `eza`, `btop`, `git-delta`, `httpie`, `direnv`).
+- **`cyber` profile** ([config/profiles/cyber.list](config/profiles/cyber.list)): Non-root packet capture (`wireshark`, `tshark`), recon/pivoting (`masscan`, `socat`, `proxychains4`, `arp-scan`, `ngrep`), web/AppSec (`sqlmap`, `gobuster`, `ffuf`, `sslscan`, `whatweb`, `hydra`, `john`, `aircrack-ng`), reverse engineering (`gdb-multiarch`, `binwalk`, `elfutils`, `patchelf`, `nasm`, `checksec`, `python3-pwntools`), forensics/auditing (`yara`, `sleuthkit`, `foremost`, `exiftool`, `lynis`, `auditd`), and secrets (`keepassxc`, `age`).
+- **Dual Firefox ESR Profiles:** Default profile stays hardened for daily browsing; launch `firefox-lab` (or **Firefox Cyber Lab (Proxy :8080)** in the app menu) for an isolated `black-devin-lab` profile pre-wired to `127.0.0.1:8080`.
 
 ## Test the ISO (QEMU)
 

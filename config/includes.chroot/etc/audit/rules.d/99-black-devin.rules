@@ -1,0 +1,18 @@
+# Black Devin baseline auditd rules (non-locked so researchers can tune via sudo)
+
+# Identity & privilege escalation configuration
+-w /etc/passwd -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+-w /etc/sudoers -p wa -k privilege
+-w /etc/sudoers.d/ -p wa -k privilege
+
+# Kernel module loading & unloading
+-a always,exit -F arch=b64 -S init_module,finit_module,delete_module -k kernel_modules
+-a always,exit -F arch=b32 -S init_module,finit_module,delete_module -k kernel_modules
+
+# SSH & network resolver config changes
+-w /etc/ssh/sshd_config -p wa -k sshd
+-w /etc/hosts -p wa -k network_cfg
+-w /etc/resolv.conf -p wa -k network_cfg
