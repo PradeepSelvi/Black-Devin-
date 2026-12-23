@@ -1,0 +1,126 @@
+// Black Devin minimal Plymouth boot splash script
+
+Window.SetBackgroundTopColor(0.039, 0.059, 0.094);
+Window.SetBackgroundBottomColor(0.039, 0.059, 0.094);
+
+bg_image = Image("background.png");
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+
+scaled_bg = bg_image.Scale(screen_w, screen_h);
+bg_sprite = Sprite(scaled_bg);
+bg_sprite.SetZ(-100);
+bg_sprite.SetPosition(0, 0);
+
+// Minimal progress bar at the bottom
+progress_box.image = Image("progress_box.png");
+progress_box.sprite = Sprite(progress_box.image);
+progress_box.x = screen_w / 2 - progress_box.image.GetWidth() / 2;
+progress_box.y = screen_h * 0.80;
+progress_box.sprite.SetPosition(progress_box.x, progress_box.y, 1);
+
+progress_bar.original_image = Image("progress_bar.png");
+progress_bar.sprite = Sprite();
+progress_bar.x = progress_box.x;
+progress_bar.y = progress_box.y;
+progress_bar.sprite.SetPosition(progress_bar.x, progress_bar.y, 2);
+
+fun progress_callback(duration, progress) {
+    if (progress_bar.image.GetWidth() != Math.Int(progress_bar.original_image.GetWidth() * progress)) {
+        progress_bar.image = progress_bar.original_image.Scale(
+            Math.Max(1, Math.Int(progress_bar.original_image.GetWidth() * progress)),
+            progress_bar.original_image.GetHeight()
+        );
+        progress_bar.sprite.SetImage(progress_bar.image);
+    }
+}
+Plymouth.SetBootProgressFunction(progress_callback);
+
+// Message display
+message_sprite = Sprite();
+message_sprite.SetPosition(screen_w / 2, screen_h * 0.85, 10);
+
+fun display_message_callback(text) {
+    msg_img = Image.Text(text, 0.796, 0.835, 0.882);
+    message_sprite.SetImage(msg_img);
+    message_sprite.SetX(screen_w / 2 - msg_img.GetWidth() / 2);
+}
+Plymouth.SetMessageFunction(display_message_callback);
+
+// Password dialog support (e.g. LUKS decryption on installed systems)
+status = "normal";
+
+fun dialog_setup() {
+    local.box;
+    local.entry;
+    local.prompt_sprite;
+
+    entry.image = Image("entry.png");
+    entry.sprite = Sprite(entry.image);
+    entry.x = screen_w / 2 - entry.image.GetWidth() / 2;
+    entry.y = screen_h * 0.72;
+    entry.z = 10000;
+    entry.sprite.SetPosition(entry.x, entry.y, entry.z);
+
+    prompt_sprite = Sprite();
+    prompt_sprite.SetPosition(entry.x, entry.y - 24, entry.z);
+
+    global.dialog.entry = entry;
+    global.dialog.prompt_sprite = prompt_sprite;
+    global.dialog.bullet_image = Image("bullet.png");
+    global.dialog.bullets = [];
+    dialog_opacity(1);
+}
+
+fun dialog_opacity(opacity) {
+    dialog.entry.sprite.SetOpacity(opacity);
+    dialog.prompt_sprite.SetOpacity(opacity);
+    for (i = 0; dialog.bullets[i]; i++) {
+        dialog.bullets[i].sprite.SetOpacity(opacity);
+    }
+}
+
+fun display_normal_callback() {
+    global.status = "normal";
+    if (global.dialog) {
+        dialog_opacity(0);
+    }
+}
+
+fun display_password_callback(prompt, bullets) {
+    global.status = "password";
+    if (!global.dialog) {
+        dialog_setup();
+    } else {
+        dialog_opacity(1);
+    }
+
+    prompt_img = Image.Text(prompt, 0.886, 0.910, 0.941);
+    dialog.prompt_sprite.SetImage(prompt_img);
+    dialog.prompt_sprite.SetX(screen_w / 2 - prompt_img.GetWidth() / 2);
+
+    for (i = 0; dialog.bullets[i] || i < bullets; i++) {
+        if (!dialog.bullets[i]) {
+            dialog.bullets[i].sprite = Sprite(dialog.bullet_image);
+            dialog.bullets[i].x = dialog.entry.x + 12 + i * 14;
+            dialog.bullets[i].y = dialog.entry.y + dialog.entry.image.GetHeight() / 2 - dialog.bullet_image.GetHeight() / 2;
+            dialog.bullets[i].z = dialog.entry.z + 1;
+            dialog.bullets[i].sprite.SetPosition(dialog.bullets[i].x, dialog.bullets[i].y, dialog.bullets[i].z);
+        }
+        if (i < bullets && dialog.bullets[i].x < dialog.entry.x + dialog.entry.image.GetWidth() - 16) {
+            dialog.bullets[i].sprite.SetOpacity(1);
+        } else {
+            dialog.bullets[i].sprite.SetOpacity(0);
+        }
+    }
+}
+
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+
+// Quit callback
+fun quit_callback() {
+    progress_box.sprite.SetOpacity(0);
+    progress_bar.sprite.SetOpacity(0);
+}
+Plymouth.SetQuitFunction(quit_callback);

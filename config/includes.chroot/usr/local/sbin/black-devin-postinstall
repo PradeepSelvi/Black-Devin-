@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Black Devin Calamares post-install cleanup and APT configuration
+# Called from shellprocess@postinstall with @@ROOT@@ as $1 (dontChroot: true).
+set -euo pipefail
+
+ROOT="${1:-}"
+if [[ -z "$ROOT" || ! -d "$ROOT" ]]; then
+    echo "ERROR: Valid target root directory argument required (got: '${ROOT}')." >&2
+    exit 1
+fi
+
+RELEASE="trixie"
+if [[ -f "${ROOT}/etc/os-release" ]]; then
+    # shellcheck disable=SC1091
+    VER_CODENAME="$(. "${ROOT}/etc/os-release" && printf '%s' "${VERSION_CODENAME:-}")"
+    if [[ -n "$VER_CODENAME" ]]; then
+        RELEASE="$VER_CODENAME"
+    fi
+fi
+
+echo "==> [black-devin-postinstall] Writing clean APT sources.list (${RELEASE}: main contrib non-free-firmware)..."
+cat > "${ROOT}/etc/apt/sources.list" <<EOF
+# Black Devin - Debian ${RELEASE} APT sources
+deb http://deb.debian.org/debian ${RELEASE} main contrib non-free-firmware
+deb-src http://deb.debian.org/debian ${RELEASE} main contrib non-free-firmware
+
+deb http://deb.debian.org/debian ${RELEASE}-updates main contrib non-free-firmware
+deb-src http://deb.debian.org/debian ${RELEASE}-updates main contrib non-free-firmware
+
+deb http://security.debian.org/debian-security/ ${RELEASE}-security main contrib non-free-firmware
+deb-src http://security.debian.org/debian-security/ ${RELEASE}-security main contrib non-free-firmware
+
+# Backports allow installing newer packages when needed
+deb http://deb.debian.org/debian ${RELEASE}-backports main contrib non-free-firmware
+deb-src http://deb.debian.org/debian ${RELEASE}-backports main contrib non-free-firmware
+EOF
+
+echo "==> [black-devin-postinstall] Removing temporary offline pool and live-only artifacts..."
+rm -rf "${ROOT}/var/lib/black-devin-calamares-pool"
+rm -f "${ROOT}/etc/apt/sources.list.d/black-devin-local-pool.list"
+rm -f "${ROOT}/etc/skel/Desktop/install-black-devin.desktop"
+rm -f "${ROOT}/home/"*/Desktop/install-black-devin.desktop
+rm -f "${ROOT}/etc/sudoers.d/live"
+rm -f "${ROOT}/etc/sudoers.d/10-black-devin-sudo"
+
+echo "==> [black-devin-postinstall] Done."

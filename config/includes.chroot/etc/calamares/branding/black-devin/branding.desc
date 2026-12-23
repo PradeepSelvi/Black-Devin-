@@ -1,0 +1,39 @@
+---
+componentName:   black-devin
+welcomeStyleCalamares: true
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 800px,580px
+windowPlacement: center
+
+strings:
+    productName:         Black Devin
+    shortProductName:    Black Devin
+    version:             13 (trixie)
+    shortVersion:        13
+    versionedName:       Black Devin 13 (trixie)
+    shortVersionedName:  Black Devin 13
+    bootloaderEntryName: Black Devin
+    productUrl:          https://www.debian.org/
+    supportUrl:          https://www.debian.org/support
+    knownIssuesUrl:      https://www.debian.org/releases/trixie/
+    releaseNotesUrl:     https://www.debian.org/releases/trixie/releasenotes
+    donateUrl:           https://www.debian.org/donations
+
+sidebar: widget
+navigation: widget
+
+images:
+    productLogo:         "logo.png"
+    productIcon:         "logo.png"
+    productWelcome:      "welcome.png"
+
+slideshow:               "show.qml"
+
+style:
+    SidebarBackground:        "#0f172a"
+    SidebarText:              "#e2e8f0"
+    SidebarTextCurrent:       "#ffffff"
+    SidebarBackgroundCurrent: "#0e7490"
+
+slideshowAPI: 2

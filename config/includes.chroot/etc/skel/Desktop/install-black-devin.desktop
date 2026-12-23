@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install Black Devin
+GenericName=System Installer
+Comment=Install Black Devin to your computer
+Exec=/usr/local/bin/install-black-devin
+Icon=calamares
+Terminal=false
+Categories=System;
+StartupNotify=true

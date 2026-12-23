@@ -1,0 +1,51 @@
+desktop-image: "background.png"
+title-color: "#ffffff"
+title-font: "Unifont Regular 16"
+title-text: "Black Devin"
+message-font: "Unifont Regular 16"
+terminal-font: "Unifont Regular 16"
+
+# Help bar at the bottom
++ label {
+        top = 100%-50
+        left = 0
+        width = 100%
+        height = 20
+        text = "@KEYMAP_SHORT@"
+        align = "center"
+        color = "#94a3b8"
+        font = "Unifont Regular 16"
+}
+
+# Boot menu
++ boot_menu {
+        left = 10%
+        width = 80%
+        top = 68%
+        height = 32%-85
+        item_color = "#cbd5e1"
+        item_font = "Unifont Regular 16"
+        selected_item_color = "#ffffff"
+        selected_item_font = "Unifont Regular 16"
+        item_height = 22
+        item_padding = 4
+        item_spacing = 4
+        icon_width = 0
+        icon_height = 0
+        item_icon_space = 0
+}
+
+# Progress bar
++ progress_bar {
+        id = "__timeout__"
+        left = 15%
+        top = 100%-80
+        height = 14
+        width = 70%
+        font = "Unifont Regular 16"
+        text_color = "#ffffff"
+        fg_color = "#0e7490"
+        bg_color = "#1e293b"
+        border_color = "#38bdf8"
+        text = "@TIMEOUT_NOTIFICATION_LONG@"
+}

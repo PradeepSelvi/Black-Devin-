@@ -1,0 +1,35 @@
+{
+  "logo": {
+    "type": "file",
+    "source": "~/.config/fastfetch/black-devin-ascii.txt",
+    "color": {
+      "1": "cyan"
+    },
+    "padding": {
+      "right": 3
+    }
+  },
+  "display": {
+    "separator": ": "
+  },
+  "modules": [
+    "title",
+    "separator",
+    "os",
+    "host",
+    "kernel",
+    "uptime",
+    "packages",
+    "shell",
+    "display",
+    "de",
+    "wm",
+    "theme",
+    "terminal",
+    "cpu",
+    "gpu",
+    "memory",
+    "break",
+    "colors"
+  ]
+}

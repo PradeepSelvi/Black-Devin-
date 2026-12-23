@@ -1,0 +1,12 @@
+label live-@FLAVOUR@
+	menu label ^Boot Black Devin (@FLAVOUR@)
+	menu default
+	linux @LINUX@
+	initrd @INITRD@
+	append @APPEND_LIVE@
+
+label live-@FLAVOUR@-failsafe
+	menu label Boot Black Devin (@FLAVOUR@ safe mode)
+	linux @LINUX@
+	initrd @INITRD@
+	append @APPEND_LIVE_FAILSAFE@

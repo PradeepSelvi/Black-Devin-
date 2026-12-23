@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Black Devin
+Description=Minimal dark boot splash for Black Devin
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/black-devin
+ScriptFile=/usr/share/plymouth/themes/black-devin/black-devin.script

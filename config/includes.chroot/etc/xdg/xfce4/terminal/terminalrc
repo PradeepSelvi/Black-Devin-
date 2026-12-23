@@ -1,0 +1,10 @@
+[Configuration]
+FontName=JetBrains Mono 10
+FontUseSystem=FALSE
+ColorForeground=#e2e8f0
+ColorBackground=#0b1120
+ColorCursor=#38bdf8
+ColorPalette=#0f172a;#ef4444;#22c55e;#eab308;#38bdf8;#a855f7;#06b6d4;#cbd5e1;#475569;#f87171;#4ade80;#facc15;#7dd3fc;#c084fc;#22d3ee;#f8fafc
+ScrollingLines=10000
+MiscMenubarDefault=FALSE
+MiscDefaultGeometry=110x32

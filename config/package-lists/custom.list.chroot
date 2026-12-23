@@ -1,0 +1,95 @@
+# Black Devin (Debian 13 trixie) - Core & Power-User Package List
+# All packages verified against deb.debian.org trixie (main/contrib/non-free-firmware)
+
+# --- Live system & core boot essentials ---
+live-boot
+live-config
+live-config-systemd
+systemd-sysv
+sudo
+locales
+keyboard-configuration
+console-setup
+ca-certificates
+
+# --- Requested core packages ---
+git
+curl
+vim
+htop
+fastfetch
+network-manager
+firefox-esr
+python3
+build-essential
+
+# --- Kernel development & hardware support ---
+dkms
+pciutils
+usbutils
+dosfstools
+ntfs-3g
+exfatprogs
+cryptsetup
+lvm2
+parted
+
+# --- Targeted x86 desktop/laptop firmware & CPU microcode (non-free-firmware) ---
+firmware-linux-free
+firmware-misc-nonfree
+firmware-amd-graphics
+firmware-intel-graphics
+firmware-intel-sound
+firmware-sof-signed
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-brcm80211
+firmware-mediatek
+intel-microcode
+amd64-microcode
+
+# --- Privacy, anonymity & security ---
+ufw
+nftables
+apparmor
+apparmor-utils
+apparmor-profiles
+apparmor-profiles-extra
+systemd-resolved
+firejail
+wireguard-tools
+openvpn
+tor
+torsocks
+macchanger
+gnupg
+bleachbit
+mat2
+
+# --- Developer, network & system diagnostics ---
+openssh-client
+python3-pip
+python3-venv
+strace
+tcpdump
+nmap
+lsof
+tmux
+jq
+ripgrep
+fd-find
+unzip
+7zip
+rsync
+wget
+
+# --- Reliability, memory, power & maintenance ---
+zram-tools
+tlp
+thermald
+smartmontools
+nvme-cli
+ethtool
+unattended-upgrades
+needrestart

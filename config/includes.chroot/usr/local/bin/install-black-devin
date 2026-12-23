@@ -1,0 +1,43 @@
+#!/bin/sh
+# Black Devin Calamares launcher wrapper
+# Safely moves live-build's stale /etc/fstab aside while running Calamares,
+# enables HiDPI scaling for Calamares 3.2.x, and handles X11 root access.
+set -u
+
+FSTAB_MOVED=0
+XHOST_ADDED=0
+
+cleanup() {
+    if [ "$XHOST_ADDED" -eq 1 ] && command -v xhost >/dev/null 2>&1; then
+        xhost -si:localuser:root >/dev/null 2>&1 || true
+    fi
+    if [ "$FSTAB_MOVED" -eq 1 ] && [ -f /etc/fstab.orig.calamares ]; then
+        sudo mv /etc/fstab.orig.calamares /etc/fstab || true
+    fi
+}
+trap cleanup EXIT INT TERM
+
+if [ -f /etc/fstab ] && [ ! -e /etc/fstab.orig.calamares ]; then
+    if sudo mv /etc/fstab /etc/fstab.orig.calamares; then
+        FSTAB_MOVED=1
+    fi
+fi
+
+export QT_AUTO_SCREEN_SCALE_FACTOR=1
+
+if [ -n "${DISPLAY:-}" ] && command -v xhost >/dev/null 2>&1; then
+    if xhost +si:localuser:root >/dev/null 2>&1; then
+        XHOST_ADDED=1
+    fi
+fi
+
+exec_rc=0
+pkexec env \
+    DISPLAY="${DISPLAY:-:0}" \
+    XAUTHORITY="${XAUTHORITY:-}" \
+    WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
+    XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" \
+    QT_AUTO_SCREEN_SCALE_FACTOR=1 \
+    calamares || exec_rc=$?
+
+exit "$exec_rc"

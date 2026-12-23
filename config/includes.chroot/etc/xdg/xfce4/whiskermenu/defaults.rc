@@ -1,0 +1,7 @@
+button-title=Black Devin
+button-icon=/usr/share/pixmaps/black-devin-logo.png
+show-button-title=false
+show-button-icon=true
+view-mode=1
+favorites-in-recent=true
+command-switchuser=dm-tool switch-to-greeter

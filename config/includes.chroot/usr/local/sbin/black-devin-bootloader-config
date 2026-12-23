@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Black Devin offline-capable Calamares bootloader setup script
+# Called from shellprocess@bootloader_setup with @@ROOT@@ as $1 (dontChroot: true).
+set -euo pipefail
+
+ROOT="${1:-}"
+if [[ -z "$ROOT" || ! -d "$ROOT" ]]; then
+    echo "ERROR: Valid target root directory argument required (got: '${ROOT}')." >&2
+    exit 1
+fi
+
+POOL_DIR="/var/lib/black-devin-calamares-pool"
+TARGET_POOL="${ROOT}${POOL_DIR}"
+LOCAL_LIST="${ROOT}/etc/apt/sources.list.d/black-devin-local-pool.list"
+LOCAL_LIST_IN_CHROOT="/etc/apt/sources.list.d/black-devin-local-pool.list"
+
+cleanup() {
+    rm -f "$LOCAL_LIST" || true
+}
+trap cleanup EXIT
+
+# Detect whether target root is on LUKS encrypted storage
+ROOT_SRC="$(findmnt -n -o SOURCE "$ROOT" 2>/dev/null || mount | awk -v r="$ROOT" '$3 == r {print $1; exit}' || true)"
+PKGS=()
+if [[ "$ROOT_SRC" == /dev/mapper/luks* ]]; then
+    echo "==> [black-devin-bootloader-config] LUKS root detected (${ROOT_SRC}); enabling strict initramfs umask."
+    mkdir -p "${ROOT}/etc/initramfs-tools/conf.d"
+    echo "UMASK=0077" > "${ROOT}/etc/initramfs-tools/conf.d/initramfs-permissions"
+    PKGS+=(cryptsetup-initramfs cryptsetup keyutils)
+fi
+
+if [[ -d /sys/firmware/efi ]]; then
+    echo "==> [black-devin-bootloader-config] UEFI boot detected; selecting grub-efi-amd64 + Secure Boot shim."
+    PKGS+=(grub-efi-amd64 grub-efi-amd64-signed shim-signed efibootmgr os-prober)
+else
+    echo "==> [black-devin-bootloader-config] Legacy BIOS boot detected; selecting grub-pc."
+    PKGS+=(grub-pc os-prober)
+fi
+
+if [[ -d "$TARGET_POOL" && -f "${TARGET_POOL}/Packages" ]]; then
+    mkdir -p "${ROOT}/etc/apt/sources.list.d"
+    echo "deb [trusted=yes] file:${POOL_DIR} ./" > "$LOCAL_LIST"
+    echo "==> [black-devin-bootloader-config] Installing offline packages from ${POOL_DIR}: ${PKGS[*]}"
+    chroot "$ROOT" apt-get update \
+        -o "Dir::Etc::sourcelist=${LOCAL_LIST_IN_CHROOT}" \
+        -o "Dir::Etc::sourceparts=-" \
+        -o "APT::Get::List-Cleanup=0"
+    DEBIAN_FRONTEND=noninteractive chroot "$ROOT" apt-get install -y --no-install-recommends \
+        -o "Dir::Etc::sourcelist=${LOCAL_LIST_IN_CHROOT}" \
+        -o "Dir::Etc::sourceparts=-" \
+        "${PKGS[@]}"
+else
+    echo "WARNING: Offline Calamares pool not found at ${TARGET_POOL}; attempting normal apt install." >&2
+    DEBIAN_FRONTEND=noninteractive chroot "$ROOT" apt-get install -y --no-install-recommends "${PKGS[@]}"
+fi
+
+# Re-enable os-prober if /etc/default/grub exists
+if [[ -f "${ROOT}/etc/default/grub" ]]; then
+    if grep -q '^#GRUB_DISABLE_OS_PROBER=false' "${ROOT}/etc/default/grub"; then
+        sed -i 's/^#GRUB_DISABLE_OS_PROBER=false/GRUB_DISABLE_OS_PROBER=false/' "${ROOT}/etc/default/grub"
+    elif ! grep -q '^GRUB_DISABLE_OS_PROBER=' "${ROOT}/etc/default/grub"; then
+        echo 'GRUB_DISABLE_OS_PROBER=false' >> "${ROOT}/etc/default/grub"
+    fi
+fi
+
+# Update GRUB config if available
+if [[ -x "${ROOT}/usr/sbin/update-grub" ]]; then
+    chroot "$ROOT" /usr/sbin/update-grub || true
+fi
+
+echo "==> [black-devin-bootloader-config] Done."
