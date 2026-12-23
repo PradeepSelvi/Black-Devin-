@@ -1,10 +1,15 @@
 # Build outputs & large binaries
 *.iso
 *.iso.sha256
+*.sha256.asc
+*.sbom.cdx.json
+*.packages.txt
 *.zsync
 *.qcow2
 test-artifacts/
 build.log
+dist/
+config/packages.chroot/*.deb
 
 # live-build working directories
 .build/

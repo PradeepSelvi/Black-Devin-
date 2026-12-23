@@ -1,0 +1,47 @@
+name: Bug Report
+description: Report a build failure, boot issue, installer problem, or security bug
+title: "[Bug]: "
+labels: [ "bug" ]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue with **Black Devin**. Please include as much detail as possible so we can reproduce it.
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Build Profile
+      options:
+        - "full (default)"
+        - "core"
+        - "dev"
+        - "cyber"
+        - "DESKTOP=cli"
+    validations:
+      required: true
+  - type: dropdown
+    id: boot_mode
+    attributes:
+      label: Boot / Runtime Environment
+      options:
+        - "UEFI (hardware)"
+        - "UEFI Secure Boot (hardware)"
+        - "Legacy BIOS (hardware)"
+        - "QEMU (test-iso.sh)"
+        - "Calamares Installed System"
+        - "Build host (WSL / Linux)"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs / Output
+      description: Paste relevant lines from `build.log`, `black-devin-ctl status`, or serial boot logs.
+      render: shell

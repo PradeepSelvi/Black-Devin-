@@ -1,108 +1,179 @@
-# Black Devin — Custom Debian 13 (trixie) Live ISO
+# Black Devin
 
-Reproducible hybrid BIOS + UEFI bootable Live ISO project built with Debian `live-build` (no Cubic, no Snap).
+[![CI](https://github.com/PradeepSelvi/Black-Devin-/actions/workflows/ci.yml/badge.svg)](https://github.com/PradeepSelvi/Black-Devin-/actions/workflows/ci.yml)
+[![Debian 13](https://img.shields.io/badge/Debian-13%20(trixie)-A81D33?logo=debian&logoColor=white)](https://www.debian.org/)
+[![Linux 6.12 LTS](https://img.shields.io/badge/Kernel-6.12%20LTS-FCC624?logo=linux&logoColor=black)](https://kernel.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-0e7490.svg)](LICENSE)
 
-- **Base OS:** Debian 13 (`trixie`, `amd64`, Linux 6.12 LTS)
-- **Branding:** Black Devin by PradeepKumar (GRUB, Syslinux, Plymouth, LightDM, XFCE 4.20, Calamares 3.3, `fastfetch`)
-- **Default Hostname:** `black-devin` (override with `OS_HOSTNAME=...`)
-- **Desktop:** Curated XFCE 4.20 + LightDM + offline-capable Calamares 3.3 installer (toggle to CLI-only with `DESKTOP=cli`)
-- **Archives:** `main`, `contrib`, `non-free-firmware`
+**Black Devin** is a reproducible, privacy-hardened **Debian 13 (`trixie`)** hybrid BIOS + UEFI Live & Installable OS built for **software development** and **cybersecurity labs** — engineered with Debian `live-build`, zero Snap, offline-capable Calamares 3.3 installation, modular profiles, and a unified CLI control plane.
 
-## Prerequisites (inside Ubuntu WSL)
+---
 
-Install `live-build` and supporting tools once:
+## Architecture Overview
+
+```mermaid
+flowchart LR
+    A["configure.sh<br/>(PROFILE / DESKTOP / DIST)"] --> B["scripts/build-deb.sh<br/>(black-devin-base.deb)"]
+    A --> C["live-build<br/>(Debian 13 trixie)"]
+    B --> C
+    C --> D["Hybrid BIOS + UEFI ISO<br/>(Syslinux + GRUB + Plymouth)"]
+    C --> E["Release Artifacts<br/>(SHA256 + CycloneDX SBOM + Manifest + GPG)"]
+    D --> F["test-iso.sh<br/>(QEMU SeaBIOS / OVMF / Secure Boot / Serial)"]
+```
+
+---
+
+## Highlights
+
+- **Modern Base OS:** Debian 13 (`trixie`, `amd64`), **Linux 6.12 LTS**, **XFCE 4.20**, **PipeWire 1.4**, **Calamares 3.3**, `fastfetch`, `7zip`, and targeted x86 GPU/Wi-Fi/audio firmware + Intel/AMD CPU microcode.
+- **End-to-End Dark Branding:** Custom Syslinux BIOS menu, GRUB UEFI menu, installed-system GRUB2 theme, Plymouth boot splash (with LUKS prompt), LightDM greeter, `Arc-Dark` + `Papirus-Dark`, `JetBrains Mono 10`, single-bar 32px XFCE top panel with Whisker Menu, and dark slate/cyan developer terminal.
+- **Offline-Capable Installer:** Branded Calamares 3.3 with a bundled 14-`.deb` offline APT pool (`/var/lib/black-devin-calamares-pool`) for BIOS, UEFI, Secure Boot (`shim-signed`), and LUKS installs, plus Btrfs `@` / `@home` (`compress=zstd:1`) subvolumes for **Timeshift** snapshots.
+- **Privacy & Kernel Hardening:** AppArmor + extra profiles, default-deny UFW, `systemd-resolved` DNS-over-TLS (`opportunistic`, Quad9 fallback, no LLMNR/mDNS), NetworkManager MAC randomization, IPv6 privacy extensions, hardened `sysctl`, `auditd` baseline rules, Firefox ESR privacy policies, `avahi-daemon` & `tor` disabled at boot, and live-only passwordless `sudo`.
+- **Reliability:** `zram-tools` (`zstd`, 50%), `tlp`, `thermald`, `smartmontools`, `nvme-cli`, `unattended-upgrades`, and `needrestart`.
+- **Supply Chain & Packaging:** Versioned `black-devin-base_*.deb` package (with `conffiles`), `/etc/black-devin-release`, package manifest, **CycloneDX 1.5 JSON SBOM**, portable SHA256 checksums, and optional GPG detached signatures.
+
+---
+
+## Build Profiles
+
+| Profile | Included Stack | Use Case |
+| --- | --- | --- |
+| `core` | Hardened XFCE 4.20 desktop, privacy/DNS/firewall, `zram`, `tlp`, `timeshift`, `flatpak`, offline Calamares | Lean everyday privacy workstation |
+| `dev` | `core` + rootless **Podman/Distrobox**, **QEMU/KVM/libvirt/virt-manager**, `cmake`/`ninja`/`gdb`/`valgrind`/`linux-perf`, DB clients, `neovim`/`zsh`/`fzf`/`bat`/`eza`/`btop`/`git-delta`/`httpie`/`direnv` | Software & systems engineering |
+| `cyber` | `core` + non-root **Wireshark/tshark**, `masscan`/`socat`/`proxychains4`, `sqlmap`/`gobuster`/`ffuf`/`sslscan`/`whatweb`/`hydra`/`john`/`aircrack-ng`, `gdb-multiarch`/`binwalk`/`checksec`/`pwntools`, `yara`/`sleuthkit`/`exiftool`/`lynis`/`auditd`, `keepassxc`/`age`, **Firefox Cyber Lab** proxy profile | Penetration testing, RE & forensics labs |
+| `full` *(default)* | `core` + `dev` + `cyber` (**~2.12 GiB ISO**) | Complete Dev & Cybersecurity Lab OS |
+
+---
+
+## Prerequisites & Build (Linux or Ubuntu WSL2)
+
+Install build dependencies once:
 
 ```bash
 sudo apt-get update && sudo apt-get install -y \
   live-build debootstrap xorriso squashfs-tools isolinux \
-  syslinux-utils grub-efi-amd64-bin grub-pc-bin dosfstools mtools rsync
+  syslinux-utils grub-efi-amd64-bin grub-pc-bin dosfstools \
+  mtools rsync dpkg qemu-system-x86 qemu-utils ovmf
 ```
 
-## Build the ISO
-
-From the project directory in Ubuntu WSL:
+Build the ISO:
 
 ```bash
-cd "/mnt/c/Users/prade/Music/Custom ISO"
-sudo ./build.sh
+sudo ./build.sh                       # Default: Debian 13 (trixie), PROFILE=full, XFCE
+sudo ./build.sh --purge               # Full clean rebuild including APT/debootstrap cache
+sudo PROFILE=dev ./build.sh           # Dev-only image
+sudo PROFILE=cyber ./build.sh         # Cyber Lab-only image
+sudo DESKTOP=cli PROFILE=core ./build.sh  # Minimal headless CLI image
+sudo GPG_KEY_ID=<KEY> ./build.sh      # Also emit detached GPG signature (.sha256.asc)
 ```
 
-`build.sh` automatically:
-1. Stages the build on native Linux ext4 (`/var/tmp/black-devin-build`) when run from `/mnt/*`, normalizing NTFS file permissions via `rsync --chmod`.
-2. Runs `lb clean` (preserving `cache/` for faster rebuilds; automatically purges when `DEBIAN_DIST` changes, or pass `--purge` to wipe manually) and `configure.sh`.
-3. Runs `lb build 2>&1 | tee build.log`.
-4. Verifies the `.iso` exists, generates a portable basename-only `.sha256`, and validates it after copying back.
-5. Copies the `.iso` and `.sha256` to this directory and `/mnt/c/Users/prade/Downloads/`.
+`build.sh` automatically stages builds on native ext4 (`/var/tmp/black-devin-build`) when invoked from `/mnt/*`, normalizes NTFS permissions, builds `black-devin-base_*.deb` into `config/packages.chroot/`, preserves APT cache between rebuilds (auto-purging if `DEBIAN_DIST` changes), verifies the portable SHA256 checksum, and exports:
+- `live-image-amd64.hybrid.iso`
+- `live-image-amd64.hybrid.iso.sha256`
+- `live-image-amd64.hybrid.iso.packages.txt`
+- `live-image-amd64.hybrid.iso.sbom.cdx.json` (CycloneDX 1.5)
+- `live-image-amd64.hybrid.iso.sha256.asc` (when `GPG_KEY_ID` is set)
 
-### Build Variants
+---
+
+## Testing with QEMU (`test-iso.sh`)
 
 ```bash
-# Full clean rebuild including APT/debootstrap cache
-sudo ./build.sh --purge
-
-# Minimal CLI-only image (no XFCE/LightDM/Calamares)
-sudo DESKTOP=cli ./build.sh
-
-# Modular build profiles (default: PROFILE=full)
-sudo PROFILE=core  ./build.sh   # Lightweight hardened desktop
-sudo PROFILE=dev   ./build.sh   # + Podman/Distrobox, QEMU/KVM, compilers, debuggers, modern CLI
-sudo PROFILE=cyber ./build.sh   # + Wireshark, recon/web/RE/forensics, auditd, Firefox Lab proxy
-sudo PROFILE=full  ./build.sh   # Dev + Cyber Lab combined
-
-# Custom hostname or Windows username
-sudo OS_HOSTNAME=my-host WIN_USER=prade ./build.sh
+sudo ./test-iso.sh smoke                          # Headless BIOS + UEFI screenshots + serial Live OS boot
+sudo ./test-iso.sh bios                           # Interactive Legacy BIOS (SeaBIOS)
+sudo ./test-iso.sh uefi --disk ./install.qcow2    # Interactive UEFI + 20G virtual disk for Calamares tests
+sudo ./test-iso.sh secureboot                     # Verify UEFI Secure Boot (OVMF MS keys + shim-signed)
 ```
 
-## Modular Profiles (Dev & Cyber Lab)
+---
 
-- **`dev` profile** ([config/profiles/dev.list](config/profiles/dev.list)): Rootless containers (`podman`, `podman-compose`, `skopeo`, `distrobox`), virtualization (`qemu-system-x86`, `libvirt-daemon-system`, `virt-manager`, `ovmf`), build/debug tools (`cmake`, `ninja-build`, `gdb`, `valgrind`, `ltrace`, `linux-perf`, `pipx`, `shellcheck`, DB clients), and modern CLI (`neovim`, `zsh`, `fzf`, `bat`, `eza`, `btop`, `git-delta`, `httpie`, `direnv`).
-- **`cyber` profile** ([config/profiles/cyber.list](config/profiles/cyber.list)): Non-root packet capture (`wireshark`, `tshark`), recon/pivoting (`masscan`, `socat`, `proxychains4`, `arp-scan`, `ngrep`), web/AppSec (`sqlmap`, `gobuster`, `ffuf`, `sslscan`, `whatweb`, `hydra`, `john`, `aircrack-ng`), reverse engineering (`gdb-multiarch`, `binwalk`, `elfutils`, `patchelf`, `nasm`, `checksec`, `python3-pwntools`), forensics/auditing (`yara`, `sleuthkit`, `foremost`, `exiftool`, `lynis`, `auditd`), and secrets (`keepassxc`, `age`).
-- **Dual Firefox ESR Profiles:** Default profile stays hardened for daily browsing; launch `firefox-lab` (or **Firefox Cyber Lab (Proxy :8080)** in the app menu) for an isolated `black-devin-lab` profile pre-wired to `127.0.0.1:8080`.
-
-## Control Plane & On-Demand Setup
-
-- **`black-devin-ctl`** — unified CLI for security posture, networking, labs, auditing, and snapshots:
-  ```bash
-  black-devin-ctl status                       # Security, DNS, auditd, zram, KVM, MAC summary
-  sudo black-devin-ctl mode daily|lab|tor      # Switch strict daily / lab subnet / opt-in Tor mode
-  sudo black-devin-ctl mac refresh wlan0       # Randomize MAC address on demand
-  black-devin-ctl lab create triage --image alpine --isolated  # Air-gapped (--network=none) Podman lab
-  black-devin-ctl lab create kali --image kali # Distrobox lab container
-  black-devin-ctl lab enter triage             # Enter lab container
-  sudo black-devin-ctl net start|stop|status   # Manage air-gapped KVM lab-isolated (10.99.0.0/24)
-  sudo black-devin-ctl audit                   # AppArmor, auditd events, Lynis quick audit
-  sudo black-devin-ctl snapshot create "pre-update"  # Timeshift snapshot (Btrfs @ / @home via Calamares)
-  ```
-- **`black-devin-setup`** — keep the ISO lean and install heavy toolchains on demand:
-  ```bash
-  black-devin-setup list
-  sudo black-devin-setup flathub vscodium rust go node docker mitmproxy ghidra burp zaproxy seclists
-  ```
-
-## Test the ISO (QEMU)
+## Control Plane (`black-devin-ctl`) & On-Demand Setup (`black-devin-setup`)
 
 ```bash
-# Automated headless smoke test (BIOS menu + UEFI menu + serial Live OS boot)
-sudo ./test-iso.sh smoke
+# System & security status dashboard
+black-devin-ctl status
 
-# Interactive boot tests (with optional 20G virtual disk for Calamares install tests)
-sudo ./test-iso.sh bios
-sudo ./test-iso.sh uefi --disk ./test-install.qcow2
-sudo ./test-iso.sh secureboot
+# Switch operational firewall/network mode
+sudo black-devin-ctl mode daily      # Strict firewall, lab subnets closed, Tor stopped
+sudo black-devin-ctl mode lab        # External deny, lab subnets (10.99.0.0/24, 192.168.122.0/24) allowed
+sudo black-devin-ctl mode tor        # Start opt-in Tor SOCKS5 proxy (127.0.0.1:9050)
+
+# Disposable Podman / Distrobox lab containers
+black-devin-ctl lab create triage --image alpine --isolated   # Air-gapped (--network=none)
+black-devin-ctl lab create kali --image kali                  # Distrobox Kali container
+black-devin-ctl lab enter triage
+black-devin-ctl lab list
+black-devin-ctl lab destroy triage [--purge]
+
+# On-demand air-gapped KVM cyber range network (10.99.0.0/24, no internet forward)
+sudo black-devin-ctl net start|stop|status
+
+# MAC randomization, security audit & Timeshift snapshots
+sudo black-devin-ctl mac refresh wlan0
+sudo black-devin-ctl audit
+sudo black-devin-ctl snapshot create "pre-upgrade"
+
+# Dual Firefox ESR profiles
+firefox-esr   # Hardened daily browsing (default-esr)
+firefox-lab   # Isolated AppSec proxy profile (127.0.0.1:8080)
+
+# Install heavy optional toolchains on demand
+black-devin-setup list
+sudo black-devin-setup flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists
 ```
 
-## Installer (Offline-Capable Calamares)
+---
 
-- Branded **Black Devin** Calamares installer launched via `/usr/local/bin/install-black-devin` (handles live-build's stale `/etc/fstab` safely, HiDPI scaling, and X11 access).
-- Bundles a local offline APT pool (`/var/lib/black-devin-calamares-pool`) containing `grub-pc`, `grub-efi-amd64`, `grub-efi-amd64-signed`, `shim-signed`, `efibootmgr`, `os-prober`, `cryptsetup-initramfs`, and `keyutils` so BIOS, UEFI, Secure Boot, and LUKS installs work completely offline.
-- Post-install cleanup writes clean `main contrib non-free-firmware` APT sources, removes the temporary offline pool, removes the live installer shortcut, and ensures no live `NOPASSWD` sudoers drop-in leaks to the installed system.
+## USB Persistence Setup
 
-## Privacy, Security & Kernel Defaults
+Both BIOS and UEFI boot menus include **`Boot Black Devin (amd64 persistent USB)`** (`persistence` kernel parameter). To enable persistence on a USB drive written with the ISO:
 
-- **Sudo model:** Live sessions get passwordless `sudo` strictly via Debian `live-config` (`/etc/sudoers.d/live`). Installed systems keep standard password-authenticated `sudo` (`%sudo ALL=(ALL:ALL) ALL`).
-- **MAC & Kernel Hardening:** Boots with `apparmor=1 security=apparmor`, includes `apparmor-profiles` and `apparmor-profiles-extra`, plus `kernel.kptr_restrict=2`, `kernel.unprivileged_bpf_disabled=1`, `kernel.yama.ptrace_scope=1`, `net.ipv4.tcp_syncookies=1`, and `fs.suid_dumpable=0`.
-- **Network Privacy:** NetworkManager randomizes MAC addresses on Wi-Fi scans, Wi-Fi connections, and Ethernet, with IPv6 privacy extensions enabled. `systemd-resolved` enables DNS-over-TLS (`opportunistic`) with Quad9 fallback and disables LLMNR/mDNS.
-- **No Unwanted Broadcasts:** `avahi-daemon` and `tor` are disabled by default on boot (`tor` remains ready for opt-in use via `sudo systemctl start tor` / `torsocks`).
-- **Firewall & Browser:** UFW enabled (deny incoming, allow outgoing); Firefox ESR disables telemetry, studies, Pocket, sponsored tiles, form history, enables HTTPS-Only Mode + tracking/fingerprinting protection, and symlinks `/etc/firefox/policies` to `/etc/firefox-esr/policies`.
-- **Firmware & Hardware:** Targeted x86 desktop/laptop firmware (`firmware-misc-nonfree`, `firmware-amd-graphics`, `firmware-intel-graphics`, `firmware-intel-sound`, `firmware-sof-signed`, `firmware-iwlwifi`, `firmware-realtek`, `firmware-atheros`, `firmware-brcm80211`, `firmware-mediatek`) plus `intel-microcode` and `amd64-microcode` (drops unused server/ARM firmware like `firmware-netronome` and `firmware-qcom-soc`).
-- **Tooling:** Includes `linux-headers-amd64`, `dkms`, `build-essential`, `fastfetch`, `7zip`, `strace`, `tcpdump`, `nmap`, `nftables`, `ufw`, `apparmor`, `firejail`, `wireguard-tools`, `openvpn`, `tor`, `torsocks`, `macchanger`, `bleachbit`, and `mat2`.
+1. Create an `ext4` partition on the remaining free USB space with label `persistence`.
+2. Mount it and write `/ union` to `persistence.conf`:
+   ```bash
+   sudo mkfs.ext4 -L persistence /dev/sdX3
+   sudo mount /dev/sdX3 /mnt
+   echo "/ union" | sudo tee /mnt/persistence.conf
+   sudo umount /mnt
+   ```
+3. Boot the USB and select **persistent USB**.
+
+---
+
+## Verifying Artifacts
+
+```bash
+sha256sum -c live-image-amd64.hybrid.iso.sha256
+# Optional, if signed with GPG_KEY_ID:
+gpg --verify live-image-amd64.hybrid.iso.sha256.asc live-image-amd64.hybrid.iso.sha256
+```
+
+---
+
+## Repository Structure
+
+```text
+.
+├── .github/                  # CI workflow, issue forms & PR template
+├── config/
+│   ├── bootloaders/          # Branded GRUB (UEFI) & Syslinux (BIOS) menus + splashes
+│   ├── hooks/normal/         # Chroot customization & offline Calamares pool hook
+│   ├── includes.chroot/      # Rootfs overlays (XFCE, Plymouth, Calamares, CLIs, hardening)
+│   ├── package-lists/        # Core package list (custom.list.chroot)
+│   ├── preseed/              # Non-root Wireshark debconf preseed
+│   └── profiles/             # Modular dev.list & cyber.list
+├── packages/black-devin-base/# Debian package control & conffiles metadata
+├── scripts/build-deb.sh      # Builds versioned black-devin-base_*.deb
+├── build.sh                  # Reproducible build wrapper + SBOM/manifest/GPG export
+├── configure.sh              # live-build configuration + PROFILE/DESKTOP/DIST toggles
+├── test-iso.sh               # QEMU BIOS / UEFI / Secure Boot / headless smoke tester
+├── VERSION                   # Semantic release version (1.0.0)
+├── CHANGELOG.md              # Release notes
+├── CONTRIBUTING.md           # Contributor & validation guide
+├── SECURITY.md               # Security architecture & disclosure policy
+└── LICENSE                   # MIT License
+```
+
+## License
+
+Licensed under the [MIT License](LICENSE) — Copyright (c) 2026 PradeepKumar.

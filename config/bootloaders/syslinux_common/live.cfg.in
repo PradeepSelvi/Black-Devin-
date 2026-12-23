@@ -5,6 +5,12 @@ label live-@FLAVOUR@
 	initrd @INITRD@
 	append @APPEND_LIVE@
 
+label live-@FLAVOUR@-persistence
+	menu label Boot Black Devin (@FLAVOUR@ ^persistent USB)
+	linux @LINUX@
+	initrd @INITRD@
+	append @APPEND_LIVE@ persistence
+
 label live-@FLAVOUR@-failsafe
 	menu label Boot Black Devin (@FLAVOUR@ safe mode)
 	linux @LINUX@

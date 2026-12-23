@@ -7,6 +7,11 @@ set -euo pipefail
 # Customizable settings (override via environment variables if desired)
 # ---------------------------------------------------------------------------
 OS_NAME="${OS_NAME:-Black Devin}"
+DEFAULT_OS_VERSION="1.0.0"
+if [[ -f VERSION ]]; then
+    DEFAULT_OS_VERSION="$(tr -d ' \t\r\n' < VERSION)"
+fi
+OS_VERSION="${OS_VERSION:-${DEFAULT_OS_VERSION}}"
 OS_HOSTNAME="${OS_HOSTNAME:-black-devin}"
 OS_PUBLISHER="${OS_PUBLISHER:-PradeepKumar}"
 ISO_VOLUME="${ISO_VOLUME:-BLACK_DEVIN}"
@@ -36,14 +41,15 @@ if [[ "$PROFILE" != "core" && "$PROFILE" != "dev" && "$PROFILE" != "cyber" && "$
     exit 1
 fi
 
-echo "==> Configuring ${OS_NAME} (${DEBIAN_DIST}/${ARCH}, desktop=${DESKTOP}, profile=${PROFILE})..."
+echo "==> Configuring ${OS_NAME} v${OS_VERSION} (${DEBIAN_DIST}/${ARCH}, desktop=${DESKTOP}, profile=${PROFILE})..."
 
 # Ensure config directories exist
-mkdir -p config/package-lists config/hooks/normal config/includes.chroot
+mkdir -p config/package-lists config/packages.chroot config/hooks/normal config/includes.chroot
 
 # Export metadata so the chroot hook can read the chosen OS name/hostname/mode
 cat > config/includes.chroot/etc/black-devin-build.conf <<EOF
 OS_NAME="${OS_NAME}"
+OS_VERSION="${OS_VERSION}"
 OS_HOSTNAME="${OS_HOSTNAME}"
 OS_PUBLISHER="${OS_PUBLISHER}"
 LIVE_USER="${LIVE_USER}"

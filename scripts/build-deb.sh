@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Build the versioned black-devin-base_*.deb package from canonical repo files.
+# Usage: ./scripts/build-deb.sh [OUTPUT_DIR]
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+OUT_DIR="${1:-${REPO_ROOT}/config/packages.chroot}"
+
+if ! command -v dpkg-deb >/dev/null 2>&1; then
+    echo "ERROR: dpkg-deb is required to build black-devin-base." >&2
+    exit 1
+fi
+
+DEFAULT_VER="1.0.0"
+if [[ -f "${REPO_ROOT}/VERSION" ]]; then
+    DEFAULT_VER="$(tr -d ' \t\r\n' < "${REPO_ROOT}/VERSION")"
+fi
+
+OS_NAME="${OS_NAME:-Black Devin}"
+OS_VERSION="${OS_VERSION:-${DEFAULT_VER}}"
+OS_PUBLISHER="${OS_PUBLISHER:-PradeepKumar}"
+DEBIAN_DIST="${DEBIAN_DIST:-trixie}"
+DEBIAN_VERSION="${DEBIAN_VERSION:-13}"
+PROFILE="${PROFILE:-full}"
+BUILD_DATE="${BUILD_DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+GIT_COMMIT="${GIT_COMMIT:-$(git -C "${REPO_ROOT}" rev-parse --short HEAD 2>/dev/null || echo unknown)}"
+
+STAGE="$(mktemp -d /tmp/black-devin-deb-XXXXXX)"
+trap 'rm -rf "${STAGE}"' EXIT
+
+PKG_ROOT="${STAGE}/black-devin-base_${OS_VERSION}_all"
+mkdir -p \
+    "${PKG_ROOT}/DEBIAN" \
+    "${PKG_ROOT}/usr/local/bin" \
+    "${PKG_ROOT}/usr/local/sbin" \
+    "${PKG_ROOT}/etc/sysctl.d" \
+    "${PKG_ROOT}/etc/NetworkManager/conf.d" \
+    "${PKG_ROOT}/etc/systemd/resolved.conf.d" \
+    "${PKG_ROOT}/etc/audit/rules.d" \
+    "${PKG_ROOT}/etc/bash_completion.d"
+
+SRC_CHROOT="${REPO_ROOT}/config/includes.chroot"
+
+# Install executables (0755)
+for f in black-devin-ctl black-devin-setup firefox-lab install-black-devin; do
+    install -m 0755 "${SRC_CHROOT}/usr/local/bin/${f}" "${PKG_ROOT}/usr/local/bin/${f}"
+done
+for f in black-devin-bootloader-config black-devin-postinstall; do
+    install -m 0755 "${SRC_CHROOT}/usr/local/sbin/${f}" "${PKG_ROOT}/usr/local/sbin/${f}"
+done
+
+# Install config files (0644)
+install -m 0644 "${SRC_CHROOT}/etc/sysctl.d/99-black-devin-privacy.conf" \
+    "${PKG_ROOT}/etc/sysctl.d/99-black-devin-privacy.conf"
+install -m 0644 "${SRC_CHROOT}/etc/NetworkManager/conf.d/10-privacy-mac.conf" \
+    "${PKG_ROOT}/etc/NetworkManager/conf.d/10-privacy-mac.conf"
+install -m 0644 "${SRC_CHROOT}/etc/NetworkManager/conf.d/20-dns-resolved.conf" \
+    "${PKG_ROOT}/etc/NetworkManager/conf.d/20-dns-resolved.conf"
+install -m 0644 "${SRC_CHROOT}/etc/systemd/resolved.conf.d/10-black-devin-privacy.conf" \
+    "${PKG_ROOT}/etc/systemd/resolved.conf.d/10-black-devin-privacy.conf"
+install -m 0644 "${SRC_CHROOT}/etc/audit/rules.d/99-black-devin.rules" \
+    "${PKG_ROOT}/etc/audit/rules.d/99-black-devin.rules"
+install -m 0644 "${SRC_CHROOT}/etc/bash_completion.d/black-devin" \
+    "${PKG_ROOT}/etc/bash_completion.d/black-devin"
+
+# Generate /etc/black-devin-release (0644)
+cat > "${PKG_ROOT}/etc/black-devin-release" <<EOF
+OS_NAME="${OS_NAME}"
+OS_VERSION="${OS_VERSION}"
+OS_PUBLISHER="${OS_PUBLISHER}"
+DEBIAN_BASE="${DEBIAN_VERSION} (${DEBIAN_DIST})"
+PROFILE="${PROFILE}"
+BUILD_DATE="${BUILD_DATE}"
+GIT_COMMIT="${GIT_COMMIT}"
+EOF
+chmod 0644 "${PKG_ROOT}/etc/black-devin-release"
+
+# Populate Debian package metadata
+sed "s|@VERSION@|${OS_VERSION}|g" \
+    "${REPO_ROOT}/packages/black-devin-base/DEBIAN/control.in" > "${PKG_ROOT}/DEBIAN/control"
+chmod 0644 "${PKG_ROOT}/DEBIAN/control"
+install -m 0644 "${REPO_ROOT}/packages/black-devin-base/DEBIAN/conffiles" \
+    "${PKG_ROOT}/DEBIAN/conffiles"
+
+mkdir -p "${OUT_DIR}"
+rm -f "${OUT_DIR}"/black-devin-base_*.deb
+OUT_DEB="${OUT_DIR}/black-devin-base_${OS_VERSION}_all.deb"
+
+dpkg-deb --root-owner-group --build "${PKG_ROOT}" "${OUT_DEB}"
+echo "==> Built package: ${OUT_DEB}"

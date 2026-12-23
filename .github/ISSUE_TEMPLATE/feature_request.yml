@@ -1,0 +1,25 @@
+name: Feature Request
+description: Propose a new tool, profile module, hardening rule, or UX improvement
+title: "[Feature]: "
+labels: [ "enhancement" ]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Target Area
+      options:
+        - "Core OS & Hardening"
+        - "Dev Profile"
+        - "Cyber Lab Profile"
+        - "black-devin-ctl / black-devin-setup"
+        - "Installer / Bootloader / Branding"
+        - "Build Pipeline / CI"
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Proposal
+      description: Describe the feature, why it matters, and whether it belongs in the base ISO or `black-devin-setup`.
+    validations:
+      required: true

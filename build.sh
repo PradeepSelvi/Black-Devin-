@@ -65,6 +65,11 @@ if [[ "${SCRIPT_DIR}" == /mnt/* ]]; then
         --exclude='build.log' \
         --exclude='*.iso' \
         --exclude='*.iso.sha256' \
+        --exclude='*.sha256.asc' \
+        --exclude='*.sbom.cdx.json' \
+        --exclude='*.packages.txt' \
+        --exclude='config/packages.chroot/*.deb' \
+        --exclude='dist/' \
         --exclude='.last-dist' \
         "${SCRIPT_DIR}/" "${STAGE_DIR}/"
     WORK_DIR="${STAGE_DIR}"
@@ -74,7 +79,8 @@ fi
 cd "${WORK_DIR}"
 
 # Ensure executable bits on scripts, hooks, and desktop launchers
-chmod 755 build.sh configure.sh 2>/dev/null || true
+chmod 755 build.sh configure.sh test-iso.sh 2>/dev/null || true
+chmod 755 scripts/*.sh 2>/dev/null || true
 find config/hooks -type f -name '*.hook.*' -exec chmod 755 {} + 2>/dev/null || true
 chmod 755 config/includes.chroot/usr/local/bin/* 2>/dev/null || true
 chmod 755 config/includes.chroot/usr/local/sbin/* 2>/dev/null || true
@@ -106,6 +112,13 @@ echo "${TARGET_DIST}" > "${LAST_DIST_FILE}"
 
 echo "==> Running configure.sh..."
 bash ./configure.sh
+
+# Build versioned black-devin-base .deb package into config/packages.chroot/
+if [[ -f ./scripts/build-deb.sh ]]; then
+    echo "==> Building black-devin-base .deb package into config/packages.chroot/..."
+    GIT_COMMIT="${GIT_COMMIT:-$(git -C "${SCRIPT_DIR}" rev-parse --short HEAD 2>/dev/null || echo unknown)}" \
+        bash ./scripts/build-deb.sh "${WORK_DIR}/config/packages.chroot"
+fi
 
 echo "==> Starting lb build (output logged to ${BUILD_LOG})..."
 set +e
@@ -144,11 +157,79 @@ fi
 echo "==> Verifying SHA256 checksum in ${SCRIPT_DIR}..."
 (cd "${SCRIPT_DIR}" && sha256sum -c "${ISO_NAME}.sha256")
 
-# Copy ISO to Windows Downloads folder if accessible
+# Export package manifest & CycloneDX 1.5 SBOM
+MANIFEST_OUT="${SCRIPT_DIR}/${ISO_NAME}.packages.txt"
+SBOM_OUT="${SCRIPT_DIR}/${ISO_NAME}.sbom.cdx.json"
+ISO_SHA="$(awk '{print $1}' "${SCRIPT_DIR}/${ISO_NAME}.sha256")"
+if [[ -f "${WORK_DIR}/live-image-amd64.packages" ]]; then
+    cp -f "${WORK_DIR}/live-image-amd64.packages" "${MANIFEST_OUT}"
+    echo "==> Package manifest written: ${MANIFEST_OUT}"
+
+    python3 - "${WORK_DIR}/live-image-amd64.packages" "${SBOM_OUT}" "${ISO_NAME}" "${ISO_SHA}" "${WORK_DIR}/config/includes.chroot/etc/black-devin-build.conf" <<'PYEOF'
+import datetime, json, pathlib, sys, uuid
+
+pkg_path, out_path, iso_name, iso_sha, conf_path = sys.argv[1:6]
+meta = {"OS_NAME": "Black Devin", "OS_VERSION": "1.0.0", "PROFILE": "full", "DEBIAN_DIST": "trixie"}
+if pathlib.Path(conf_path).is_file():
+    for line in pathlib.Path(conf_path).read_text(encoding="utf-8").splitlines():
+        if "=" in line:
+            k, v = line.split("=", 1)
+            meta[k.strip()] = v.strip().strip('"')
+
+components = []
+for raw in pathlib.Path(pkg_path).read_text(encoding="utf-8", errors="replace").splitlines():
+    parts = raw.strip().split()
+    if len(parts) >= 2:
+        name, ver = parts[0], parts[1]
+        base_name = name.split(":", 1)[0]
+        arch = name.split(":", 1)[1] if ":" in name else "amd64"
+        components.append({
+            "type": "library",
+            "name": name,
+            "version": ver,
+            "purl": f"pkg:deb/debian/{base_name}@{ver}?arch={arch}",
+        })
+
+sbom = {
+    "bomFormat": "CycloneDX",
+    "specVersion": "1.5",
+    "serialNumber": f"urn:uuid:{uuid.uuid4()}",
+    "version": 1,
+    "metadata": {
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "component": {
+            "type": "operating-system",
+            "name": meta["OS_NAME"],
+            "version": meta["OS_VERSION"],
+            "description": f"{meta['OS_NAME']} ({meta['DEBIAN_DIST']}, profile={meta['PROFILE']}) - {iso_name}",
+            "hashes": [{"alg": "SHA-256", "content": iso_sha}],
+        },
+    },
+    "components": components,
+}
+pathlib.Path(out_path).write_text(json.dumps(sbom, indent=2) + "\n", encoding="utf-8")
+print(f"==> CycloneDX 1.5 SBOM written: {out_path} ({len(components)} components)")
+PYEOF
+fi
+
+# Optional GPG detached signature when GPG_KEY_ID is provided
+if [[ -n "${GPG_KEY_ID:-}" ]] && command -v gpg >/dev/null 2>&1; then
+    SIG_OUT="${SCRIPT_DIR}/${ISO_NAME}.sha256.asc"
+    echo "==> Signing ${ISO_NAME}.sha256 with GPG key ${GPG_KEY_ID}..."
+    gpg --batch --yes --armor --detach-sign --local-user "${GPG_KEY_ID}" \
+        --output "${SIG_OUT}" "${SCRIPT_DIR}/${ISO_NAME}.sha256"
+    gpg --verify "${SIG_OUT}" "${SCRIPT_DIR}/${ISO_NAME}.sha256"
+    echo "==> GPG signature verified: ${SIG_OUT}"
+fi
+
+# Copy ISO and release artifacts to Windows Downloads folder if accessible
 if [[ -d "${WIN_DOWNLOADS}" ]]; then
-    echo "==> Copying ISO to Windows Downloads: ${WIN_DOWNLOADS}/${ISO_NAME}"
+    echo "==> Copying ISO and artifacts to Windows Downloads: ${WIN_DOWNLOADS}/"
     cp -f "${ISO_FILE}" "${WIN_DOWNLOADS}/${ISO_NAME}"
     cp -f "${SCRIPT_DIR}/${ISO_NAME}.sha256" "${WIN_DOWNLOADS}/${ISO_NAME}.sha256"
+    [[ -f "${MANIFEST_OUT}" ]] && cp -f "${MANIFEST_OUT}" "${WIN_DOWNLOADS}/${ISO_NAME}.packages.txt"
+    [[ -f "${SBOM_OUT}" ]] && cp -f "${SBOM_OUT}" "${WIN_DOWNLOADS}/${ISO_NAME}.sbom.cdx.json"
+    [[ -f "${SCRIPT_DIR}/${ISO_NAME}.sha256.asc" ]] && cp -f "${SCRIPT_DIR}/${ISO_NAME}.sha256.asc" "${WIN_DOWNLOADS}/${ISO_NAME}.sha256.asc"
     echo "==> Done! ISO is ready at: ${WIN_DOWNLOADS}/${ISO_NAME}"
 else
     echo "WARNING: Windows Downloads directory not found at ${WIN_DOWNLOADS}." >&2

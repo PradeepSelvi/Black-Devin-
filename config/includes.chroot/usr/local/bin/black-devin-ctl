@@ -65,6 +65,13 @@ cmd_status() {
 
     echo -e "${C_CYAN}=== Black Devin System Status ===${C_RESET}"
     echo "  OS:      ${os_pretty} (profile=${build_profile})"
+    if [[ -f /etc/black-devin-release ]]; then
+        local rel_ver rel_date rel_commit
+        rel_ver="$(. /etc/black-devin-release && printf '%s' "${OS_VERSION:-unknown}")"
+        rel_date="$(. /etc/black-devin-release && printf '%s' "${BUILD_DATE:-unknown}")"
+        rel_commit="$(. /etc/black-devin-release && printf '%s' "${GIT_COMMIT:-unknown}")"
+        echo "  Release: v${rel_ver} (${rel_date}, commit ${rel_commit})"
+    fi
     echo "  Kernel:  $(uname -r)"
     echo "  Mode:    ${cur_mode}"
     echo

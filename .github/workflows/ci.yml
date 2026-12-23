@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Static Checks, Packaging & CLI Smoke
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install validation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg shellcheck python3 python3-yaml
+
+      - name: Verify Unix LF line endings
+        run: |
+          python3 - <<'PYEOF'
+          import os
+          skip_ext = {'.png', '.iso', '.log', '.sha256', '.zsync', '.qcow2', '.deb'}
+          bad = []
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d != '.git']
+              for fn in files:
+                  if os.path.splitext(fn)[1].lower() in skip_ext:
+                      continue
+                  p = os.path.join(root, fn)
+                  if b'\r' in open(p, 'rb').read():
+                      bad.append(p)
+          if bad:
+              raise SystemExit("CRLF detected in:\n" + "\n".join(bad))
+          print("OK: All text files use Unix LF endings.")
+          PYEOF
+
+      - name: Shell syntax checks (bash -n / sh -n)
+        run: |
+          for s in \
+            build.sh configure.sh test-iso.sh scripts/build-deb.sh \
+            config/hooks/normal/0100-custom-setup.hook.chroot \
+            config/includes.chroot/usr/local/bin/black-devin-ctl \
+            config/includes.chroot/usr/local/bin/black-devin-setup \
+            config/includes.chroot/usr/local/sbin/black-devin-bootloader-config \
+            config/includes.chroot/usr/local/sbin/black-devin-postinstall \
+            config/includes.chroot/etc/bash_completion.d/black-devin; do
+            bash -n "$s"
+          done
+          for s in \
+            config/includes.chroot/usr/local/bin/install-black-devin \
+            config/includes.chroot/usr/local/bin/firefox-lab \
+            config/includes.chroot/lib/live/config/9991-black-devin-groups; do
+            sh -n "$s"
+          done
+
+      - name: ShellCheck (error severity)
+        run: |
+          shellcheck -S error \
+            build.sh configure.sh test-iso.sh scripts/build-deb.sh \
+            config/hooks/normal/0100-custom-setup.hook.chroot \
+            config/includes.chroot/usr/local/bin/black-devin-ctl \
+            config/includes.chroot/usr/local/bin/black-devin-setup \
+            config/includes.chroot/usr/local/bin/install-black-devin \
+            config/includes.chroot/usr/local/bin/firefox-lab \
+            config/includes.chroot/usr/local/sbin/black-devin-bootloader-config \
+            config/includes.chroot/usr/local/sbin/black-devin-postinstall \
+            config/includes.chroot/lib/live/config/9991-black-devin-groups
+
+      - name: Validate JSON, XML, and YAML configs
+        run: |
+          python3 - <<'PYEOF'
+          import json, xml.etree.ElementTree as ET, yaml
+          for jf in [
+              'config/includes.chroot/etc/firefox-esr/policies/policies.json',
+              'config/includes.chroot/etc/skel/.config/fastfetch/config.jsonc',
+          ]:
+              json.load(open(jf, encoding='utf-8'))
+          for xf in [
+              'config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml',
+              'config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml',
+              'config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml',
+              'config/includes.chroot/etc/xdg/xfce4/panel/default.xml',
+              'config/includes.chroot/etc/libvirt/qemu/networks/lab-isolated.xml',
+          ]:
+              ET.parse(xf)
+          for yf in [
+              '.github/workflows/ci.yml',
+              '.github/ISSUE_TEMPLATE/bug_report.yml',
+              '.github/ISSUE_TEMPLATE/feature_request.yml',
+              'config/includes.chroot/etc/calamares/settings.conf',
+              'config/includes.chroot/etc/calamares/branding/black-devin/branding.desc',
+              'config/includes.chroot/etc/calamares/modules/shellprocess_bootloader_setup.conf',
+              'config/includes.chroot/etc/calamares/modules/shellprocess_postinstall.conf',
+              'config/includes.chroot/etc/calamares/modules/packages.conf',
+              'config/includes.chroot/etc/calamares/modules/users.conf',
+              'config/includes.chroot/etc/calamares/modules/mount.conf',
+          ]:
+              yaml.safe_load(open(yf, encoding='utf-8'))
+          print("OK: All JSON/XML/YAML files parsed cleanly.")
+          PYEOF
+
+      - name: Build and inspect black-devin-base .deb package
+        run: |
+          bash ./scripts/build-deb.sh dist
+          dpkg-deb --info dist/black-devin-base_*.deb
+          dpkg-deb --contents dist/black-devin-base_*.deb
+
+      - name: Non-destructive CLI smoke tests
+        run: |
+          bash config/includes.chroot/usr/local/bin/black-devin-ctl --help >/dev/null
+          bash config/includes.chroot/usr/local/bin/black-devin-setup list >/dev/null
+          echo "OK: CLI smoke tests passed."

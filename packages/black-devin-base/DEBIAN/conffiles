@@ -1,0 +1,6 @@
+/etc/sysctl.d/99-black-devin-privacy.conf
+/etc/NetworkManager/conf.d/10-privacy-mac.conf
+/etc/NetworkManager/conf.d/20-dns-resolved.conf
+/etc/systemd/resolved.conf.d/10-black-devin-privacy.conf
+/etc/audit/rules.d/99-black-devin.rules
+/etc/bash_completion.d/black-devin

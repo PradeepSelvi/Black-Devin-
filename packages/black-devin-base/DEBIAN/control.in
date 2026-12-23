@@ -1,0 +1,11 @@
+Package: black-devin-base
+Version: @VERSION@
+Architecture: all
+Maintainer: PradeepKumar <pradeepkumar@black-devin.local>
+Section: admin
+Priority: optional
+Depends: bash, coreutils, sudo, ufw, systemd
+Description: Black Devin core CLI tools, security defaults, and release metadata
+ Provides the Black Devin control plane (black-devin-ctl), on-demand setup
+ tool (black-devin-setup), Firefox Cyber Lab launcher, bash completions,
+ network/kernel privacy hardening drop-ins, and /etc/black-devin-release.
