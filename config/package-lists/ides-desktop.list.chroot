@@ -1,0 +1,4 @@
+# Black Devin - IDEs & Desktop Integration (Debian 13 trixie; VS Code/Insiders installed in 0290 hook)
+gvfs
+libglib2.0-bin
+xfce4-terminal

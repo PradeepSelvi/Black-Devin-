@@ -26,6 +26,7 @@ flowchart LR
 ## Highlights
 
 - **Modern Base OS:** Debian 13 (`trixie`, `amd64`), **Linux 6.12 LTS**, **XFCE 4.20**, **PipeWire 1.4**, **Calamares 3.3**, `fastfetch`, `7zip`, and targeted x86 GPU/Wi-Fi/audio firmware + Intel/AMD CPU microcode.
+- **Full Dev, RE & Isolated Android AVD + Frida QA Lab (`v1.5.0`):** Pre-bundles VS Code, VS Code Insiders, `.NET 8`, Java 21, C/C++, Python, system-wide Rust & Go, **Android SDK CLI + isolated KVM AVD/Frida lab (`adlab-avd`, plus `install-android-studio --download` or offline `assets/android-studio-*.tar.gz` bundling)**, Ghidra, JADX, Apktool, GEF, `radare2`, `semgrep`/`bandit`/`gitleaks`/`trivy`/`locust`/`frida-tools`, `zstd` SquashFS, `Forensic Mode (noswap noautomount)`, isolated `10.99.0.0/24` `nftables` egress drop (coexisting cleanly with UFW), and the unified `adlab` CLI.
 - **Furious Glassmorphic UI:** Frosted `slick-greeter` login screen, `Orchis-Dark-Compact` + `Papirus-Dark` + `breeze_cursors`, `Inter 10` + `JetBrains Mono 10`, `picom` compositor (VM-safe `xrender`, shadows, fades, rounded corners), translucent top bar with live clickable `[DAILY]/[LAB]/[TOR]` mode badge & CPU/RAM monitor, centered floating glass bottom dock, **Rofi Spotlight** (`Super + Space`), Windows-key menu tap (`xcape`), Windows-11 snap shortcuts (`Super + Left/Right/Up/Down/D/L/E/T/Shift+S`), and **Starship** prompt (Bash + Zsh).
 - **Pre-Desktop First-Boot OOBE Kiosk (`black-devin-oobe`):** Just like Windows 11 OOBE and Ubuntu OEM (`gnome-initial-setup --mode=new-user`), fresh boots (both Live ISO and installed disk) launch directly into an **isolated fullscreen 9-step setup wizard** under a hidden system account (`bd-oobe`, zero default Debian `user` desktop behind it) covering Live/Install choice, language/keyboard/timezone, live Wi-Fi + MAC/DNS-over-TLS privacy, storage/ZRAM/Timeshift, `daily|lab|tor` firewall mode, **mandatory personal account & hostname creation** (RBAC tier + `pwquality`), theme/dock/shell, and optional dev/cyber toolchains — then removes the default live `user`, permanently locks `bd-oobe`, and transitions straight into your personalized desktop.
 - **Enterprise 4-Tier Authentication:** **Tier 1 (`bd-admin`/`sudo`)**, scoped **Tier 2 (`bd-operator`)**, **Tier 3 (`bd-standard`, `pam_wheel` blocks `su`)**, Windows-UAC-style non-cached Polkit prompts, `sudo` `timestamp_timeout=5` + full I/O logging, `pam_faillock` brute-force lockout (5 tries / 15m), `libpam-pwquality` (`minlen=12, minclass=3`), `libpam-tmpdir`, `umask 027`, `YESCRYPT`, and one-command **TOTP** & **FIDO2/YubiKey** MFA enrollment.
@@ -132,6 +133,13 @@ firefox-lab   # Isolated AppSec proxy profile (127.0.0.1:8080)
 black-devin-ctl oobe
 black-devin-ctl oobe --reset
 
+# Unified defensive dev/SAST/SCA & air-gapped lab CLI (adlab) + isolated Android AVD/Frida lab
+adlab status
+adlab init-net && adlab demo-up
+adlab test ./my-project
+adlab capture 30
+adlab android status|init|start|frida-setup
+
 # Install heavy optional toolchains on demand
 black-devin-setup list
 sudo black-devin-setup flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists
@@ -182,7 +190,7 @@ gpg --verify live-image-amd64.hybrid.iso.sha256.asc live-image-amd64.hybrid.iso.
 ├── build.sh                  # Reproducible build wrapper + SBOM/manifest/GPG export
 ├── configure.sh              # live-build configuration + PROFILE/DESKTOP/DIST toggles
 ├── test-iso.sh               # QEMU BIOS / UEFI / Secure Boot / headless smoke tester
-├── VERSION                   # Semantic release version (1.4.0)
+├── VERSION                   # Semantic release version (1.5.0)
 ├── CHANGELOG.md              # Release notes
 ├── CONTRIBUTING.md           # Contributor & validation guide
 ├── SECURITY.md               # Security architecture & disclosure policy

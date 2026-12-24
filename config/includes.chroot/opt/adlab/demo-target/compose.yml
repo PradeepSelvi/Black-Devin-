@@ -1,0 +1,15 @@
+services:
+  demo-target:
+    build:
+      context: .
+      dockerfile: Containerfile
+    container_name: adlab-demo-target
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - adlab-net
+
+networks:
+  adlab-net:
+    external: true

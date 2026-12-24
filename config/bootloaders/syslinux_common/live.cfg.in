@@ -11,6 +11,12 @@ label live-@FLAVOUR@-persistence
 	initrd @INITRD@
 	append @APPEND_LIVE@ persistence
 
+label live-@FLAVOUR@-forensic
+	menu label Boot Black Devin (@FLAVOUR@ ^Forensic Mode - No Swap / No Automount)
+	linux @LINUX@
+	initrd @INITRD@
+	append @APPEND_LIVE@ noswap noautomount
+
 label live-@FLAVOUR@-failsafe
 	menu label Boot Black Devin (@FLAVOUR@ safe mode)
 	linux @LINUX@

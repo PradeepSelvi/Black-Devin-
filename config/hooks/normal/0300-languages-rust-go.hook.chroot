@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Black Devin - Install system-wide Rust (rustup) and Go toolchains
+set -euo pipefail
+
+echo "==> [0300-languages-rust-go] Installing Rust system-wide into /opt/rust..."
+export RUSTUP_HOME="/opt/rust/rustup"
+export CARGO_HOME="/opt/rust/cargo"
+mkdir -p "${RUSTUP_HOME}" "${CARGO_HOME}"
+
+if [[ ! -x "${CARGO_HOME}/bin/rustc" ]]; then
+    curl --retry 5 --retry-delay 5 --connect-timeout 30 --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+        | sh -s -- -y --no-modify-path --default-toolchain stable --profile default \
+            --component clippy,rustfmt,rust-analyzer
+fi
+chmod -R a+rX /opt/rust
+
+echo "==> [0300-languages-rust-go] Installing latest stable Go into /usr/local/go..."
+GO_VER="$(curl --retry 5 --retry-delay 5 --connect-timeout 30 -fsSL 'https://go.dev/VERSION?m=text' | head -n1 | tr -d '[:space:]')"
+if [[ -z "${GO_VER}" || ! "${GO_VER}" =~ ^go[0-9]+\.[0-9]+ ]]; then
+    echo "ERROR: Could not resolve latest Go version (got: '${GO_VER}')." >&2
+    exit 1
+fi
+TMP_GO="$(mktemp /tmp/go-XXXXXX.tar.gz)"
+trap 'rm -f "${TMP_GO}"' EXIT
+curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "https://go.dev/dl/${GO_VER}.linux-amd64.tar.gz" -o "${TMP_GO}"
+rm -rf /usr/local/go
+tar -C /usr/local -xzf "${TMP_GO}"
+rm -f "${TMP_GO}"
+
+echo "==> [0300-languages-rust-go] Writing /etc/profile.d/rust-go.sh..."
+cat > /etc/profile.d/rust-go.sh <<'EOF'
+# System-wide Rust and Go environment for Black Devin
+export RUSTUP_HOME=/opt/rust/rustup
+export CARGO_HOME=/opt/rust/cargo
+case ":${PATH}:" in
+    *:/opt/rust/cargo/bin:*) ;;
+    *) export PATH="/opt/rust/cargo/bin:${PATH}" ;;
+esac
+case ":${PATH}:" in
+    *:/usr/local/go/bin:*) ;;
+    *) export PATH="/usr/local/go/bin:${PATH}" ;;
+esac
+EOF
+chmod 0644 /etc/profile.d/rust-go.sh
+
+echo "==> [0300-languages-rust-go] Installed: $(${CARGO_HOME}/bin/rustc --version) | $(/usr/local/go/bin/go version)"

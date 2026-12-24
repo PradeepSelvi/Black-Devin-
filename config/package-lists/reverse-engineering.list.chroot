@@ -1,0 +1,14 @@
+# Black Devin - Reverse Engineering & Binary Analysis Toolchain (Debian 13 trixie; radare2 installed via 0320 hook)
+gdb
+gdb-multiarch
+binutils-multiarch
+qemu-user
+qemu-user-static
+patchelf
+binwalk
+strace
+ltrace
+file
+hexedit
+libimage-exiftool-perl
+yara

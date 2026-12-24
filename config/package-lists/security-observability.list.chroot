@@ -1,0 +1,9 @@
+# Black Devin - Host Hardening, Auditing & Network Observability (Debian 13 trixie)
+nftables
+apparmor
+apparmor-utils
+auditd
+lynis
+bpftrace
+tcpdump
+tshark

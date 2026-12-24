@@ -3,6 +3,25 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-24
+
+Phase 1 Full Dev, IDE, Reverse Engineering, Defensive Testing & Isolated Android AVD + Frida QA Lab release (`zstd` SquashFS).
+
+### Added
+- **Fast `zstd` SquashFS Compression** (`--chroot-squashfs-compression-type zstd --chroot-squashfs-compression-level 12` in `configure.sh`).
+- **Official Microsoft Debian 13 (`trixie`) Repositories & Non-Interactive Preseeds:**
+  - `code`, `code-insiders`, and `dotnet-sdk-8.0` with dearmored Microsoft RSA-2048 signing keys (`config/archives/`) and debconf preseeds (zero Kali repos added).
+- **5 Modular Dev/IDE/Runtime/RE/Observability Package Lists (`76/76` verified in Debian 13 `trixie` + MS repos):**
+  - C/C++, Java 21 (`openjdk-21-jdk`, `maven`, `gradle`), Python, `.NET 8`, `adb`/`fastboot`, VS Code + Insiders, Podman/Distrobox/KVM, `radare2`/`gdb-multiarch`/`binwalk`/`yara`/`patchelf`/`qemu-user*`, `nftables`/`apparmor`/`auditd`/`lynis`/`bpftrace`/`tshark`.
+- **Automated Toolchain, RE & Mobile QA Hooks:**
+  - `0300-languages-rust-go.hook.chroot`: system-wide Rust (`/opt/rust` w/ `clippy`, `rustfmt`, `rust-analyzer`), latest Go (`/usr/local/go`), `/etc/profile.d/rust-go.sh`.
+  - `0310-android-studio.hook.chroot`: pre-installs official Android SDK `commandlinetools-linux_latest.zip` (`/opt/android-sdk/cmdline-tools/latest`), `/etc/profile.d/android-sdk.sh`, `kvm` default group, offline Android Studio extraction when `assets/android-studio-*.tar.gz` is staged (or `BUNDLE_ANDROID_STUDIO=1`), and resumable `install-android-studio --download` updater.
+  - `0320-re-and-testing-tools.hook.chroot`: Ghidra, JADX, Apktool, `/opt/adlab/venv-tools` (`frida-tools`, `bandit`, `semgrep`, `locust`), `gitleaks`, `trivy`, and GEF (`/opt/gef/gef.py`).
+  - `0330-adlab-hardening.hook.chroot`: rootless Podman `/etc/subuid` & `/etc/subgid` + UFW-compatible `black-devin-adlab-isolation.service` (`table inet black_devin_adlab_egress` blocking `10.99.0.0/24` outbound forwarding).
+- **Isolated Android AVD + Frida Mobile QA Lab (`adlab-avd` / `adlab android`):**
+  - KVM-accelerated AVD creation (`status`, `init`, `start` with loopback DNS `-dns-server 127.0.0.1`, and `frida-setup` deploying matching `frida-server` bound to `127.0.0.1:27042`).
+- **Forensic Boot Mode (`noswap noautomount`)**, **Plane 2 Demo Target** (`/opt/adlab/demo-target`), `inotify` watcher limits (`524288`), and unified defensive **`adlab` CLI** (`status`, `init-net`, `demo-up`, `up`, `test`, `capture`, `audit`, `android`, `reset`).
+
 ## [1.4.0] - 2026-12-24
 
 Industrial production hardening (CIS Workstation + KSPP), audit defect closure, Secure Boot & graphical OOBE E2E verification, and automated release workflow.

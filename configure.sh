@@ -44,7 +44,7 @@ fi
 echo "==> Configuring ${OS_NAME} v${OS_VERSION} (${DEBIAN_DIST}/${ARCH}, desktop=${DESKTOP}, profile=${PROFILE})..."
 
 # Ensure config directories exist
-mkdir -p config/package-lists config/packages.chroot config/hooks/normal config/includes.chroot
+mkdir -p config/archives config/preseed config/package-lists config/packages.chroot config/hooks/normal config/includes.chroot
 
 # Export metadata so the chroot hook can read the chosen OS name/hostname/mode
 cat > config/includes.chroot/etc/black-devin-build.conf <<EOF
@@ -141,6 +141,8 @@ lb config noauto \
     --mirror-chroot-security "http://security.debian.org/debian-security/" \
     --mirror-binary-security "http://security.debian.org/debian-security/" \
     --binary-images iso-hybrid \
+    --chroot-squashfs-compression-type zstd \
+    --chroot-squashfs-compression-level 12 \
     --bootloaders "syslinux,grub-efi" \
     --debian-installer none \
     --iso-application "${OS_NAME}" \
@@ -156,9 +158,7 @@ lb config noauto \
     --bootappend-live-failsafe "boot=live components hostname=${OS_HOSTNAME} username=${LIVE_USER} memtest noapic noapm nodma nomce nolapic nosmp nosplash vga=788" \
     "${@}"
 
-# Ensure hook is executable
-if [[ -f config/hooks/normal/0100-custom-setup.hook.chroot ]]; then
-    chmod +x config/hooks/normal/0100-custom-setup.hook.chroot
-fi
+# Ensure all chroot hooks are executable
+chmod +x config/hooks/normal/*.hook.chroot 2>/dev/null || true
 
 echo "==> Configuration complete for ${OS_NAME} (hostname=${OS_HOSTNAME}, desktop=${DESKTOP}, profile=${PROFILE})."

@@ -1,0 +1,188 @@
+#!/usr/bin/env bash
+# Black Devin - Install Android Studio IDE, Android SDK cmdline-tools, KVM group defaults & helper
+set -euo pipefail
+
+TMP_DIR="$(mktemp -d /tmp/adlab-android-XXXXXX)"
+trap 'rm -rf "${TMP_DIR}"' EXIT
+
+install_studio_from_tarball() {
+    local tar_path="$1"
+    echo "==> [0310-android-studio] Extracting ${tar_path} into /opt/android-studio..."
+    rm -rf /opt/android-studio
+    mkdir -p /opt
+    tar -xzf "${tar_path}" -C /opt
+    local exec_bin="/opt/android-studio/bin/studio.sh"
+    if [[ -x /opt/android-studio/bin/studio ]]; then
+        exec_bin="/opt/android-studio/bin/studio"
+    fi
+    local icon_path="/opt/android-studio/bin/studio.svg"
+    if [[ ! -f "${icon_path}" && -f /opt/android-studio/bin/studio.png ]]; then
+        icon_path="/opt/android-studio/bin/studio.png"
+    fi
+    ln -sf "${exec_bin}" /usr/local/bin/android-studio
+    cat > /usr/share/applications/android-studio.desktop <<EOF
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Android Studio
+Comment=Official Android IDE and Isolated AVD Lab
+Exec=${exec_bin} %f
+Icon=${icon_path}
+Categories=Development;IDE;
+Terminal=false
+StartupWMClass=jetbrains-studio
+EOF
+    chmod 0644 /usr/share/applications/android-studio.desktop
+    chmod -R a+rX /opt/android-studio
+}
+
+echo "==> [0310-android-studio] Checking for staged Android Studio archive in /tmp..."
+shopt -s nullglob
+AS_TARS=(/tmp/android-studio-*.tar.gz)
+shopt -u nullglob
+
+if [[ ${#AS_TARS[@]} -gt 0 ]]; then
+    install_studio_from_tarball "${AS_TARS[-1]}"
+    rm -f /tmp/android-studio-*.tar.gz
+    echo "==> [0310-android-studio] Installed Android Studio from staged archive."
+elif [[ "${BUNDLE_ANDROID_STUDIO:-0}" == "1" ]]; then
+    echo "==> [0310-android-studio] BUNDLE_ANDROID_STUDIO=1 set; resolving latest official Android Studio Linux URL..."
+    AS_URL="$(curl --retry 5 --retry-delay 5 --connect-timeout 30 -fsSL https://developer.android.com/studio \
+        | grep -oE 'https://[^"'\'' ]*android-studio[^"'\'' ]*linux\.tar\.gz' \
+        | head -n1 || true)"
+    if [[ -n "${AS_URL}" ]]; then
+        echo "==> [0310-android-studio] Downloading ${AS_URL}..."
+        curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${AS_URL}" -o "${TMP_DIR}/android-studio.tar.gz"
+        install_studio_from_tarball "${TMP_DIR}/android-studio.tar.gz"
+        rm -f "${TMP_DIR}/android-studio.tar.gz"
+        echo "==> [0310-android-studio] Android Studio installed into /opt/android-studio."
+    else
+        echo "WARN: [0310-android-studio] Could not resolve official Android Studio URL; use 'sudo install-android-studio --download' later."
+    fi
+else
+    echo "==> [0310-android-studio] No staged archive in /tmp; skipping ~1.5 GB IDE bundle (run 'sudo install-android-studio --download' anytime or stage assets/android-studio-*.tar.gz)."
+fi
+
+echo "==> [0310-android-studio] Installing official Android SDK command-line tools into /opt/android-sdk..."
+CMDLINE_URL="https://dl.google.com/android/repository/commandlinetools-linux_latest.zip"
+if curl --retry 5 --retry-delay 5 --connect-timeout 30 --max-time 300 -fL "${CMDLINE_URL}" -o "${TMP_DIR}/cmdline-tools.zip"; then
+    rm -rf /opt/android-sdk/cmdline-tools/latest
+    mkdir -p /opt/android-sdk/cmdline-tools "${TMP_DIR}/cmdline-extract"
+    unzip -q "${TMP_DIR}/cmdline-tools.zip" -d "${TMP_DIR}/cmdline-extract"
+    mv "${TMP_DIR}/cmdline-extract/cmdline-tools" /opt/android-sdk/cmdline-tools/latest
+    chmod -R a+rX /opt/android-sdk
+    cat > /etc/profile.d/android-sdk.sh <<'EOF'
+# System-wide Android SDK command-line tools environment for Black Devin
+export ANDROID_HOME=/opt/android-sdk
+export ANDROID_SDK_ROOT=/opt/android-sdk
+for _bd_as_dir in \
+    /opt/android-sdk/cmdline-tools/latest/bin \
+    /opt/android-sdk/platform-tools \
+    /opt/android-sdk/emulator; do
+    case ":${PATH}:" in
+        *":${_bd_as_dir}:"*) ;;
+        *) export PATH="${_bd_as_dir}:${PATH}" ;;
+    esac
+done
+unset _bd_as_dir
+EOF
+    chmod 0644 /etc/profile.d/android-sdk.sh
+    echo "==> [0310-android-studio] Android SDK cmdline-tools ready at /opt/android-sdk/cmdline-tools/latest."
+else
+    echo "WARN: [0310-android-studio] Failed to download Android SDK command-line tools."
+fi
+
+# Always ensure newly created users join kvm for Android Emulator acceleration
+if [[ -f /etc/adduser.conf ]]; then
+    if grep -qE '^#?ADD_EXTRA_GROUPS=' /etc/adduser.conf; then
+        sed -i 's|^#\?ADD_EXTRA_GROUPS=.*|ADD_EXTRA_GROUPS=1|' /etc/adduser.conf
+    else
+        echo 'ADD_EXTRA_GROUPS=1' >> /etc/adduser.conf
+    fi
+    if grep -qE '^#?EXTRA_GROUPS=' /etc/adduser.conf; then
+        if ! grep -E '^EXTRA_GROUPS=' /etc/adduser.conf | grep -qw kvm; then
+            sed -i -E 's|^#?EXTRA_GROUPS="(.*)"|EXTRA_GROUPS="\1 kvm"|' /etc/adduser.conf
+            sed -i -E 's|EXTRA_GROUPS=" +|EXTRA_GROUPS="|' /etc/adduser.conf
+        fi
+    else
+        echo 'EXTRA_GROUPS="kvm"' >> /etc/adduser.conf
+    fi
+fi
+
+# Always install fallback / updater CLI helper supporting local archive or --download
+cat > /usr/local/bin/install-android-studio <<'EOF'
+#!/usr/bin/env bash
+# Install or update Android Studio into /opt/android-studio
+# Usage:
+#   sudo install-android-studio /path/to/android-studio-*.tar.gz
+#   sudo install-android-studio --download
+set -euo pipefail
+
+if [[ "${EUID}" -ne 0 ]]; then
+    echo "ERROR: Please run with sudo: sudo install-android-studio [--download | archive.tar.gz]" >&2
+    exit 1
+fi
+
+ARG="${1:-}"
+TMP_FILE=""
+cleanup() { [[ -n "${TMP_FILE}" ]] && rm -f "${TMP_FILE}"; }
+trap cleanup EXIT
+
+if [[ "${ARG}" == "--download" ]]; then
+    echo "==> Resolving latest official Android Studio Linux URL..."
+    AS_URL="$(curl -fsSL https://developer.android.com/studio \
+        | grep -oE 'https://[^"'\'' ]*android-studio[^"'\'' ]*linux\.tar\.gz' \
+        | head -n1 || true)"
+    if [[ -z "${AS_URL}" ]]; then
+        echo "ERROR: Could not resolve official Android Studio URL." >&2
+        exit 1
+    fi
+    TMP_FILE="$(mktemp /tmp/android-studio-XXXXXX.tar.gz)"
+    echo "==> Downloading ${AS_URL}..."
+    curl -C - --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${AS_URL}" -o "${TMP_FILE}"
+    ARCHIVE="${TMP_FILE}"
+elif [[ -n "${ARG}" ]]; then
+    ARCHIVE="${ARG}"
+else
+    echo "Usage: sudo install-android-studio [--download | /path/to/android-studio-*.tar.gz]"
+    exit 1
+fi
+
+if [[ ! -f "${ARCHIVE}" ]]; then
+    echo "ERROR: Archive not found: ${ARCHIVE}" >&2
+    exit 1
+fi
+
+echo "==> Extracting ${ARCHIVE} into /opt/android-studio..."
+rm -rf /opt/android-studio
+mkdir -p /opt
+tar -xzf "${ARCHIVE}" -C /opt
+
+EXEC_BIN="/opt/android-studio/bin/studio.sh"
+if [[ -x /opt/android-studio/bin/studio ]]; then
+    EXEC_BIN="/opt/android-studio/bin/studio"
+fi
+ICON_PATH="/opt/android-studio/bin/studio.svg"
+if [[ ! -f "${ICON_PATH}" && -f /opt/android-studio/bin/studio.png ]]; then
+    ICON_PATH="/opt/android-studio/bin/studio.png"
+fi
+
+ln -sf "${EXEC_BIN}" /usr/local/bin/android-studio
+cat > /usr/share/applications/android-studio.desktop <<DESKTOP
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Android Studio
+Comment=Official Android IDE and Isolated AVD Lab
+Exec=${EXEC_BIN} %f
+Icon=${ICON_PATH}
+Categories=Development;IDE;
+Terminal=false
+StartupWMClass=jetbrains-studio
+DESKTOP
+chmod 0644 /usr/share/applications/android-studio.desktop
+chmod -R a+rX /opt/android-studio
+echo "==> Android Studio ready (launch via menu or 'android-studio')."
+EOF
+chmod 0755 /usr/local/bin/install-android-studio
+echo "==> [0310-android-studio] Done."

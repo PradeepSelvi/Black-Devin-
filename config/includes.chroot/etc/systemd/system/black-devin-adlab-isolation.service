@@ -1,0 +1,13 @@
+[Unit]
+Description=Black Devin Air-Gapped Lab Subnet Egress Isolation (10.99.0.0/24)
+After=network-pre.target ufw.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/nftables.d/99-adlab-egress-block.nft
+ExecStop=/usr/sbin/nft delete table inet black_devin_adlab_egress
+
+[Install]
+WantedBy=multi-user.target

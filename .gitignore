@@ -25,3 +25,7 @@ config/includes.chroot/etc/black-devin-build.conf
 # Python bytecode caches
 __pycache__/
 *.py[cod]
+
+# Large offline IDE bundles (optional staging)
+assets/*.tar.gz
+adlab-reports/

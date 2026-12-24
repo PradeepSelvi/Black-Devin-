@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Black Devin - Host hardening, air-gapped lab egress isolation, and rootless Podman subuid/subgid
+# Preserves UFW as the host firewall (does NOT enable nftables.service) and layers an isolated
+# nftables table (black_devin_adlab_egress) to guarantee 10.99.0.0/24 cannot route externally.
+set -euo pipefail
+
+echo "==> [0330-adlab-hardening] Enabling UFW, AppArmor, auditd, and isolated adlab egress rule..."
+systemctl enable ufw.service apparmor.service auditd.service 2>/dev/null || true
+if [[ -f /etc/systemd/system/black-devin-adlab-isolation.service ]]; then
+    systemctl enable black-devin-adlab-isolation.service 2>/dev/null || true
+fi
+
+# Never run nftables.service concurrently with ufw.service
+systemctl disable nftables.service 2>/dev/null || true
+systemctl disable avahi-daemon.service avahi-daemon.socket 2>/dev/null || true
+systemctl disable tor.service tor@default.service 2>/dev/null || true
+
+echo "==> [0330-adlab-hardening] Configuring rootless Podman subuid/subgid ranges..."
+touch /etc/subuid /etc/subgid
+chmod 0644 /etc/subuid /etc/subgid
+if ! grep -q '^user:' /etc/subuid; then
+    echo 'user:100000:65536' >> /etc/subuid
+fi
+if ! grep -q '^user:' /etc/subgid; then
+    echo 'user:100000:65536' >> /etc/subgid
+fi
+
+if [[ -f /etc/login.defs ]]; then
+    python3 - <<'PYEOF'
+import pathlib, re
+p = pathlib.Path("/etc/login.defs")
+desired = {
+    "SUB_UID_MIN": "100000",
+    "SUB_UID_MAX": "600100000",
+    "SUB_UID_COUNT": "65536",
+    "SUB_GID_MIN": "100000",
+    "SUB_GID_MAX": "600100000",
+    "SUB_GID_COUNT": "65536",
+}
+seen = set()
+out = []
+for raw in p.read_text(encoding="utf-8", errors="replace").splitlines():
+    s = raw.strip()
+    hit = None
+    if s and not s.startswith("#"):
+        for k in desired:
+            if re.match(rf"^{re.escape(k)}\s+", s):
+                hit = k
+                break
+    if hit is not None:
+        if hit not in seen:
+            out.append(f"{hit}\t{desired[hit]}")
+            seen.add(hit)
+        continue
+    out.append(raw)
+for k, v in desired.items():
+    if k not in seen:
+        out.append(f"{k}\t{v}")
+p.write_text("\n".join(out) + "\n", encoding="utf-8")
+PYEOF
+fi
+
+# Normalize permissions on adlab files
+chmod 0644 /etc/sysctl.d/99-adlab-hardening.conf 2>/dev/null || true
+chmod 0644 /etc/nftables.d/99-adlab-egress-block.nft 2>/dev/null || true
+chmod 0644 /etc/systemd/system/black-devin-adlab-isolation.service 2>/dev/null || true
+chmod 0755 /usr/local/bin/adlab /usr/local/bin/adlab-avd 2>/dev/null || true
+chmod -R a+rX /opt/adlab/demo-target 2>/dev/null || true
+
+echo "==> [0330-adlab-hardening] Done."

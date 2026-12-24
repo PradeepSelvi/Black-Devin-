@@ -65,3 +65,21 @@ _black_devin_setup() {
     COMPREPLY=( $(compgen -W "list flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists --help" -- "$cur") )
 }
 complete -F _black_devin_setup black-devin-setup
+
+_adlab() {
+    local cur="${COMP_WORDS[COMP_CWORD]}"
+    if [[ "$COMP_CWORD" -eq 1 ]]; then
+        COMPREPLY=( $(compgen -W "status init-net demo-up up test capture audit android reset --help" -- "$cur") )
+    elif [[ "${COMP_WORDS[1]}" == "android" && "$COMP_CWORD" -eq 2 ]]; then
+        COMPREPLY=( $(compgen -W "status init start frida-setup" -- "$cur") )
+    fi
+}
+complete -F _adlab adlab
+
+_adlab_avd() {
+    local cur="${COMP_WORDS[COMP_CWORD]}"
+    if [[ "$COMP_CWORD" -eq 1 ]]; then
+        COMPREPLY=( $(compgen -W "status init start frida-setup --help" -- "$cur") )
+    fi
+}
+complete -F _adlab_avd adlab-avd

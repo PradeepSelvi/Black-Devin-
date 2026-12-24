@@ -27,12 +27,11 @@ jobs:
         run: |
           python3 - <<'PYEOF'
           import os
-          skip_ext = {'.png', '.iso', '.log', '.sha256', '.zsync', '.qcow2', '.deb'}
           bad = []
           for root, dirs, files in os.walk('.'):
               dirs[:] = [d for d in dirs if d != '.git']
               for fn in files:
-                  if os.path.splitext(fn)[1].lower() in skip_ext:
+                  if fn.endswith('.key.chroot') or os.path.splitext(fn)[1].lower() in {'.png', '.iso', '.log', '.sha256', '.zsync', '.qcow2', '.deb', '.gpg'}:
                       continue
                   p = os.path.join(root, fn)
                   if b'\r' in open(p, 'rb').read():
@@ -47,9 +46,16 @@ jobs:
           for s in \
             build.sh configure.sh test-iso.sh scripts/build-deb.sh \
             config/hooks/normal/0100-custom-setup.hook.chroot \
+            config/hooks/normal/0290-microsoft-packages.hook.chroot \
+            config/hooks/normal/0300-languages-rust-go.hook.chroot \
+            config/hooks/normal/0310-android-studio.hook.chroot \
+            config/hooks/normal/0320-re-and-testing-tools.hook.chroot \
+            config/hooks/normal/0330-adlab-hardening.hook.chroot \
             config/includes.chroot/usr/local/bin/black-devin-ctl \
             config/includes.chroot/usr/local/bin/black-devin-setup \
             config/includes.chroot/usr/local/bin/black-devin-panel-status \
+            config/includes.chroot/usr/local/bin/adlab \
+            config/includes.chroot/usr/local/bin/adlab-avd \
             config/includes.chroot/usr/local/sbin/black-devin-bootloader-config \
             config/includes.chroot/usr/local/sbin/black-devin-postinstall \
             config/includes.chroot/etc/bash_completion.d/black-devin; do
@@ -70,9 +76,16 @@ jobs:
           shellcheck -S error \
             build.sh configure.sh test-iso.sh scripts/build-deb.sh \
             config/hooks/normal/0100-custom-setup.hook.chroot \
+            config/hooks/normal/0290-microsoft-packages.hook.chroot \
+            config/hooks/normal/0300-languages-rust-go.hook.chroot \
+            config/hooks/normal/0310-android-studio.hook.chroot \
+            config/hooks/normal/0320-re-and-testing-tools.hook.chroot \
+            config/hooks/normal/0330-adlab-hardening.hook.chroot \
             config/includes.chroot/usr/local/bin/black-devin-ctl \
             config/includes.chroot/usr/local/bin/black-devin-setup \
             config/includes.chroot/usr/local/bin/black-devin-panel-status \
+            config/includes.chroot/usr/local/bin/adlab \
+            config/includes.chroot/usr/local/bin/adlab-avd \
             config/includes.chroot/usr/local/bin/black-devin-oobe-session \
             config/includes.chroot/usr/local/bin/install-black-devin \
             config/includes.chroot/usr/local/bin/firefox-lab \
@@ -113,6 +126,7 @@ jobs:
               'config/includes.chroot/etc/calamares/modules/packages.conf',
               'config/includes.chroot/etc/calamares/modules/users.conf',
               'config/includes.chroot/etc/calamares/modules/mount.conf',
+              'config/includes.chroot/opt/adlab/demo-target/compose.yml',
           ]:
               yaml.safe_load(open(yf, encoding='utf-8'))
           print("OK: All JSON/XML/YAML files parsed cleanly.")
@@ -123,7 +137,8 @@ jobs:
           python3 -m py_compile \
             config/includes.chroot/usr/local/bin/black-devin-oobe \
             config/includes.chroot/usr/local/sbin/black-devin-oobe-apply \
-            config/includes.chroot/usr/local/lib/black-devin-oobe/*.py
+            config/includes.chroot/usr/local/lib/black-devin-oobe/*.py \
+            config/includes.chroot/opt/adlab/demo-target/app.py
           PYTHONPATH=config/includes.chroot/usr/local/lib/black-devin-oobe \
             python3 config/includes.chroot/usr/local/bin/black-devin-oobe --check
           python3 config/includes.chroot/usr/local/sbin/black-devin-oobe-apply --self-test
@@ -138,4 +153,6 @@ jobs:
         run: |
           bash config/includes.chroot/usr/local/bin/black-devin-ctl --help >/dev/null
           bash config/includes.chroot/usr/local/bin/black-devin-setup list >/dev/null
+          bash config/includes.chroot/usr/local/bin/adlab --help >/dev/null
+          bash config/includes.chroot/usr/local/bin/adlab-avd --help >/dev/null
           echo "OK: CLI smoke tests passed."

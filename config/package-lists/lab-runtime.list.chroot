@@ -1,0 +1,13 @@
+# Black Devin - Container & Virtualization Lab Runtime (Debian 13 trixie)
+podman
+podman-compose
+distrobox
+uidmap
+slirp4netns
+fuse-overlayfs
+qemu-kvm
+libvirt-daemon-system
+libvirt-clients
+virt-manager
+bridge-utils
+iproute2

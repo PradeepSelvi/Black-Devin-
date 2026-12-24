@@ -1,0 +1,2 @@
+code code/add-microsoft-repo boolean false
+code-insiders code-insiders/add-microsoft-repo boolean false

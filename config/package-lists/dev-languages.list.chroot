@@ -1,0 +1,47 @@
+# Black Devin - Software Development Languages, Compilers, Build Tools & DB Clients (Debian 13 trixie + Microsoft prod)
+
+# C / C++
+build-essential
+gcc
+g++
+clang
+clangd
+cmake
+ninja-build
+pkg-config
+lldb
+valgrind
+
+# Java 21
+openjdk-21-jdk
+maven
+gradle
+
+# Python
+python3
+python3-venv
+python3-pip
+python3-dev
+pipx
+python3-pytest
+
+# C# / .NET 8 SDK installed in 0290-microsoft-packages.hook.chroot (after ca-certificates)
+
+# Core Dev, CLI, HTTP, DB & Android Platform Tools
+git
+neovim
+tmux
+jq
+ripgrep
+curl
+wget
+unzip
+zip
+httpie
+sqlite3
+postgresql-client
+gnupg
+ca-certificates
+openssh-client
+adb
+fastboot

@@ -97,6 +97,27 @@ chmod 755 config/includes.chroot/usr/local/sbin/* 2>/dev/null || true
 chmod 755 config/includes.chroot/lib/live/config/* 2>/dev/null || true
 chmod 755 config/includes.chroot/etc/skel/Desktop/*.desktop 2>/dev/null || true
 
+# Stage optional offline Android Studio tarball into config/includes.chroot/tmp/
+STAGED_AS_TAR=""
+cleanup_staged_assets() {
+    if [[ -n "${STAGED_AS_TAR}" && -f "${STAGED_AS_TAR}" ]]; then
+        rm -f "${STAGED_AS_TAR}"
+    fi
+    rm -f "${WORK_DIR}/config/includes.chroot/tmp/android-studio-"*.tar.gz 2>/dev/null || true
+}
+trap cleanup_staged_assets EXIT
+
+shopt -s nullglob
+AS_ASSETS=("${SCRIPT_DIR}/assets/android-studio-"*.tar.gz)
+shopt -u nullglob
+if [[ ${#AS_ASSETS[@]} -gt 0 ]]; then
+    mkdir -p "${WORK_DIR}/config/includes.chroot/tmp"
+    SRC_AS="${AS_ASSETS[-1]}"
+    STAGED_AS_TAR="${WORK_DIR}/config/includes.chroot/tmp/$(basename "${SRC_AS}")"
+    echo "==> Staging Android Studio archive for chroot hook: $(basename "${SRC_AS}")"
+    cp -f "${SRC_AS}" "${STAGED_AS_TAR}"
+fi
+
 # Auto-purge cache if target Debian distribution changed (prevents mixed caches)
 TARGET_DIST="${DEBIAN_DIST:-trixie}"
 LAST_DIST_FILE="${WORK_DIR}/.last-dist"

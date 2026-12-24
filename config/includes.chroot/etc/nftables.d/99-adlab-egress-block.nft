@@ -1,0 +1,11 @@
+# Black Devin - Isolated nftables table blocking 10.99.0.0/24 lab egress
+# Uses its own table so it coexists cleanly with UFW (never flushes ruleset).
+table inet black_devin_adlab_egress
+flush table inet black_devin_adlab_egress
+
+table inet black_devin_adlab_egress {
+    chain forward {
+        type filter hook forward priority -10; policy accept;
+        ip saddr 10.99.0.0/24 ip daddr != 10.99.0.0/24 oifname != "lo" drop
+    }
+}

@@ -40,6 +40,8 @@ mkdir -p \
     "${PKG_ROOT}/usr/share/xsessions" \
     "${PKG_ROOT}/etc/xdg/autostart" \
     "${PKG_ROOT}/etc/sysctl.d" \
+    "${PKG_ROOT}/etc/nftables.d" \
+    "${PKG_ROOT}/etc/systemd/system" \
     "${PKG_ROOT}/etc/modprobe.d" \
     "${PKG_ROOT}/etc/security/limits.d" \
     "${PKG_ROOT}/etc/systemd/coredump.conf.d" \
@@ -56,7 +58,7 @@ mkdir -p \
 SRC_CHROOT="${REPO_ROOT}/config/includes.chroot"
 
 # Install executables (0755)
-for f in black-devin-ctl black-devin-setup black-devin-panel-status black-devin-oobe black-devin-oobe-session firefox-lab install-black-devin; do
+for f in black-devin-ctl black-devin-setup black-devin-panel-status black-devin-oobe black-devin-oobe-session adlab adlab-avd firefox-lab install-black-devin; do
     install -m 0755 "${SRC_CHROOT}/usr/local/bin/${f}" "${PKG_ROOT}/usr/local/bin/${f}"
 done
 for f in black-devin-bootloader-config black-devin-postinstall black-devin-oobe-apply black-devin-oobe-handoff-cleanup; do
@@ -79,6 +81,12 @@ install -m 0644 "${SRC_CHROOT}/etc/xdg/autostart/black-devin-oobe.desktop" \
 # Install config files (0644)
 install -m 0644 "${SRC_CHROOT}/etc/sysctl.d/99-black-devin-privacy.conf" \
     "${PKG_ROOT}/etc/sysctl.d/99-black-devin-privacy.conf"
+install -m 0644 "${SRC_CHROOT}/etc/sysctl.d/99-adlab-hardening.conf" \
+    "${PKG_ROOT}/etc/sysctl.d/99-adlab-hardening.conf"
+install -m 0644 "${SRC_CHROOT}/etc/nftables.d/99-adlab-egress-block.nft" \
+    "${PKG_ROOT}/etc/nftables.d/99-adlab-egress-block.nft"
+install -m 0644 "${SRC_CHROOT}/etc/systemd/system/black-devin-adlab-isolation.service" \
+    "${PKG_ROOT}/etc/systemd/system/black-devin-adlab-isolation.service"
 install -m 0644 "${SRC_CHROOT}/etc/modprobe.d/99-black-devin-hardening.conf" \
     "${PKG_ROOT}/etc/modprobe.d/99-black-devin-hardening.conf"
 install -m 0644 "${SRC_CHROOT}/etc/security/limits.d/99-black-devin-hardening.conf" \

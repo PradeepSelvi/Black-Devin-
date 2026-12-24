@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Black Devin - Install RE suites, defensive SAST/SCA testing venv, gitleaks, trivy, and GEF
+set -euo pipefail
+
+TMP_DIR="$(mktemp -d /tmp/adlab-re-XXXXXX)"
+trap 'rm -rf "${TMP_DIR}"' EXIT
+
+github_asset_url() {
+    local repo="$1"
+    local regex="$2"
+    curl --retry 5 --retry-delay 5 --connect-timeout 30 -fsSL -H "User-Agent: Black-Devin-Build" "https://api.github.com/repos/${repo}/releases/latest" \
+        | jq -r --arg re "${regex}" '.assets[] | select(.name | test($re)) | .browser_download_url' \
+        | head -n1
+}
+
+echo "==> [0320-re-and-testing-tools] Installing NSA Ghidra into /opt/ghidra..."
+GHIDRA_URL="$(github_asset_url "NationalSecurityAgency/ghidra" "^ghidra_.*_PUBLIC_.*\\.zip$")"
+if [[ -z "${GHIDRA_URL}" || "${GHIDRA_URL}" == "null" ]]; then
+    echo "ERROR: Could not resolve latest Ghidra release URL." >&2
+    exit 1
+fi
+curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${GHIDRA_URL}" -o "${TMP_DIR}/ghidra.zip"
+rm -rf /opt/ghidra
+mkdir -p /opt/ghidra
+unzip -q "${TMP_DIR}/ghidra.zip" -d /opt/ghidra
+rm -f "${TMP_DIR}/ghidra.zip"
+GHIDRA_DIR="$(find /opt/ghidra -mindepth 1 -maxdepth 1 -type d | head -n1)"
+ln -sf "${GHIDRA_DIR}/ghidraRun" /usr/local/bin/ghidraRun
+ln -sf "${GHIDRA_DIR}/ghidraRun" /usr/local/bin/ghidra
+ln -sf "${GHIDRA_DIR}/support/analyzeHeadless" /usr/local/bin/analyzeHeadless
+cat > /usr/share/applications/ghidra.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Ghidra
+Comment=NSA Software Reverse Engineering Suite
+Exec=/usr/local/bin/ghidraRun
+Icon=utilities-terminal
+Terminal=false
+Categories=Development;Security;
+EOF
+chmod 0644 /usr/share/applications/ghidra.desktop
+chmod -R a+rX /opt/ghidra
+
+echo "==> [0320-re-and-testing-tools] Installing JADX into /opt/jadx..."
+JADX_URL="$(github_asset_url "skylot/jadx" "^jadx-[0-9].*\\.zip$")"
+if [[ -z "${JADX_URL}" || "${JADX_URL}" == "null" ]]; then
+    echo "ERROR: Could not resolve latest JADX release URL." >&2
+    exit 1
+fi
+curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${JADX_URL}" -o "${TMP_DIR}/jadx.zip"
+rm -rf /opt/jadx
+mkdir -p /opt/jadx
+unzip -q "${TMP_DIR}/jadx.zip" -d /opt/jadx
+rm -f "${TMP_DIR}/jadx.zip"
+chmod +x /opt/jadx/bin/jadx /opt/jadx/bin/jadx-gui
+chmod -R a+rX /opt/jadx
+ln -sf /opt/jadx/bin/jadx /usr/local/bin/jadx
+ln -sf /opt/jadx/bin/jadx-gui /usr/local/bin/jadx-gui
+
+echo "==> [0320-re-and-testing-tools] Installing Apktool into /usr/local/bin..."
+APKTOOL_JAR_URL="$(github_asset_url "iBotPeaches/Apktool" "^apktool_.*\\.jar$")"
+if [[ -z "${APKTOOL_JAR_URL}" || "${APKTOOL_JAR_URL}" == "null" ]]; then
+    echo "ERROR: Could not resolve latest Apktool JAR URL." >&2
+    exit 1
+fi
+curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "https://raw.githubusercontent.com/iBotPeaches/Apktool/master/scripts/linux/apktool" -o /usr/local/bin/apktool
+curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${APKTOOL_JAR_URL}" -o /usr/local/bin/apktool.jar
+chmod 0755 /usr/local/bin/apktool
+chmod 0644 /usr/local/bin/apktool.jar
+
+echo "==> [0320-re-and-testing-tools] Creating /opt/adlab/venv-tools (frida-tools, bandit, semgrep, locust)..."
+mkdir -p /opt/adlab
+rm -rf /opt/adlab/venv-tools
+python3 -m venv /opt/adlab/venv-tools
+/opt/adlab/venv-tools/bin/pip install --no-cache-dir --upgrade pip
+for pkg in frida-tools bandit semgrep locust; do
+    /opt/adlab/venv-tools/bin/pip install --no-cache-dir "${pkg}" || echo "WARN: [0320] pip install ${pkg} failed (continuing)."
+done
+chmod -R a+rX /opt/adlab/venv-tools
+for tool in frida frida-ps frida-trace bandit semgrep locust; do
+    if [[ -x "/opt/adlab/venv-tools/bin/${tool}" ]]; then
+        ln -sf "/opt/adlab/venv-tools/bin/${tool}" "/usr/local/bin/${tool}"
+    fi
+done
+
+echo "==> [0320-re-and-testing-tools] Installing gitleaks and trivy..."
+GITLEAKS_URL="$(github_asset_url "gitleaks/gitleaks" "^gitleaks_.*_linux_x64\\.tar\\.gz$")"
+if [[ -n "${GITLEAKS_URL}" && "${GITLEAKS_URL}" != "null" ]]; then
+    curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${GITLEAKS_URL}" -o "${TMP_DIR}/gitleaks.tar.gz"
+    tar -xzf "${TMP_DIR}/gitleaks.tar.gz" -C "${TMP_DIR}" gitleaks
+    install -m 0755 "${TMP_DIR}/gitleaks" /usr/local/bin/gitleaks
+fi
+
+TRIVY_URL="$(github_asset_url "aquasecurity/trivy" "^trivy_.*_Linux-64bit\\.tar\\.gz$")"
+if [[ -n "${TRIVY_URL}" && "${TRIVY_URL}" != "null" ]]; then
+    curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${TRIVY_URL}" -o "${TMP_DIR}/trivy.tar.gz"
+    tar -xzf "${TMP_DIR}/trivy.tar.gz" -C "${TMP_DIR}" trivy
+    install -m 0755 "${TMP_DIR}/trivy" /usr/local/bin/trivy
+fi
+
+echo "==> [0320-re-and-testing-tools] Installing radare2 (official GitHub release .deb)..."
+R2_DEB_URL="$(github_asset_url "radareorg/radare2" "^radare2_[0-9].*_amd64\\.deb$")"
+if [[ -n "${R2_DEB_URL}" && "${R2_DEB_URL}" != "null" ]]; then
+    curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${R2_DEB_URL}" -o "${TMP_DIR}/radare2.deb"
+    DEBIAN_FRONTEND=noninteractive apt-get install -y "${TMP_DIR}/radare2.deb" || echo "WARN: [0320] radare2.deb install failed"
+fi
+
+echo "==> [0320-re-and-testing-tools] Installing GEF (GDB Enhanced Features)..."
+mkdir -p /opt/gef
+curl --retry 5 --retry-delay 5 --connect-timeout 30 -fsSL "https://raw.githubusercontent.com/hugsy/gef/main/gef.py" -o /opt/gef/gef.py
+chmod 0644 /opt/gef/gef.py
+echo "source /opt/gef/gef.py" > /etc/skel/.gdbinit
+chmod 0644 /etc/skel/.gdbinit
+
+# Clean APT cache after radare2.deb install (separate MS keyrings are managed in 0290 hook)
+apt-get clean || true
+
+echo "==> [0320-re-and-testing-tools] Done."

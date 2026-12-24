@@ -1,0 +1,244 @@
+#!/usr/bin/env bash
+# Black Devin - Isolated Android Studio AVD + Frida Mobile QA Lab helper (adlab-avd)
+set -euo pipefail
+
+SYS_SDK="/opt/android-sdk"
+USER_SDK="${HOME}/Android/Sdk"
+DEFAULT_API="34"
+DEFAULT_AVD="adlab-isolated-avd"
+
+if [[ -t 1 ]]; then
+    C_CYAN='\033[1;36m'
+    C_GREEN='\033[1;32m'
+    C_YELLOW='\033[1;33m'
+    C_RED='\033[1;31m'
+    C_RESET='\033[0m'
+else
+    C_CYAN='' C_GREEN='' C_YELLOW='' C_RED='' C_RESET=''
+fi
+
+ok()   { printf "${C_GREEN}[OK]${C_RESET} %s\n" "$1"; }
+warn() { printf "${C_YELLOW}[--]${C_RESET} %s\n" "$1"; }
+err()  { printf "${C_RED}[ERR]${C_RESET} %s\n" "$1" >&2; }
+
+usage() {
+    cat <<'EOF'
+Black Devin Isolated Android AVD + Frida Mobile QA Lab (adlab-avd)
+
+Usage:
+  adlab-avd status                                     Check Studio, SDK, KVM, AVDs & Frida status
+  adlab-avd init [--api 34] [--name adlab-isolated-avd]
+                                                       Install user SDK image & create isolated x86_64 AVD
+  adlab-avd start [--name adlab-isolated-avd] [--headless] [--writable]
+                                                       Start AVD isolated (-dns-server 127.0.0.1)
+  adlab-avd frida-setup                                Deploy matching frida-server to running local AVD
+  adlab-avd --help
+EOF
+}
+
+resolve_sdk_bin() {
+    local name="$1"
+    for p in \
+        "${USER_SDK}/cmdline-tools/latest/bin/${name}" \
+        "${USER_SDK}/platform-tools/${name}" \
+        "${USER_SDK}/emulator/${name}" \
+        "${SYS_SDK}/cmdline-tools/latest/bin/${name}" \
+        "${SYS_SDK}/platform-tools/${name}" \
+        "${SYS_SDK}/emulator/${name}"; do
+        if [[ -x "${p}" ]]; then
+            echo "${p}"
+            return 0
+        fi
+    done
+    command -v "${name}" 2>/dev/null || return 1
+}
+
+cmd_status() {
+    echo -e "${C_CYAN}=== Black Devin Android AVD + Frida Lab Status ===${C_RESET}"
+    if [[ -d /opt/android-studio ]]; then
+        ok "Android Studio: /opt/android-studio"
+    else
+        warn "Android Studio: not installed (run: sudo install-android-studio --download)"
+    fi
+    if [[ -e /dev/kvm ]]; then
+        if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+            ok "KVM acceleration: /dev/kvm ready"
+        else
+            warn "KVM acceleration: /dev/kvm exists (add user to 'kvm' group & re-login)"
+        fi
+    else
+        warn "KVM acceleration: /dev/kvm unavailable (software emulation will be slow)"
+    fi
+    echo "  System SDK: ${SYS_SDK} ($( [[ -d "${SYS_SDK}/cmdline-tools/latest" ]] && echo ready || echo missing ))"
+    echo "  User SDK:   ${USER_SDK} ($( [[ -d "${USER_SDK}" ]] && echo initialized || echo not-initialized ))"
+
+    local b
+    for b in sdkmanager avdmanager emulator adb frida frida-ps; do
+        if p="$(resolve_sdk_bin "${b}")"; then
+            ok "${b}: ${p}"
+        else
+            warn "${b}: not found"
+        fi
+    done
+
+    if avdm="$(resolve_sdk_bin avdmanager)"; then
+        echo
+        echo -e "${C_CYAN}=== Configured AVDs ===${C_RESET}"
+        ANDROID_HOME="${USER_SDK}" ANDROID_SDK_ROOT="${USER_SDK}" "${avdm}" list avd 2>/dev/null | grep -E 'Name:|Path:|Target:|Based on:' || echo "  (none — run: adlab-avd init)"
+    fi
+
+    if adbb="$(resolve_sdk_bin adb)"; then
+        echo
+        echo -e "${C_CYAN}=== Running Emulators / Devices ===${C_RESET}"
+        "${adbb}" devices -l 2>/dev/null || true
+    fi
+}
+
+cmd_init() {
+    local api="${DEFAULT_API}"
+    local name="${DEFAULT_AVD}"
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --api)  api="${2:-}"; shift 2 ;;
+            --name) name="${2:-}"; shift 2 ;;
+            *) err "Unknown option: $1"; exit 1 ;;
+        esac
+    done
+    if ! [[ "${api}" =~ ^[0-9]{2}$ ]]; then
+        err "Invalid Android API level: ${api}"
+        exit 1
+    fi
+    if ! [[ "${name}" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+        err "Invalid AVD name: ${name}"
+        exit 1
+    fi
+
+    local sdkmgr avdmgr
+    sdkmgr="$(resolve_sdk_bin sdkmanager || true)"
+    avdmgr="$(resolve_sdk_bin avdmanager || true)"
+    if [[ -z "${sdkmgr}" || -z "${avdmgr}" ]]; then
+        err "Android SDK cmdline-tools not found under ${SYS_SDK} or ${USER_SDK}."
+        exit 1
+    fi
+
+    mkdir -p "${USER_SDK}/cmdline-tools"
+    if [[ ! -e "${USER_SDK}/cmdline-tools/latest" && -d "${SYS_SDK}/cmdline-tools/latest" ]]; then
+        ln -s "${SYS_SDK}/cmdline-tools/latest" "${USER_SDK}/cmdline-tools/latest"
+    fi
+
+    export ANDROID_HOME="${USER_SDK}"
+    export ANDROID_SDK_ROOT="${USER_SDK}"
+    local sys_img="system-images;android-${api};google_apis;x86_64"
+
+    echo "==> Accepting Android SDK licenses..."
+    yes | "${sdkmgr}" --sdk_root="${USER_SDK}" --licenses >/dev/null || true
+
+    echo "==> Installing platform-tools, emulator, platforms;android-${api}, and ${sys_img}..."
+    "${sdkmgr}" --sdk_root="${USER_SDK}" \
+        "platform-tools" \
+        "emulator" \
+        "platforms;android-${api}" \
+        "${sys_img}"
+
+    echo "==> Creating isolated AVD '${name}' (x86_64, API ${api})..."
+    echo "no" | "${avdmgr}" create avd --force \
+        --name "${name}" \
+        --package "${sys_img}" \
+        --device "pixel_6"
+
+    local cfg="${HOME}/.android/avd/${name}.avd/config.ini"
+    if [[ -f "${cfg}" ]]; then
+        grep -q '^hw.ramSize=' "${cfg}" && sed -i 's|^hw.ramSize=.*|hw.ramSize=4096|' "${cfg}" || echo 'hw.ramSize=4096' >> "${cfg}"
+        grep -q '^hw.cpu.ncore=' "${cfg}" && sed -i 's|^hw.cpu.ncore=.*|hw.cpu.ncore=4|' "${cfg}" || echo 'hw.cpu.ncore=4' >> "${cfg}"
+    fi
+    ok "Isolated AVD '${name}' ready. Start with: adlab-avd start --name ${name}"
+}
+
+cmd_start() {
+    local name="${DEFAULT_AVD}"
+    local headless=0
+    local writable=0
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --name)     name="${2:-}"; shift 2 ;;
+            --headless) headless=1; shift ;;
+            --writable) writable=1; shift ;;
+            *) err "Unknown option: $1"; exit 1 ;;
+        esac
+    done
+    local emu
+    emu="$(resolve_sdk_bin emulator || true)"
+    if [[ -z "${emu}" ]]; then
+        err "Android emulator not installed yet. Run: adlab-avd init"
+        exit 1
+    fi
+    [[ -r /dev/kvm && -w /dev/kvm ]] || warn "/dev/kvm not accessible — emulator may run slowly or fail."
+
+    export ANDROID_HOME="${USER_SDK}"
+    export ANDROID_SDK_ROOT="${USER_SDK}"
+    local args=(
+        -avd "${name}"
+        -dns-server 127.0.0.1
+        -no-boot-anim
+        -no-snapshot-save
+        -gpu auto
+    )
+    [[ "${headless}" -eq 1 ]] && args+=(-no-window)
+    [[ "${writable}" -eq 1 ]] && args+=(-writable-system)
+    echo "==> Launching isolated AVD '${name}' (DNS pinned to loopback 127.0.0.1)..."
+    exec "${emu}" "${args[@]}"
+}
+
+cmd_frida_setup() {
+    local adbb frida_bin
+    adbb="$(resolve_sdk_bin adb || true)"
+    frida_bin="$(command -v frida || true)"
+    if [[ -z "${adbb}" ]]; then
+        err "adb not found."
+        exit 1
+    fi
+    if [[ -z "${frida_bin}" ]]; then
+        err "frida CLI not found (expected from /opt/adlab/venv-tools)."
+        exit 1
+    fi
+    if ! "${adbb}" get-state >/dev/null 2>&1; then
+        err "No running Android emulator/device detected. Start one with: adlab-avd start"
+        exit 1
+    fi
+
+    local fver tmp_dir url
+    fver="$("${frida_bin}" --version | head -n1 | tr -d '[:space:]')"
+    tmp_dir="$(mktemp -d /tmp/bd-frida-XXXXXX)"
+    trap 'rm -rf "${tmp_dir}"' EXIT
+    url="https://github.com/frida/frida/releases/download/${fver}/frida-server-${fver}-android-x86_64.xz"
+    echo "==> Downloading matching frida-server ${fver} (android-x86_64)..."
+    curl -fL "${url}" -o "${tmp_dir}/frida-server.xz"
+    xz -d "${tmp_dir}/frida-server.xz"
+
+    echo "==> Pushing frida-server to local emulator (/data/local/tmp/frida-server)..."
+    "${adbb}" root >/dev/null 2>&1 || true
+    "${adbb}" wait-for-device
+    "${adbb}" push "${tmp_dir}/frida-server" /data/local/tmp/frida-server >/dev/null
+    "${adbb}" shell "chmod 0755 /data/local/tmp/frida-server && pkill -x frida-server >/dev/null 2>&1 || true"
+    "${adbb}" shell "nohup /data/local/tmp/frida-server -l 127.0.0.1:27042 >/dev/null 2>&1 &"
+    sleep 1
+    if command -v frida-ps >/dev/null 2>&1; then
+        frida-ps -U | head -n 15 || true
+    fi
+    ok "frida-server ${fver} running on emulator (bound to 127.0.0.1:27042)."
+}
+
+ACTION="${1:-status}"
+shift || true
+case "$ACTION" in
+    status)      cmd_status "$@" ;;
+    init)        cmd_init "$@" ;;
+    start)       cmd_start "$@" ;;
+    frida-setup) cmd_frida_setup "$@" ;;
+    -h|--help|help)
+        usage ;;
+    *)
+        err "Unknown subcommand '${ACTION}'."
+        usage >&2
+        exit 1 ;;
+esac

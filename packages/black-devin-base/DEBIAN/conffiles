@@ -1,4 +1,7 @@
 /etc/sysctl.d/99-black-devin-privacy.conf
+/etc/sysctl.d/99-adlab-hardening.conf
+/etc/nftables.d/99-adlab-egress-block.nft
+/etc/systemd/system/black-devin-adlab-isolation.service
 /etc/modprobe.d/99-black-devin-hardening.conf
 /etc/security/limits.d/99-black-devin-hardening.conf
 /etc/systemd/coredump.conf.d/10-black-devin.conf
