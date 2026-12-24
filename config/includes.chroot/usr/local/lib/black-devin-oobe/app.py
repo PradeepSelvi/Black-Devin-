@@ -154,7 +154,9 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
             self.set_icon_name("black-devin-logo")
         if self.first_boot:
             self.set_deletable(False)
+            self.set_decorated(False)
             self.connect("close-request", self._on_first_boot_close_request)
+            self.connect("map", lambda *_: GLib.idle_add(lambda: (self.fullscreen(), False)[1]))
             self.fullscreen()
 
         # Gather system snapshot once (fast stdlib + short timeouts)
@@ -458,6 +460,7 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
             ("Firmware & Host", f"{self.sysinfo['firmware']} • {self.sysinfo['hostname']} ({self.sysinfo['arch']})"),
         ]:
             row = Adw.ActionRow(title=title, subtitle=val)
+            row.set_use_markup(False)
             hw.add(row)
         box.append(hw)
         return box
@@ -681,6 +684,7 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
                         title=net["ssid"],
                         subtitle=f"Signal: {net['signal']}% • Security: {net['security']}",
                     )
+                    row.set_use_markup(False)
                     if net["in_use"]:
                         row.add_suffix(_make_badge("CONNECTED", "ok"))
                     else:
@@ -768,7 +772,8 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
             ts_btn = Gtk.Button(label="Configure")
             ts_btn.add_css_class("bd-secondary-btn")
             ts_btn.set_valign(Gtk.Align.CENTER)
-            ts_btn.connect("clicked", lambda *_: _launch_detached(["pkexec", "timeshift-gtk"]))
+            ts_cmd = ["sudo", "-n", "-E", "timeshift-gtk"] if (self.first_boot and os.geteuid() != 0) else ["pkexec", "timeshift-gtk"]
+            ts_btn.connect("clicked", lambda *_: _launch_detached(ts_cmd))
             ts_row.add_suffix(ts_btn)
         perf_grp.add(ts_row)
 
@@ -1054,6 +1059,7 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
 
         ui_grp = Adw.PreferencesGroup(title="Desktop Theme & Dock (Live Preview)")
         self.theme_combo = Adw.ComboRow(title="GTK & Window Theme")
+        self.theme_combo.set_use_markup(False)
         self.theme_combo.set_model(Gtk.StringList.new([lbl for _, lbl in THEME_OPTIONS]))
         for i, (code, _) in enumerate(THEME_OPTIONS):
             if code == self.app_state["theme"]:
@@ -1208,6 +1214,7 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
         ]
         for title, val in items:
             row = Adw.ActionRow(title=title, subtitle=val)
+            row.set_use_markup(False)
             self.summary_grp.add(row)
             self.summary_rows.append(row)
 

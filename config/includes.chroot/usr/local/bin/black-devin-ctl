@@ -432,7 +432,55 @@ cmd_net() {
 
 cmd_audit() {
     echo -e "${C_CYAN}=== Black Devin Security Audit ===${C_RESET}"
+    echo "-- Industrial Hardening Baseline (CIS / KSPP) --"
+    local kv k v actual cmdline
+    cmdline="$(cat /proc/cmdline 2>/dev/null || true)"
+    for kv in \
+        "kernel.kptr_restrict=2" \
+        "kernel.dmesg_restrict=1" \
+        "kernel.kexec_load_disabled=1" \
+        "net.core.bpf_jit_harden=2" \
+        "fs.suid_dumpable=0" \
+        "kernel.yama.ptrace_scope=1"; do
+        k="${kv%%=*}"
+        v="${kv#*=}"
+        actual="$(sysctl -n "$k" 2>/dev/null || echo "")"
+        if [[ "$actual" == "$v" ]]; then
+            badge_ok "sysctl ${k}=${actual}"
+        else
+            badge_warn "sysctl ${k}=${actual:-unreadable} (expected ${v})"
+        fi
+    done
+
+    for flag in apparmor=1 init_on_alloc=1 slab_nomerge pti=on vsyscall=none randomize_kstack_offset=on; do
+        if [[ " ${cmdline} " == *" ${flag} "* ]]; then
+            badge_ok "bootflag ${flag}"
+        else
+            badge_warn "bootflag ${flag} missing from /proc/cmdline"
+        fi
+    done
+
+    [[ -f /etc/modprobe.d/99-black-devin-hardening.conf ]] && badge_ok "modprobe hardening drop-in present" || badge_warn "modprobe hardening missing"
+    [[ -f /etc/security/limits.d/99-black-devin-hardening.conf ]] && badge_ok "coredump hard-limit drop-in present" || badge_warn "coredump limits missing"
+    [[ -f /etc/ssh/sshd_config.d/99-black-devin-hardening.conf ]] && badge_ok "sshd hardening drop-in present" || badge_warn "sshd drop-in missing"
+    grep -qE '^auth\s+required\s+pam_faillock\.so\s+preauth' /etc/pam.d/common-auth 2>/dev/null && badge_ok "PAM faillock active" || badge_warn "PAM faillock missing"
+    grep -qE '^auth\s+required\s+pam_wheel\.so\s+group=sudo' /etc/pam.d/su 2>/dev/null && badge_ok "PAM su restriction active" || badge_warn "PAM su restriction missing"
+    grep -qE '^UMASK\s+027' /etc/login.defs 2>/dev/null && badge_ok "login.defs UMASK 027 active" || badge_warn "login.defs UMASK 027 missing"
+
+    if [[ -f /var/lib/black-devin/oobe-complete ]]; then
+        local oobe_sh
+        oobe_sh="$(getent passwd bd-oobe 2>/dev/null | cut -d: -f7 || true)"
+        if [[ "$oobe_sh" == "/usr/sbin/nologin" || -z "$oobe_sh" ]]; then
+            badge_ok "OOBE kiosk account bd-oobe locked (${oobe_sh:-removed})"
+        else
+            badge_warn "OOBE kiosk account bd-oobe shell is ${oobe_sh} (expected /usr/sbin/nologin)"
+        fi
+    else
+        badge_warn "OOBE setup not yet completed"
+    fi
+
     if command -v aa-status >/dev/null 2>&1 && [[ "${EUID}" -eq 0 ]]; then
+        echo
         echo "-- AppArmor --"
         aa-status --enabled 2>/dev/null && echo "AppArmor enabled" || true
         aa-status 2>/dev/null | head -n 10 || true

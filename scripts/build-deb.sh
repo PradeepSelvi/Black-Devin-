@@ -40,6 +40,10 @@ mkdir -p \
     "${PKG_ROOT}/usr/share/xsessions" \
     "${PKG_ROOT}/etc/xdg/autostart" \
     "${PKG_ROOT}/etc/sysctl.d" \
+    "${PKG_ROOT}/etc/modprobe.d" \
+    "${PKG_ROOT}/etc/security/limits.d" \
+    "${PKG_ROOT}/etc/systemd/coredump.conf.d" \
+    "${PKG_ROOT}/etc/ssh/sshd_config.d" \
     "${PKG_ROOT}/etc/NetworkManager/conf.d" \
     "${PKG_ROOT}/etc/systemd/resolved.conf.d" \
     "${PKG_ROOT}/etc/audit/rules.d" \
@@ -75,6 +79,14 @@ install -m 0644 "${SRC_CHROOT}/etc/xdg/autostart/black-devin-oobe.desktop" \
 # Install config files (0644)
 install -m 0644 "${SRC_CHROOT}/etc/sysctl.d/99-black-devin-privacy.conf" \
     "${PKG_ROOT}/etc/sysctl.d/99-black-devin-privacy.conf"
+install -m 0644 "${SRC_CHROOT}/etc/modprobe.d/99-black-devin-hardening.conf" \
+    "${PKG_ROOT}/etc/modprobe.d/99-black-devin-hardening.conf"
+install -m 0644 "${SRC_CHROOT}/etc/security/limits.d/99-black-devin-hardening.conf" \
+    "${PKG_ROOT}/etc/security/limits.d/99-black-devin-hardening.conf"
+install -m 0644 "${SRC_CHROOT}/etc/systemd/coredump.conf.d/10-black-devin.conf" \
+    "${PKG_ROOT}/etc/systemd/coredump.conf.d/10-black-devin.conf"
+install -m 0644 "${SRC_CHROOT}/etc/ssh/sshd_config.d/99-black-devin-hardening.conf" \
+    "${PKG_ROOT}/etc/ssh/sshd_config.d/99-black-devin-hardening.conf"
 install -m 0644 "${SRC_CHROOT}/etc/NetworkManager/conf.d/10-privacy-mac.conf" \
     "${PKG_ROOT}/etc/NetworkManager/conf.d/10-privacy-mac.conf"
 install -m 0644 "${SRC_CHROOT}/etc/NetworkManager/conf.d/20-dns-resolved.conf" \

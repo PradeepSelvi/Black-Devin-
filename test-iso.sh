@@ -5,6 +5,7 @@
 #   ./test-iso.sh uefi       [--iso PATH] [--disk PATH] [--ram MB]
 #   ./test-iso.sh secureboot [--iso PATH] [--disk PATH] [--ram MB]
 #   ./test-iso.sh smoke      [--iso PATH] [--ram MB]
+#   ./test-iso.sh smoke-gui  [--iso PATH] [--ram MB]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -197,7 +198,55 @@ PYEOF
     sleep 1
     rm -f "${TEST_DIR}/uefi.mon" "${TEST_DIR}/uefi.pid"
 
-    echo "==> [Smoke 3/3] Headless Live OS boot via serial console..."
+    echo "==> [Smoke 2b/4] UEFI Secure Boot bootloader screenshot (OVMF MS keys)..."
+    if [[ ! -f "$OVMF_SB_CODE" || ! -f "$OVMF_SB_VARS" ]]; then
+        echo "ERROR: Secure Boot OVMF firmware not found at $OVMF_SB_CODE" >&2
+        exit 1
+    fi
+    cp -f "$OVMF_SB_VARS" "${TEST_DIR}/OVMF_VARS.ms.fd"
+    qemu-system-x86_64 \
+        "${ACCEL_ARGS[@]}" -m 1024 -smp 2 \
+        -machine q35,smm=on \
+        -global driver=cfi.pflash01,property=secure,value=on \
+        -drive "if=pflash,format=raw,readonly=on,file=${OVMF_SB_CODE}" \
+        -drive "if=pflash,format=raw,file=${TEST_DIR}/OVMF_VARS.ms.fd" \
+        -cdrom "$ISO" -boot d -vga std -display none \
+        -monitor "unix:${TEST_DIR}/sb.mon,server,nowait" \
+        -daemonize -pidfile "${TEST_DIR}/sb.pid"
+    python3 - "${TEST_DIR}/sb.mon" "${TEST_DIR}/secureboot-menu.ppm" <<'PYEOF'
+import os, socket, sys, time
+sock_path, out_ppm = sys.argv[1], sys.argv[2]
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect(sock_path)
+captured = False
+for t in range(1, 21):
+    time.sleep(1.0)
+    if t in (5, 7, 9):
+        s.sendall(b"sendkey down\n")
+    s.sendall(f"screendump {out_ppm}\n".encode())
+    time.sleep(0.3)
+    if os.path.isfile(out_ppm):
+        data = open(out_ppm, "rb").read()
+        if len(data) > 100000:
+            tail = data[-300000:]
+            cols = {tail[i:i+3] for i in range(0, len(tail) - 2, 300)}
+            if len(cols) >= 20:
+                captured = True
+                break
+if not captured:
+    s.sendall(f"screendump {out_ppm}\n".encode())
+    time.sleep(1.0)
+s.sendall(b"quit\n")
+s.close()
+PYEOF
+    sleep 1
+    rm -f "${TEST_DIR}/sb.mon" "${TEST_DIR}/sb.pid"
+
+    echo "==> [Smoke 3/4] Verify GRUB kernel hardening cmdline inside ISO..."
+    xorriso -osirrox on -indev "$ISO" \
+        -extract /boot/grub/grub.cfg "${TEST_DIR}/iso-grub.cfg" >/dev/null 2>&1 || true
+
+    echo "==> [Smoke 4/4] Headless Live OS boot via serial console..."
     xorriso -osirrox on -indev "$ISO" \
         -extract /live/vmlinuz "${TEST_DIR}/vmlinuz" \
         -extract /live/initrd.img "${TEST_DIR}/initrd.img" >/dev/null 2>&1
@@ -293,6 +342,22 @@ if not check_ppm("bios-menu.ppm"):
     failed = True
 if not check_ppm("uefi-menu.ppm"):
     failed = True
+if not check_ppm("secureboot-menu.ppm"):
+    failed = True
+
+grub_cfg = os.path.join(td, "iso-grub.cfg")
+if os.path.isfile(grub_cfg):
+    gtxt = open(grub_cfg, "r", encoding="utf-8", errors="replace").read()
+    req_flags = ["apparmor=1", "init_on_alloc=1", "slab_nomerge", "pti=on", "vsyscall=none", "randomize_kstack_offset=on"]
+    missing = [f for f in req_flags if f not in gtxt]
+    if missing:
+        print(f"  FAIL: GRUB cmdline missing hardening flags: {missing}")
+        failed = True
+    else:
+        print("  PASS: GRUB cmdline includes all CIS/KSPP hardening flags")
+else:
+    print("  FAIL: Could not extract /boot/grub/grub.cfg from ISO")
+    failed = True
 
 log_path = os.path.join(td, "boot-serial.log")
 log = open(log_path, "r", encoding="utf-8", errors="replace").read()
@@ -327,12 +392,151 @@ print("==> ALL SMOKE CHECKS PASSED! Artifacts saved in:", td)
 PYEOF
 }
 
+run_smoke_gui() {
+    if ! command -v xorriso >/dev/null 2>&1; then
+        echo "ERROR: xorriso is required for smoke-gui test." >&2
+        exit 1
+    fi
+    rm -rf "$TEST_DIR"
+    mkdir -p "$TEST_DIR"
+
+    echo "==> [Smoke-GUI] Extracting kernel & initrd from ISO..."
+    xorriso -osirrox on -indev "$ISO" \
+        -extract /live/vmlinuz "${TEST_DIR}/vmlinuz" \
+        -extract /live/initrd.img "${TEST_DIR}/initrd.img" >/dev/null 2>&1
+
+    echo "==> [Smoke-GUI] Booting Live OS into graphical.target (pre-desktop OOBE kiosk)..."
+    qemu-system-x86_64 \
+        "${ACCEL_ARGS[@]}" -m "$RAM" -smp "$CPUS" \
+        -cdrom "$ISO" \
+        -kernel "${TEST_DIR}/vmlinuz" \
+        -initrd "${TEST_DIR}/initrd.img" \
+        -append "boot=live components hostname=black-devin username=user apparmor=1 security=apparmor init_on_alloc=1 slab_nomerge pti=on vsyscall=none randomize_kstack_offset=on console=ttyS0,115200" \
+        -vga virtio -display none \
+        -serial "file:${TEST_DIR}/gui-serial.log" \
+        -monitor "unix:${TEST_DIR}/gui.mon,server,nowait" \
+        -netdev user,id=net0 \
+        -device virtio-net-pci,netdev=net0 \
+        -daemonize -pidfile "${TEST_DIR}/gui.pid"
+
+    python3 - "${TEST_DIR}/gui.mon" "${TEST_DIR}/oobe-gui.ppm" "${TEST_DIR}/gui-serial.log" <<'PYEOF'
+import os, socket, sys, time
+
+sock_path, out_ppm, serial_log = sys.argv[1], sys.argv[2], sys.argv[3]
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect(sock_path)
+
+captured = False
+deadline = time.time() + 110
+time.sleep(10)
+while time.time() < deadline:
+    s.sendall(f"screendump {out_ppm}\n".encode())
+    time.sleep(2.5)
+    if os.path.isfile(out_ppm) and os.path.getsize(out_ppm) > 500000:
+        data = open(out_ppm, "rb").read()
+        # Sample evenly across the framebuffer to confirm a rich graphical UI (not blank/black/console)
+        idx = 0
+        toks = []
+        while len(toks) < 4:
+            while data[idx:idx+1] in (b" ", b"\t", b"\n", b"\r"):
+                idx += 1
+            if data[idx:idx+1] == b"#":
+                idx = data.index(b"\n", idx) + 1
+                continue
+            end = idx
+            while data[end:end+1] not in (b" ", b"\t", b"\n", b"\r"):
+                end += 1
+            toks.append(data[idx:end].decode())
+            idx = end
+        w, h = int(toks[1]), int(toks[2])
+        px = data[idx+1:]
+        step = max(3, (len(px) // 3 // 4000) * 3)
+        cols = {px[i:i+3] for i in range(0, len(px) - 2, step)}
+        log_txt = open(serial_log, "r", encoding="utf-8", errors="replace").read() if os.path.isfile(serial_log) else ""
+        if w >= 800 and h >= 600 and len(cols) >= 25 and ("Starting lightdm.service" in log_txt or "Started lightdm.service" in log_txt or "Reached target graphical.target" in log_txt):
+            # Allow 6s more for GTK4 OOBE window to finish fullscreen layout & paint
+            time.sleep(6)
+            s.sendall(f"screendump {out_ppm}\n".encode())
+            time.sleep(1.0)
+            captured = True
+            break
+s.sendall(b"quit\n")
+s.close()
+if not captured:
+    print("WARN: Did not confirm full graphical.target + rich framebuffer before timeout.")
+PYEOF
+    sleep 1
+    rm -f "${TEST_DIR}/gui.mon" "${TEST_DIR}/gui.pid"
+
+    echo "==> Verifying smoke-gui results..."
+    python3 - "$TEST_DIR" <<'PYEOF'
+import os, sys
+
+td = sys.argv[1]
+failed = False
+p = os.path.join(td, "oobe-gui.ppm")
+if not os.path.isfile(p) or os.path.getsize(p) < 10000:
+    print("  FAIL: oobe-gui.ppm missing or too small")
+    failed = True
+else:
+    data = open(p, "rb").read()
+    idx = 0
+    toks = []
+    while len(toks) < 4:
+        while data[idx:idx+1] in (b" ", b"\t", b"\n", b"\r"):
+            idx += 1
+        if data[idx:idx+1] == b"#":
+            idx = data.index(b"\n", idx) + 1
+            continue
+        end = idx
+        while data[end:end+1] not in (b" ", b"\t", b"\n", b"\r"):
+            end += 1
+        toks.append(data[idx:end].decode())
+        idx = end
+    w, h = int(toks[1]), int(toks[2])
+    px = data[idx+1:]
+    step = max(3, (len(px) // 3 // 4000) * 3)
+    cols = {px[i:i+3] for i in range(0, len(px) - 2, step)}
+    ok = w >= 800 and h >= 600 and len(cols) >= 20
+    print(f"  {'PASS' if ok else 'FAIL'}: oobe-gui.ppm ({w}x{h}, {len(cols)} sampled colors)")
+    if not ok:
+        failed = True
+
+log = open(os.path.join(td, "gui-serial.log"), "r", encoding="utf-8", errors="replace").read()
+if "Kernel panic" in log:
+    print("  FAIL: Kernel panic detected in gui-serial.log")
+    failed = True
+else:
+    print("  PASS: No kernel panic")
+
+if "Starting lightdm.service" in log or "Started lightdm.service" in log or "Reached target graphical.target" in log:
+    print("  PASS: LightDM / graphical.target started")
+else:
+    print("  FAIL: LightDM / graphical.target not observed in gui-serial.log")
+    failed = True
+
+bad_units = [line.strip() for line in log.splitlines() if "[FAILED]" in line]
+if bad_units:
+    print(f"  WARN: {len(bad_units)} [FAILED] systemd line(s):")
+    for u in bad_units:
+        print(f"        {u}")
+else:
+    print("  PASS: Zero [FAILED] systemd units")
+
+if failed:
+    raise SystemExit(1)
+print("==> ALL SMOKE-GUI CHECKS PASSED! Artifacts saved in:", td)
+PYEOF
+}
+
 case "$MODE" in
     bios|uefi|secureboot)
         interactive_boot "$MODE" ;;
     smoke)
         run_smoke ;;
+    smoke-gui)
+        run_smoke_gui ;;
     *)
-        echo "ERROR: Unknown mode '$MODE'. Use: bios | uefi | secureboot | smoke" >&2
+        echo "ERROR: Unknown mode '$MODE'. Use: bios | uefi | secureboot | smoke | smoke-gui" >&2
         exit 1 ;;
 esac

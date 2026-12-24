@@ -1,4 +1,8 @@
 /etc/sysctl.d/99-black-devin-privacy.conf
+/etc/modprobe.d/99-black-devin-hardening.conf
+/etc/security/limits.d/99-black-devin-hardening.conf
+/etc/systemd/coredump.conf.d/10-black-devin.conf
+/etc/ssh/sshd_config.d/99-black-devin-hardening.conf
 /etc/NetworkManager/conf.d/10-privacy-mac.conf
 /etc/NetworkManager/conf.d/20-dns-resolved.conf
 /etc/systemd/resolved.conf.d/10-black-devin-privacy.conf

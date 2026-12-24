@@ -4,8 +4,18 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WIN_USER="${WIN_USER:-prade}"
-WIN_DOWNLOADS="/mnt/c/Users/${WIN_USER}/Downloads"
+# Portable optional artifact export directory:
+# 1) Explicit EXPORT_DIR=/path
+# 2) Explicit WIN_USER=name -> /mnt/c/Users/name/Downloads
+# 3) Auto-derive WSL Windows user from /mnt/c/Users/<user>/...
+EXPORT_DIR="${EXPORT_DIR:-}"
+if [[ -z "${EXPORT_DIR}" && -n "${WIN_USER:-}" ]]; then
+    EXPORT_DIR="/mnt/c/Users/${WIN_USER}/Downloads"
+elif [[ -z "${EXPORT_DIR}" && "${SCRIPT_DIR}" =~ ^/mnt/c/Users/([^/]+)/ ]]; then
+    if [[ -r /proc/version ]] && grep -qi microsoft /proc/version 2>/dev/null; then
+        EXPORT_DIR="/mnt/c/Users/${BASH_REMATCH[1]}/Downloads"
+    fi
+fi
 BUILD_LOG="${SCRIPT_DIR}/build.log"
 STAGE_DIR="/var/tmp/black-devin-build"
 CLEAN_PURGE="${CLEAN_PURGE:-0}"
@@ -116,8 +126,14 @@ bash ./configure.sh
 # Build versioned black-devin-base .deb package into config/packages.chroot/
 if [[ -f ./scripts/build-deb.sh ]]; then
     echo "==> Building black-devin-base .deb package into config/packages.chroot/..."
-    GIT_COMMIT="${GIT_COMMIT:-$(git -c safe.directory="${SCRIPT_DIR}" -C "${SCRIPT_DIR}" rev-parse --short HEAD 2>/dev/null || echo unknown)}" \
-        bash ./scripts/build-deb.sh "${WORK_DIR}/config/packages.chroot"
+    if [[ -z "${GIT_COMMIT:-}" ]]; then
+        _sha="$(git -c safe.directory="${SCRIPT_DIR}" -C "${SCRIPT_DIR}" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+        if [[ "${_sha}" != "unknown" ]] && [[ -n "$(git -c safe.directory="${SCRIPT_DIR}" -C "${SCRIPT_DIR}" status --porcelain 2>/dev/null)" ]]; then
+            _sha="${_sha}-dirty"
+        fi
+        GIT_COMMIT="${_sha}"
+    fi
+    GIT_COMMIT="${GIT_COMMIT}" bash ./scripts/build-deb.sh "${WORK_DIR}/config/packages.chroot"
 fi
 
 echo "==> Starting lb build (output logged to ${BUILD_LOG})..."
@@ -222,16 +238,15 @@ if [[ -n "${GPG_KEY_ID:-}" ]] && command -v gpg >/dev/null 2>&1; then
     echo "==> GPG signature verified: ${SIG_OUT}"
 fi
 
-# Copy ISO and release artifacts to Windows Downloads folder if accessible
-if [[ -d "${WIN_DOWNLOADS}" ]]; then
-    echo "==> Copying ISO and artifacts to Windows Downloads: ${WIN_DOWNLOADS}/"
-    cp -f "${ISO_FILE}" "${WIN_DOWNLOADS}/${ISO_NAME}"
-    cp -f "${SCRIPT_DIR}/${ISO_NAME}.sha256" "${WIN_DOWNLOADS}/${ISO_NAME}.sha256"
-    [[ -f "${MANIFEST_OUT}" ]] && cp -f "${MANIFEST_OUT}" "${WIN_DOWNLOADS}/${ISO_NAME}.packages.txt"
-    [[ -f "${SBOM_OUT}" ]] && cp -f "${SBOM_OUT}" "${WIN_DOWNLOADS}/${ISO_NAME}.sbom.cdx.json"
-    [[ -f "${SCRIPT_DIR}/${ISO_NAME}.sha256.asc" ]] && cp -f "${SCRIPT_DIR}/${ISO_NAME}.sha256.asc" "${WIN_DOWNLOADS}/${ISO_NAME}.sha256.asc"
-    echo "==> Done! ISO is ready at: ${WIN_DOWNLOADS}/${ISO_NAME}"
+# Copy ISO and release artifacts to optional EXPORT_DIR (e.g. Windows Downloads)
+if [[ -n "${EXPORT_DIR}" && -d "${EXPORT_DIR}" ]]; then
+    echo "==> Copying ISO and artifacts to export directory: ${EXPORT_DIR}/"
+    cp -f "${ISO_FILE}" "${EXPORT_DIR}/${ISO_NAME}"
+    cp -f "${SCRIPT_DIR}/${ISO_NAME}.sha256" "${EXPORT_DIR}/${ISO_NAME}.sha256"
+    [[ -f "${MANIFEST_OUT}" ]] && cp -f "${MANIFEST_OUT}" "${EXPORT_DIR}/${ISO_NAME}.packages.txt"
+    [[ -f "${SBOM_OUT}" ]] && cp -f "${SBOM_OUT}" "${EXPORT_DIR}/${ISO_NAME}.sbom.cdx.json"
+    [[ -f "${SCRIPT_DIR}/${ISO_NAME}.sha256.asc" ]] && cp -f "${SCRIPT_DIR}/${ISO_NAME}.sha256.asc" "${EXPORT_DIR}/${ISO_NAME}.sha256.asc"
+    echo "==> Done! ISO is ready at: ${EXPORT_DIR}/${ISO_NAME}"
 else
-    echo "WARNING: Windows Downloads directory not found at ${WIN_DOWNLOADS}." >&2
-    echo "ISO remains available at: ${SCRIPT_DIR}/${ISO_NAME}" >&2
+    echo "==> Done! ISO is ready at: ${SCRIPT_DIR}/${ISO_NAME}"
 fi

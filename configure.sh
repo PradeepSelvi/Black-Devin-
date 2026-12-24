@@ -152,7 +152,7 @@ lb config noauto \
     --memtest none \
     --security true \
     --updates true \
-    --bootappend-live "boot=live components hostname=${OS_HOSTNAME} username=${LIVE_USER} locales=en_US.UTF-8 keyboard-layouts=us apparmor=1 security=apparmor quiet splash" \
+    --bootappend-live "boot=live components hostname=${OS_HOSTNAME} username=${LIVE_USER} locales=en_US.UTF-8 keyboard-layouts=us apparmor=1 security=apparmor init_on_alloc=1 slab_nomerge pti=on vsyscall=none randomize_kstack_offset=on quiet splash" \
     --bootappend-live-failsafe "boot=live components hostname=${OS_HOSTNAME} username=${LIVE_USER} memtest noapic noapm nodma nomce nolapic nosmp nosplash vga=788" \
     "${@}"
 

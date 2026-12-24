@@ -14,5 +14,31 @@
 
 # SSH & network resolver config changes
 -w /etc/ssh/sshd_config -p wa -k sshd
+-w /etc/ssh/sshd_config.d/ -p wa -k sshd
 -w /etc/hosts -p wa -k network_cfg
 -w /etc/resolv.conf -p wa -k network_cfg
+
+# Authentication, PAM, Polkit, LightDM & persistence (CIS / MITRE ATT&CK)
+-w /etc/pam.d/ -p wa -k pam_cfg
+-w /etc/polkit-1/ -p wa -k polkit_cfg
+-w /etc/lightdm/ -p wa -k display_mgr
+-w /etc/cron.d/ -p wa -k persistence
+-w /etc/crontab -p wa -k persistence
+-w /etc/systemd/system/ -p wa -k persistence
+
+# Privilege escalation binaries
+-w /usr/bin/sudo -p x -k priv_esc_exec
+-w /usr/bin/su -p x -k priv_esc_exec
+
+# Security policy & bootloader tampering
+-w /etc/ufw/ -p wa -k firewall_cfg
+-w /etc/apparmor.d/ -p wa -k apparmor_cfg
+-w /etc/sysctl.d/ -p wa -k kernel_cfg
+-w /etc/modprobe.d/ -p wa -k kernel_cfg
+-w /etc/default/grub -p wa -k boot_cfg
+-w /etc/default/grub.d/ -p wa -k boot_cfg
+
+# Login & lockout logs
+-w /var/log/faillog -p wa -k logins
+-w /var/log/lastlog -p wa -k logins
+-w /var/run/faillock -p wa -k logins

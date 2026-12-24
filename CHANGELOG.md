@@ -3,6 +3,28 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-24
+
+Industrial production hardening (CIS Workstation + KSPP), audit defect closure, Secure Boot & graphical OOBE E2E verification, and automated release workflow.
+
+### Added
+- **CIS Workstation + KSPP Hardening Baseline:**
+  - Extended `sysctl` hardening (`kernel.dmesg_restrict=1`, `kexec_load_disabled=1`, `perf_event_paranoid=2`, `sysrq=0`, `fs.protected_fifos=2`, `fs.protected_regular=2`, `tcp_rfc1337=1`, `log_martians=1`, `bpf_jit_harden=2`, `dev.tty.ldisc_autoload=0`, `vm.mmap_rnd_bits=32`, `vm.mmap_rnd_compat_bits=16`).
+  - Kernel boot hardening flags on both Live and installed GRUB (`init_on_alloc=1`, `slab_nomerge`, `pti=on`, `vsyscall=none`, `randomize_kstack_offset=on`).
+  - Kernel module attack-surface reduction (`99-black-devin-hardening.conf`: blacklists `dccp`, `sctp`, `rds`, `tipc`, `cramfs`, `freevxfs`, `jffs2`, `hfs`, `hfsplus`, `udf`, and FireWire DMA modules).
+  - Core dump disabling (`limits.d/99-black-devin-hardening.conf` + `systemd/coredump.conf.d/10-black-devin.conf`).
+  - Defense-in-depth `sshd` drop-in (`99-black-devin-hardening.conf`) and expanded non-locked `auditd` rules (PAM, Polkit, LightDM, cron, systemd, `sudo`/`su` exec, UFW/AppArmor/sysctl/modprobe, GRUB, and login logs).
+  - Built-in CIS/KSPP baseline scorecard inside `black-devin-ctl audit`.
+- **Industrial E2E QA & Release Automation:**
+  - `test-iso.sh smoke` now runs **8 checks** including automated **UEFI Secure Boot** (`OVMF_CODE_4M.ms.fd`) and ISO GRUB hardening cmdline verification.
+  - Added `test-iso.sh smoke-gui` to verify headless `graphical.target` + LightDM + pre-desktop OOBE kiosk rendering (`oobe-gui.ppm`).
+  - Added `.github/workflows/release.yml` to verify tag/`VERSION` parity, run OOBE self-tests, and publish versioned `black-devin-base_*.deb` + `SHA256SUMS` on GitHub Releases.
+
+### Fixed
+- Fixed `gparted` & `timeshift-gtk` `SETENV:` sudoers authorization during isolated `--first-boot` OOBE.
+- Replaced `sed` loop on `/etc/login.defs` with idempotent Python updater (eliminates duplicate `PASS_MIN_DAYS` line).
+- Added `-dirty` git commit detection in `build.sh` and removed hardcoded `WIN_USER` default (auto-derives WSL path or uses optional `EXPORT_DIR`).
+
 ## [1.3.0] - 2026-12-24
 
 True pre-desktop First-Boot OOBE kiosk & seamless owner-account handoff (Windows 11 / Ubuntu OEM architecture).

@@ -81,7 +81,8 @@ sudo GPG_KEY_ID=<KEY> ./build.sh      # Also emit detached GPG signature (.sha25
 ## Testing with QEMU (`test-iso.sh`)
 
 ```bash
-sudo ./test-iso.sh smoke                          # Headless BIOS + UEFI screenshots + serial Live OS boot
+sudo ./test-iso.sh smoke                          # 8-check BIOS + UEFI + Secure Boot + GRUB + serial boot
+sudo ./test-iso.sh smoke-gui                      # Headless graphical.target + LightDM/OOBE kiosk check
 sudo ./test-iso.sh bios                           # Interactive Legacy BIOS (SeaBIOS)
 sudo ./test-iso.sh uefi --disk ./install.qcow2    # Interactive UEFI + 20G virtual disk for Calamares tests
 sudo ./test-iso.sh secureboot                     # Verify UEFI Secure Boot (OVMF MS keys + shim-signed)
@@ -181,7 +182,7 @@ gpg --verify live-image-amd64.hybrid.iso.sha256.asc live-image-amd64.hybrid.iso.
 ├── build.sh                  # Reproducible build wrapper + SBOM/manifest/GPG export
 ├── configure.sh              # live-build configuration + PROFILE/DESKTOP/DIST toggles
 ├── test-iso.sh               # QEMU BIOS / UEFI / Secure Boot / headless smoke tester
-├── VERSION                   # Semantic release version (1.3.0)
+├── VERSION                   # Semantic release version (1.4.0)
 ├── CHANGELOG.md              # Release notes
 ├── CONTRIBUTING.md           # Contributor & validation guide
 ├── SECURITY.md               # Security architecture & disclosure policy

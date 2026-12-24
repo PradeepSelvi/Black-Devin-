@@ -129,23 +129,43 @@ if [[ -f /etc/pam.d/su ]]; then
     fi
 fi
 
-# Harden /etc/login.defs defaults (umask 027, retries, timeout, YESCRYPT hashing)
+# Harden /etc/login.defs defaults idempotently (no duplicate active directives)
 if [[ -f /etc/login.defs ]]; then
-    for kv in \
-        "UMASK=027" \
-        "LOGIN_RETRIES=3" \
-        "LOGIN_TIMEOUT=60" \
-        "PASS_MIN_DAYS=1" \
-        "PASS_WARN_AGE=14" \
-        "ENCRYPT_METHOD=YESCRYPT"; do
-        k="${kv%%=*}"
-        v="${kv#*=}"
-        if grep -qE "^#?\s*${k}\b" /etc/login.defs; then
-            sed -i "s|^#\?\s*${k}\b.*|${k}\t${v}|" /etc/login.defs
-        else
-            printf '%s\t%s\n' "$k" "$v" >> /etc/login.defs
-        fi
-    done
+    python3 - <<'PYEOF'
+import pathlib, re
+
+p = pathlib.Path("/etc/login.defs")
+desired = {
+    "UMASK": "027",
+    "LOGIN_RETRIES": "3",
+    "LOGIN_TIMEOUT": "60",
+    "PASS_MIN_DAYS": "1",
+    "PASS_WARN_AGE": "14",
+    "ENCRYPT_METHOD": "YESCRYPT",
+}
+seen = set()
+out_lines = []
+for raw in p.read_text(encoding="utf-8", errors="replace").splitlines():
+    stripped = raw.strip()
+    matched = None
+    if stripped and not stripped.startswith("#"):
+        for k in desired:
+            if re.match(rf"^{re.escape(k)}\s+", stripped):
+                matched = k
+                break
+    if matched is not None:
+        if matched not in seen:
+            out_lines.append(f"{matched}\t{desired[matched]}")
+            seen.add(matched)
+        continue
+    out_lines.append(raw)
+
+for k, v in desired.items():
+    if k not in seen:
+        out_lines.append(f"{k}\t{v}")
+
+p.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
+PYEOF
 fi
 
 # Apply PAM faillock, pwquality, and tmpdir profiles cleanly
@@ -190,6 +210,12 @@ fi
 # 8. Normalize file permissions on custom configs and executables
 chmod 644 /etc/NetworkManager/conf.d/* 2>/dev/null || true
 chmod 644 /etc/sysctl.d/* 2>/dev/null || true
+chmod 644 /etc/modprobe.d/99-black-devin-hardening.conf 2>/dev/null || true
+chmod 644 /etc/security/limits.d/99-black-devin-hardening.conf 2>/dev/null || true
+chmod 644 /etc/systemd/coredump.conf.d/10-black-devin.conf 2>/dev/null || true
+chmod 644 /etc/ssh/sshd_config.d/99-black-devin-hardening.conf 2>/dev/null || true
+[[ -f /etc/crontab ]] && chmod 600 /etc/crontab || true
+[[ -d /etc/cron.d ]] && chmod 700 /etc/cron.d || true
 chmod 644 /etc/systemd/resolved.conf.d/* 2>/dev/null || true
 chmod 644 /etc/systemd/system/systemd-resolved.service.d/* 2>/dev/null || true
 chmod 644 /etc/lightdm/lightdm-gtk-greeter.conf /etc/lightdm/slick-greeter.conf /etc/lightdm/lightdm.conf.d/* 2>/dev/null || true

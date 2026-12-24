@@ -17,6 +17,7 @@ fi
 
 if command -v xfwm4 >/dev/null 2>&1; then
     xfwm4 --compositor=off --daemon 2>/dev/null || true
+    sleep 0.6
 fi
 
 export GSK_RENDERER="${GSK_RENDERER:-cairo}"

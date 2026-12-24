@@ -45,7 +45,7 @@ cat > "$SUDOERS_DROPIN" <<'EOF'
 Defaults:bd-oobe !requiretty
 bd-oobe ALL=(root) NOPASSWD: /usr/local/sbin/black-devin-oobe-apply /tmp/bd-oobe-*.json
 bd-oobe ALL=(root) NOPASSWD:SETENV: /usr/local/bin/install-black-devin
-bd-oobe ALL=(root) NOPASSWD: /usr/sbin/gparted, /usr/bin/gparted
+bd-oobe ALL=(root) NOPASSWD:SETENV: /usr/sbin/gparted, /usr/bin/gparted, /usr/bin/timeshift-gtk
 bd-oobe ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot
 EOF
 chmod 0440 "$SUDOERS_DROPIN"
