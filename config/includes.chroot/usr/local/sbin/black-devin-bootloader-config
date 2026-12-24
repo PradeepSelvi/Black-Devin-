@@ -1,11 +1,27 @@
 #!/usr/bin/env bash
 # Black Devin offline-capable Calamares bootloader setup script
-# Called from shellprocess@bootloader_setup with @@ROOT@@ as $1 (dontChroot: true).
+# Called from shellprocess@bootloader_setup with ${ROOT} as $1 (dontChroot: true).
 set -euo pipefail
 
 ROOT="${1:-}"
-if [[ -z "$ROOT" || ! -d "$ROOT" ]]; then
-    echo "ERROR: Valid target root directory argument required (got: '${ROOT}')." >&2
+# Strip trailing slash unless root is "/"
+if [[ "$ROOT" != "/" ]]; then
+    ROOT="${ROOT%/}"
+fi
+
+# Fallback auto-detection if $1 is empty, unexpanded placeholder, or invalid directory
+if [[ -z "$ROOT" || "$ROOT" == "@@ROOT@@" || "$ROOT" == '${ROOT}' || ! -d "${ROOT}/etc" ]]; then
+    DETECTED="$(mount | awk '$3 ~ /\/calamares-root-.*\/proc$/ { sub(/\/proc$/, "", $3); print $3; exit }' || true)"
+    if [[ -z "$DETECTED" ]]; then
+        DETECTED="$(find /tmp -maxdepth 1 -type d -name 'calamares-root-*' 2>/dev/null | head -n1 || true)"
+    fi
+    if [[ -n "$DETECTED" && -d "${DETECTED}/etc" ]]; then
+        ROOT="${DETECTED%/}"
+    fi
+fi
+
+if [[ -z "$ROOT" || ! -d "$ROOT" || ! -d "${ROOT}/etc" ]]; then
+    echo "ERROR: Valid target root directory argument required (got: '${1:-}', resolved: '${ROOT}')." >&2
     exit 1
 fi
 

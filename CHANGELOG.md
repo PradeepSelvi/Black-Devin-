@@ -3,6 +3,15 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.1] - 2026-12-24
+
+Calamares 3.3 disk installer hotfix (`${ROOT}` placeholder expansion, resilient mountpoint auto-detection, and safe `try_remove` package cleanup).
+
+### Fixed
+- **Calamares 3.3 `shellprocess` `@@ROOT@@` failure:** Replaced removed Calamares 3.2 `@@ROOT@@` placeholder with `${ROOT}` in `shellprocess_bootloader_setup.conf` and `shellprocess_postinstall.conf` so `black-devin-bootloader-config` and `black-devin-postinstall` receive the real target root path during disk installation.
+- **Resilient target-root resolution:** Added trailing-slash normalization and fallback auto-detection of the active `/tmp/calamares-root-*` mountpoint (via the mount table `/proc` entry and `/tmp` scan) in `black-devin-bootloader-config` and `black-devin-postinstall`.
+- **Calamares `packages.conf` offline removal failure:** Switched `operations` from `remove` to `try_remove` and dropped non-installed `live-task-localisation` and `live-task-recommended` entries to prevent `apt-get` exit code `100` failures during offline installs.
+
 ## [1.6.0] - 2026-12-24
 
 OOBE persistence safeguards, NTP/TLS clock sync & resilient toolchain runner, top-bar genmon status pill fix, and industrial OS process/memory/I/O optimization.
