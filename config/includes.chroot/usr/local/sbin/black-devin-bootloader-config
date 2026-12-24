@@ -3,6 +3,16 @@
 # Called from shellprocess@bootloader_setup with ${ROOT} as $1 (dontChroot: true).
 set -euo pipefail
 
+# Prevent libpam-tmpdir (TMPDIR=/tmp/user/0) and interactive hooks from leaking into chroot
+export TMPDIR="/tmp"
+export TMP="/tmp"
+export TEMP="/tmp"
+export TEMPDIR="/tmp"
+export DEBIAN_FRONTEND="noninteractive"
+export NEEDRESTART_SUSPEND="1"
+export NEEDRESTART_MODE="l"
+export APT_LISTCHANGES_FRONTEND="none"
+
 ROOT="${1:-}"
 # Strip trailing slash unless root is "/"
 if [[ "$ROOT" != "/" ]]; then
@@ -13,7 +23,7 @@ fi
 if [[ -z "$ROOT" || "$ROOT" == "@@ROOT@@" || "$ROOT" == '${ROOT}' || ! -d "${ROOT}/etc" ]]; then
     DETECTED="$(mount | awk '$3 ~ /\/calamares-root-.*\/proc$/ { sub(/\/proc$/, "", $3); print $3; exit }' || true)"
     if [[ -z "$DETECTED" ]]; then
-        DETECTED="$(find /tmp -maxdepth 1 -type d -name 'calamares-root-*' 2>/dev/null | head -n1 || true)"
+        DETECTED="$(find /tmp -maxdepth 3 -type d -name 'calamares-root-*' 2>/dev/null | head -n1 || true)"
     fi
     if [[ -n "$DETECTED" && -d "${DETECTED}/etc" ]]; then
         ROOT="${DETECTED%/}"
@@ -24,6 +34,9 @@ if [[ -z "$ROOT" || ! -d "$ROOT" || ! -d "${ROOT}/etc" ]]; then
     echo "ERROR: Valid target root directory argument required (got: '${1:-}', resolved: '${ROOT}')." >&2
     exit 1
 fi
+
+mkdir -p "${ROOT}/tmp"
+chmod 1777 "${ROOT}/tmp"
 
 POOL_DIR="/var/lib/black-devin-calamares-pool"
 TARGET_POOL="${ROOT}${POOL_DIR}"
@@ -51,23 +64,40 @@ if [[ -d /sys/firmware/efi ]]; then
 else
     echo "==> [black-devin-bootloader-config] Legacy BIOS boot detected; selecting grub-pc."
     PKGS+=(grub-pc os-prober)
+    if [[ -x "${ROOT}/usr/bin/debconf-set-selections" ]]; then
+        printf 'grub-pc grub-pc/install_devices_empty boolean true\n' \
+            | chroot "$ROOT" env TMPDIR=/tmp TMP=/tmp TEMP=/tmp TEMPDIR=/tmp \
+                DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 NEEDRESTART_MODE=l \
+                APT_LISTCHANGES_FRONTEND=none \
+                /usr/bin/debconf-set-selections || true
+    fi
 fi
+
+CHROOT_ENV=(
+    env
+    TMPDIR=/tmp TMP=/tmp TEMP=/tmp TEMPDIR=/tmp
+    DEBIAN_FRONTEND=noninteractive
+    NEEDRESTART_SUSPEND=1
+    NEEDRESTART_MODE=l
+    APT_LISTCHANGES_FRONTEND=none
+)
 
 if [[ -d "$TARGET_POOL" && -f "${TARGET_POOL}/Packages" ]]; then
     mkdir -p "${ROOT}/etc/apt/sources.list.d"
     echo "deb [trusted=yes] file:${POOL_DIR} ./" > "$LOCAL_LIST"
     echo "==> [black-devin-bootloader-config] Installing offline packages from ${POOL_DIR}: ${PKGS[*]}"
-    chroot "$ROOT" apt-get update \
+    chroot "$ROOT" "${CHROOT_ENV[@]}" apt-get update \
         -o "Dir::Etc::sourcelist=${LOCAL_LIST_IN_CHROOT}" \
         -o "Dir::Etc::sourceparts=-" \
-        -o "APT::Get::List-Cleanup=0"
-    DEBIAN_FRONTEND=noninteractive chroot "$ROOT" apt-get install -y --no-install-recommends \
+        -o "APT::Get::List-Cleanup=0" \
+        -o "Acquire::Languages=none"
+    chroot "$ROOT" "${CHROOT_ENV[@]}" apt-get install -y --no-install-recommends \
         -o "Dir::Etc::sourcelist=${LOCAL_LIST_IN_CHROOT}" \
         -o "Dir::Etc::sourceparts=-" \
         "${PKGS[@]}"
 else
     echo "WARNING: Offline Calamares pool not found at ${TARGET_POOL}; attempting normal apt install." >&2
-    DEBIAN_FRONTEND=noninteractive chroot "$ROOT" apt-get install -y --no-install-recommends "${PKGS[@]}"
+    chroot "$ROOT" "${CHROOT_ENV[@]}" apt-get install -y --no-install-recommends "${PKGS[@]}"
 fi
 
 # Re-enable os-prober if /etc/default/grub exists
@@ -81,7 +111,7 @@ fi
 
 # Update GRUB config if available
 if [[ -x "${ROOT}/usr/sbin/update-grub" ]]; then
-    chroot "$ROOT" /usr/sbin/update-grub || true
+    chroot "$ROOT" "${CHROOT_ENV[@]}" /usr/sbin/update-grub || true
 fi
 
 echo "==> [black-devin-bootloader-config] Done."

@@ -3,6 +3,18 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.2] - 2026-12-24
+
+Calamares `libpam-tmpdir` (`TMPDIR=/tmp/user/0`) chroot isolation fix and end-to-end installer hardening.
+
+### Fixed
+- **`grub-pc.postinst` `mktemp` crash (`TMPDIR=/tmp/user/0`):** `libpam-tmpdir` set `TMPDIR=/tmp/user/0` for `root`, which Calamares leaked into chroot subprocesses where `/tmp/user/0` does not exist. Sanitized `TMPDIR`/`TMP`/`TEMP`/`TEMPDIR=/tmp` across `install-black-devin`, the `app.py` fallback launcher, `black-devin-bootloader-config`, and `black-devin-postinstall`, and guaranteed `${ROOT}/tmp` exists with mode `1777`.
+- **Chroot interactive/needrestart suppression:** Exported `DEBIAN_FRONTEND=noninteractive`, `NEEDRESTART_SUSPEND=1`, `NEEDRESTART_MODE=l`, and `APT_LISTCHANGES_FRONTEND=none` across the launcher and all `chroot` invocations so `needrestart`, `debconf`, and `apt-listchanges` never stall or scan host `/proc` during installs.
+- **`grub-pc` noninteractive BIOS preseed:** Preseeded `grub-pc grub-pc/install_devices_empty boolean true` inside `$ROOT` on Legacy BIOS installs so `grub-pc.postinst` never aborts before Calamares's `bootloader` step runs `grub-install`.
+- **Offline APT `Translation-en` noise:** Added `-o "Acquire::Languages=none"` to offline `apt-get update` in `black-devin-bootloader-config`.
+- **Direct Calamares bypass & fallback depth:** Removed stock `/usr/share/applications/calamares.desktop` in `0100-custom-setup.hook.chroot`, cleaned stale `debian-live-media.list` in `black-devin-postinstall`, and increased fallback `calamares-root-*` search depth from `-maxdepth 1` to `-maxdepth 3`.
+- **Resilient Rust toolchain install & local cache:** Hardened `0300-languages-rust-go.hook.chroot` with `RUSTUP_USE_CURL=1`, `RUSTUP_DOWNLOAD_TIMEOUT=180`, 3-attempt retry with `rsproxy.cn` fallback when `static.rust-lang.org` stalls, and reusable local `cache/black-devin-toolchains/rust.tar.gz` staging/saving in `build.sh`.
+
 ## [1.6.1] - 2026-12-24
 
 Calamares 3.3 disk installer hotfix (`${ROOT}` placeholder expansion, resilient mountpoint auto-detection, and safe `try_remove` package cleanup).

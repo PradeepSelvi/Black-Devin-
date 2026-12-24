@@ -3,6 +3,15 @@
 # Called from shellprocess@postinstall with ${ROOT} as $1 (dontChroot: true).
 set -euo pipefail
 
+# Prevent libpam-tmpdir (TMPDIR=/tmp/user/0) and interactive hooks from leaking into chroot
+export TMPDIR="/tmp"
+export TMP="/tmp"
+export TEMP="/tmp"
+export TEMPDIR="/tmp"
+export DEBIAN_FRONTEND="noninteractive"
+export NEEDRESTART_SUSPEND="1"
+export NEEDRESTART_MODE="l"
+
 ROOT="${1:-}"
 # Strip trailing slash unless root is "/"
 if [[ "$ROOT" != "/" ]]; then
@@ -13,7 +22,7 @@ fi
 if [[ -z "$ROOT" || "$ROOT" == "@@ROOT@@" || "$ROOT" == '${ROOT}' || ! -d "${ROOT}/etc" ]]; then
     DETECTED="$(mount | awk '$3 ~ /\/calamares-root-.*\/proc$/ { sub(/\/proc$/, "", $3); print $3; exit }' || true)"
     if [[ -z "$DETECTED" ]]; then
-        DETECTED="$(find /tmp -maxdepth 1 -type d -name 'calamares-root-*' 2>/dev/null | head -n1 || true)"
+        DETECTED="$(find /tmp -maxdepth 3 -type d -name 'calamares-root-*' 2>/dev/null | head -n1 || true)"
     fi
     if [[ -n "$DETECTED" && -d "${DETECTED}/etc" ]]; then
         ROOT="${DETECTED%/}"
@@ -24,6 +33,9 @@ if [[ -z "$ROOT" || ! -d "$ROOT" || ! -d "${ROOT}/etc" ]]; then
     echo "ERROR: Valid target root directory argument required (got: '${1:-}', resolved: '${ROOT}')." >&2
     exit 1
 fi
+
+mkdir -p "${ROOT}/tmp"
+chmod 1777 "${ROOT}/tmp"
 
 RELEASE="trixie"
 if [[ -f "${ROOT}/etc/os-release" ]]; then
@@ -54,6 +66,7 @@ EOF
 echo "==> [black-devin-postinstall] Removing temporary offline pool and live-only artifacts..."
 rm -rf "${ROOT}/var/lib/black-devin-calamares-pool"
 rm -f "${ROOT}/etc/apt/sources.list.d/black-devin-local-pool.list"
+rm -f "${ROOT}/etc/apt/sources.list.d/debian-live-media.list"
 rm -f "${ROOT}/etc/skel/Desktop/install-black-devin.desktop"
 rm -f "${ROOT}/home/"*/Desktop/install-black-devin.desktop
 rm -f "${ROOT}/etc/sudoers.d/live"

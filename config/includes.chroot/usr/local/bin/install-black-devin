@@ -31,6 +31,14 @@ if [ -f /etc/fstab ] && [ ! -e /etc/fstab.orig.calamares ]; then
     fi
 fi
 
+export TMPDIR="/tmp"
+export TMP="/tmp"
+export TEMP="/tmp"
+export TEMPDIR="/tmp"
+export DEBIAN_FRONTEND="noninteractive"
+export NEEDRESTART_SUSPEND="1"
+export NEEDRESTART_MODE="l"
+export APT_LISTCHANGES_FRONTEND="none"
 export QT_AUTO_SCREEN_SCALE_FACTOR=1
 
 if [ -n "${DISPLAY:-}" ] && command -v xhost >/dev/null 2>&1; then
@@ -41,13 +49,25 @@ fi
 
 exec_rc=0
 if [ "$(id -u)" -eq 0 ]; then
-    QT_AUTO_SCREEN_SCALE_FACTOR=1 calamares || exec_rc=$?
+    env \
+        TMPDIR=/tmp TMP=/tmp TEMP=/tmp TEMPDIR=/tmp \
+        DEBIAN_FRONTEND=noninteractive \
+        NEEDRESTART_SUSPEND=1 \
+        NEEDRESTART_MODE=l \
+        APT_LISTCHANGES_FRONTEND=none \
+        QT_AUTO_SCREEN_SCALE_FACTOR=1 \
+        calamares || exec_rc=$?
 else
     pkexec env \
         DISPLAY="${DISPLAY:-:0}" \
         XAUTHORITY="${XAUTHORITY:-}" \
         WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
         XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" \
+        TMPDIR=/tmp TMP=/tmp TEMP=/tmp TEMPDIR=/tmp \
+        DEBIAN_FRONTEND=noninteractive \
+        NEEDRESTART_SUSPEND=1 \
+        NEEDRESTART_MODE=l \
+        APT_LISTCHANGES_FRONTEND=none \
         QT_AUTO_SCREEN_SCALE_FACTOR=1 \
         calamares || exec_rc=$?
 fi

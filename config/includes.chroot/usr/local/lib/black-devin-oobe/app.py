@@ -488,7 +488,15 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
                 _launch_detached(["/usr/local/bin/install-black-devin"])
             self._toast("Launching Black Devin Calamares installer…")
         elif shutil.which("calamares"):
-            _launch_detached(["pkexec", "calamares"])
+            _launch_detached([
+                "pkexec", "env",
+                "TMPDIR=/tmp", "TMP=/tmp", "TEMP=/tmp", "TEMPDIR=/tmp",
+                "DEBIAN_FRONTEND=noninteractive",
+                "NEEDRESTART_SUSPEND=1",
+                "NEEDRESTART_MODE=l",
+                "APT_LISTCHANGES_FRONTEND=none",
+                "calamares",
+            ])
             self._toast("Launching Calamares installer…")
         else:
             self._toast("Calamares installer is not installed in this image.")

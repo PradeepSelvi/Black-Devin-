@@ -328,9 +328,10 @@ if [[ "${DESKTOP}" == "xfce" ]]; then
         plymouth-set-default-theme black-devin || true
     fi
 
-    # Hide duplicate stock Debian installer entries (Debian 12 & 13)
+    # Hide duplicate stock Debian installer entries (Debian 12 & 13) so installs always use install-black-devin
     rm -f /usr/share/applications/install-debian.desktop \
           /usr/share/applications/calamares-install-debian.desktop \
+          /usr/share/applications/calamares.desktop \
           /etc/xdg/autostart/calamares-desktop-icon.desktop
 
     # Build offline APT pool for Calamares BIOS + UEFI + Secure Boot + LUKS installation

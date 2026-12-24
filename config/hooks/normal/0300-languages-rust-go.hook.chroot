@@ -7,10 +7,33 @@ export RUSTUP_HOME="/opt/rust/rustup"
 export CARGO_HOME="/opt/rust/cargo"
 mkdir -p "${RUSTUP_HOME}" "${CARGO_HOME}"
 
-if [[ ! -x "${CARGO_HOME}/bin/rustc" ]]; then
-    curl --retry 5 --retry-delay 5 --connect-timeout 30 --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-        | sh -s -- -y --no-modify-path --default-toolchain stable --profile default \
-            --component clippy,rustfmt,rust-analyzer
+if [[ -f /tmp/rust-toolchain-cache.tar.gz ]]; then
+    echo "==> [0300-languages-rust-go] Extracting cached Rust toolchain from /tmp/rust-toolchain-cache.tar.gz..."
+    tar -C /opt -xzf /tmp/rust-toolchain-cache.tar.gz
+    rm -f /tmp/rust-toolchain-cache.tar.gz
+elif [[ ! -x "${CARGO_HOME}/bin/rustc" ]]; then
+    export RUSTUP_USE_CURL=1
+    export RUSTUP_DOWNLOAD_TIMEOUT=180
+    RUST_OK=0
+    for attempt in 1 2 3; do
+        if [[ "${attempt}" -eq 3 ]]; then
+            echo "==> [0300-languages-rust-go] Official Rust CDN timed out; retrying via rsproxy.cn mirror..."
+            export RUSTUP_DIST_SERVER="https://rsproxy.cn"
+            export RUSTUP_UPDATE_ROOT="https://rsproxy.cn/rustup"
+        fi
+        if curl --retry 5 --retry-delay 5 --connect-timeout 30 --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --no-modify-path --default-toolchain stable --profile default \
+                --component clippy,rustfmt,rust-analyzer; then
+            RUST_OK=1
+            break
+        fi
+        echo "WARNING: rustup attempt ${attempt}/3 failed; retrying in 10s..." >&2
+        sleep 10
+    done
+    if [[ "${RUST_OK}" -ne 1 ]]; then
+        echo "ERROR: Failed to install Rust toolchain after 3 attempts." >&2
+        exit 1
+    fi
 fi
 chmod -R a+rX /opt/rust
 

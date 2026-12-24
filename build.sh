@@ -103,7 +103,8 @@ cleanup_staged_assets() {
     if [[ -n "${STAGED_AS_TAR}" && -f "${STAGED_AS_TAR}" ]]; then
         rm -f "${STAGED_AS_TAR}"
     fi
-    rm -f "${WORK_DIR}/config/includes.chroot/tmp/android-studio-"*.tar.gz 2>/dev/null || true
+    rm -f "${WORK_DIR}/config/includes.chroot/tmp/android-studio-"*.tar.gz \
+          "${WORK_DIR}/config/includes.chroot/tmp/rust-toolchain-cache.tar.gz" 2>/dev/null || true
 }
 trap cleanup_staged_assets EXIT
 
@@ -144,6 +145,14 @@ echo "${TARGET_DIST}" > "${LAST_DIST_FILE}"
 echo "==> Running configure.sh..."
 bash ./configure.sh
 
+# Stage cached Rust toolchain archive (if present) so chroot hooks skip slow/flaky CDN downloads
+TOOLCHAIN_CACHE="${WORK_DIR}/cache/black-devin-toolchains"
+if [[ -f "${TOOLCHAIN_CACHE}/rust.tar.gz" ]]; then
+    mkdir -p "${WORK_DIR}/config/includes.chroot/tmp"
+    echo "==> Staging cached Rust toolchain for chroot hook: rust.tar.gz"
+    cp -f "${TOOLCHAIN_CACHE}/rust.tar.gz" "${WORK_DIR}/config/includes.chroot/tmp/rust-toolchain-cache.tar.gz"
+fi
+
 # Build versioned black-devin-base .deb package into config/packages.chroot/
 if [[ -f ./scripts/build-deb.sh ]]; then
     echo "==> Building black-devin-base .deb package into config/packages.chroot/..."
@@ -166,6 +175,13 @@ set -e
 if [[ "${BUILD_RC}" -ne 0 ]]; then
     echo "ERROR: lb build failed with exit code ${BUILD_RC}. Check ${BUILD_LOG}." >&2
     exit "${BUILD_RC}"
+fi
+
+# Cache /opt/rust toolchain archive for faster/resilient future rebuilds
+if [[ ! -f "${TOOLCHAIN_CACHE}/rust.tar.gz" && -x "${WORK_DIR}/chroot/opt/rust/cargo/bin/rustc" ]]; then
+    mkdir -p "${TOOLCHAIN_CACHE}"
+    echo "==> Caching /opt/rust toolchain for faster rebuilds: ${TOOLCHAIN_CACHE}/rust.tar.gz"
+    tar -C "${WORK_DIR}/chroot/opt" -czf "${TOOLCHAIN_CACHE}/rust.tar.gz" rust || rm -f "${TOOLCHAIN_CACHE}/rust.tar.gz"
 fi
 
 # Locate resulting ISO
