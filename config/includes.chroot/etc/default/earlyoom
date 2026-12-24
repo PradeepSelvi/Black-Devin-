@@ -1,0 +1,2 @@
+# Black Devin - Early OOM killer configuration for responsive IDE/VM workloads
+EARLYOOM_ARGS="-r 60 -m 5 -s 10 --avoid '(^|/)(init|systemd|Xorg|xfwm4|xfce4-panel|lightdm|sshd|dbus-daemon)$' --prefer '(^|/)(chrome|firefox|java|code|studio|qemu|cc1plus|rustc)$'"

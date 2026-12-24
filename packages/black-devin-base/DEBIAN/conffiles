@@ -1,4 +1,10 @@
 /etc/sysctl.d/99-black-devin-privacy.conf
+/etc/sysctl.d/99-black-devin-perf.conf
+/etc/udev/rules.d/60-black-devin-iosched.rules
+/etc/systemd/journald.conf.d/10-black-devin.conf
+/etc/systemd/system.conf.d/10-black-devin-fast-shutdown.conf
+/etc/systemd/system/black-devin-oobe-cleanup.service
+/etc/xdg/xfce4/panel/genmon-6.rc
 /etc/sysctl.d/99-adlab-hardening.conf
 /etc/nftables.d/99-adlab-egress-block.nft
 /etc/systemd/system/black-devin-adlab-isolation.service

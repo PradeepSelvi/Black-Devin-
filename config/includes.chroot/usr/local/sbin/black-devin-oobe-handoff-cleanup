@@ -1,11 +1,12 @@
 #!/bin/sh
-# One-shot LightDM session-setup-script executed as root when the newly created
-# owner's desktop session starts after First-Boot OOBE completes.
-# Removes the one-shot autologin drop-in so all subsequent boots/logouts show
-# the normal frosted slick-greeter login screen with only the owner's account.
+# One-shot LightDM session-setup-script and boot-time safeguard executed as root.
+# Removes any leftover first-boot OOBE autologin/sudoers/Polkit drop-ins so
+# subsequent boots/logouts show slick-greeter with only the owner's account.
 set -eu
 
-rm -f /etc/lightdm/lightdm.conf.d/99-black-devin-oobe.conf
+rm -f /etc/lightdm/lightdm.conf.d/99-black-devin-oobe.conf \
+      /etc/sudoers.d/99-black-devin-oobe-firstboot \
+      /etc/polkit-1/rules.d/49-black-devin-oobe.rules
 
 if [ -f /etc/lightdm/lightdm.conf ]; then
     sed -i -r \
@@ -13,6 +14,13 @@ if [ -f /etc/lightdm/lightdm.conf ]; then
         -e 's|^autologin-user-timeout=.*$|#autologin-user-timeout=0|' \
         -e 's|^autologin-session=.*$|#autologin-session=|' \
         /etc/lightdm/lightdm.conf || true
+fi
+
+if [ -f /var/lib/black-devin/oobe-complete ] && id bd-oobe >/dev/null 2>&1; then
+    OOBE_SHELL="$(getent passwd bd-oobe 2>/dev/null | cut -d: -f7 || true)"
+    if [ "$OOBE_SHELL" != "/usr/sbin/nologin" ]; then
+        usermod -s /usr/sbin/nologin -L -e 1 bd-oobe 2>/dev/null || true
+    fi
 fi
 
 exit 0

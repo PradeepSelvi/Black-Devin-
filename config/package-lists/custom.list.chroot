@@ -91,6 +91,8 @@ rsync
 wget
 
 # --- Reliability, memory, power & maintenance ---
+systemd-timesyncd
+earlyoom
 zram-tools
 tlp
 thermald

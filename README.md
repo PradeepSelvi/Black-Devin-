@@ -32,7 +32,7 @@ flowchart LR
 - **Enterprise 4-Tier Authentication:** **Tier 1 (`bd-admin`/`sudo`)**, scoped **Tier 2 (`bd-operator`)**, **Tier 3 (`bd-standard`, `pam_wheel` blocks `su`)**, Windows-UAC-style non-cached Polkit prompts, `sudo` `timestamp_timeout=5` + full I/O logging, `pam_faillock` brute-force lockout (5 tries / 15m), `libpam-pwquality` (`minlen=12, minclass=3`), `libpam-tmpdir`, `umask 027`, `YESCRYPT`, and one-command **TOTP** & **FIDO2/YubiKey** MFA enrollment.
 - **Offline-Capable Installer:** Branded Calamares 3.3 with a bundled 14-`.deb` offline APT pool (`/var/lib/black-devin-calamares-pool`) for BIOS, UEFI, Secure Boot (`shim-signed`), and LUKS installs, plus Btrfs `@` / `@home` (`compress=zstd:1`) subvolumes for **Timeshift** snapshots.
 - **Privacy & Kernel Hardening:** AppArmor + extra profiles, default-deny UFW, `systemd-resolved` DNS-over-TLS (`opportunistic`, Quad9 fallback, no LLMNR/mDNS), NetworkManager MAC randomization, IPv6 privacy extensions, hardened `sysctl`, `auditd` baseline rules, Firefox ESR privacy policies, `avahi-daemon` & `tor` disabled at boot, and live-only passwordless `sudo`.
-- **Reliability:** `zram-tools` (`zstd`, 50%), `tlp`, `thermald`, `smartmontools`, `nvme-cli`, `unattended-upgrades`, and `needrestart`.
+- **Reliability & Process Optimization (`v1.6.0`):** `systemd-timesyncd` automatic NTP clock sync, `earlyoom` desktop freeze protection, ZRAM-tuned VM sysctls (`swappiness=100`, `page-cluster=0`, `sched_autogroup_enabled=1`), NVMe/SSD/HDD udev I/O schedulers, bounded `journald`, fast systemd start/stop timeouts, on-demand KVM socket activation, trimmed boot services, `tlp`, `thermald`, `smartmontools`, `nvme-cli`, `unattended-upgrades`, and `needrestart`.
 - **Supply Chain & Packaging:** Versioned `black-devin-base_*.deb` package (with `conffiles`), `/etc/black-devin-release`, package manifest, **CycloneDX 1.5 JSON SBOM**, portable SHA256 checksums, and optional GPG detached signatures.
 
 ---
@@ -190,7 +190,7 @@ gpg --verify live-image-amd64.hybrid.iso.sha256.asc live-image-amd64.hybrid.iso.
 ├── build.sh                  # Reproducible build wrapper + SBOM/manifest/GPG export
 ├── configure.sh              # live-build configuration + PROFILE/DESKTOP/DIST toggles
 ├── test-iso.sh               # QEMU BIOS / UEFI / Secure Boot / headless smoke tester
-├── VERSION                   # Semantic release version (1.5.0)
+├── VERSION                   # Semantic release version (1.6.0)
 ├── CHANGELOG.md              # Release notes
 ├── CONTRIBUTING.md           # Contributor & validation guide
 ├── SECURITY.md               # Security architecture & disclosure policy

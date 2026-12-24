@@ -197,6 +197,16 @@ def is_live_session() -> bool:
         return False
 
 
+def is_persistent_live() -> bool:
+    if pathlib.Path("/lib/live/mount/persistence").exists() or pathlib.Path("/run/live/persistence").exists():
+        return True
+    try:
+        cmdline = pathlib.Path("/proc/cmdline").read_text(encoding="utf-8", errors="replace")
+        return "persistence" in cmdline.split()
+    except OSError:
+        return False
+
+
 def get_release_info() -> dict[str, str]:
     rel = _parse_kv_file("/etc/black-devin-release")
     os_rel = _parse_kv_file("/etc/os-release")
@@ -766,9 +776,13 @@ def _is_module_installed(mod_id: str) -> bool:
     if mod_id == "vscode":
         return shutil.which("code") is not None
     if mod_id == "rust":
-        return (home / ".cargo" / "bin" / "rustc").is_file() or shutil.which("rustc") is not None
+        return (
+            pathlib.Path("/opt/rust/cargo/bin/rustc").is_file()
+            or (home / ".cargo" / "bin" / "rustc").is_file()
+            or shutil.which("rustc") is not None
+        )
     if mod_id == "go":
-        return shutil.which("go") is not None
+        return pathlib.Path("/usr/local/go/bin/go").is_file() or shutil.which("go") is not None
     if mod_id == "node":
         return shutil.which("node") is not None and shutil.which("npm") is not None
     if mod_id == "docker":
@@ -776,7 +790,7 @@ def _is_module_installed(mod_id: str) -> bool:
     if mod_id == "mitmproxy":
         return (home / ".local" / "bin" / "mitmproxy").is_file() or shutil.which("mitmproxy") is not None
     if mod_id == "ghidra":
-        return os.access("/usr/local/bin/ghidra", os.X_OK)
+        return os.access("/usr/local/bin/ghidraRun", os.X_OK) or os.access("/usr/local/bin/ghidra", os.X_OK)
     if mod_id == "burp":
         return os.access("/usr/local/bin/burpsuite", os.X_OK)
     if mod_id == "zaproxy":

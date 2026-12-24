@@ -1,0 +1,5 @@
+Command=/usr/local/bin/black-devin-panel-status
+UseLabel=0
+Text=
+UpdatePeriod=5000
+Font=Inter Bold 9

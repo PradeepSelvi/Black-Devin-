@@ -1,0 +1,12 @@
+[Unit]
+Description=Black Devin OOBE Completion Cleanup Safeguard
+ConditionPathExists=/var/lib/black-devin/oobe-complete
+Before=lightdm.service display-manager.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/black-devin-oobe-handoff-cleanup
+
+[Install]
+WantedBy=multi-user.target

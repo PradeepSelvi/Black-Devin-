@@ -3,6 +3,24 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-24
+
+OOBE persistence safeguards, NTP/TLS clock sync & resilient toolchain runner, top-bar genmon status pill fix, and industrial OS process/memory/I/O optimization.
+
+### Fixed
+- **HTTPS/Flathub `[60] SSL peer certificate` failure:** Installed and enabled `systemd-timesyncd` so clocks sync automatically before HTTPS/Flathub/APT calls.
+- **First-login `Black Devin Toolchain Setup` abort & UX:** Rewrote `black-devin-setup` to sync NTP, run `apt-get update` once, retry Flathub once, detect pre-installed system toolchains (`/opt/rust`, `/usr/local/go`, `/usr/local/bin/ghidraRun`), and continue past any single failed module; replaced `--hold` terminal invocation with a clean wrapper that auto-closes on success.
+- **OOBE Persistence Safeguard:** Added `os.sync()` before LightDM handoff, boot-time `black-devin-oobe-cleanup.service` (removes any lingering first-boot drop-ins & ensures `bd-oobe` stays locked whenever `/var/lib/black-devin/oobe-complete` exists), and clear **RAM-ONLY / LIVE RAM** notices on OOBE Steps 1 & 9 when booted from a non-persistent Live ISO.
+- **Top-Bar `(genmon)XXX` Bug:** Added `genmon-6.rc` under `/etc/skel/.config/xfce4/panel/` and `/etc/xdg/xfce4/panel/` so XFCE 4.20 renders the clickable **`● DAILY` / `● LAB` / `● TOR`** glass status pill immediately.
+
+### Added / Optimized
+- **Industrial OS Process, Memory, I/O & Boot Tuning:**
+  - `sysctl.d/99-black-devin-perf.conf` (`vm.swappiness=100`, `page-cluster=0` for ZRAM, `vfs_cache_pressure=50`, `dirty_background_ratio=5`, `dirty_ratio=15`, `kernel.sched_autogroup_enabled=1`).
+  - `earlyoom` with IDE/desktop protection (`--avoid` desktop/DM, `--prefer` heavy tabs/compilers) to prevent total UI freezes under memory pressure.
+  - `udev/rules.d/60-black-devin-iosched.rules` (`none` for NVMe, `mq-deadline` for SSD, `bfq` for HDD).
+  - Bounded `journald` (`SystemMaxUse=200M`, `MaxRetentionSec=14day`) and fast systemd timeouts (`15s` start / `10s` stop / `1048576` `NOFILE`).
+  - Switched KVM (`libvirtd`/`virtlockd`/`virtlogd`) to **on-demand socket activation** and disabled unnecessary datacenter/legacy services (`open-iscsi`, `iscsid.socket`, `nvmefc-boot-connections`, `nvmf-autoconnect`, `ModemManager`, `openvpn`, `NetworkManager-wait-online`, `networking`).
+
 ## [1.5.0] - 2026-12-24
 
 Phase 1 Full Dev, IDE, Reverse Engineering, Defensive Testing & Isolated Android AVD + Frida QA Lab release (`zstd` SquashFS).

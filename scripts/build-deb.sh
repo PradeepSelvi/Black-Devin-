@@ -42,6 +42,10 @@ mkdir -p \
     "${PKG_ROOT}/etc/sysctl.d" \
     "${PKG_ROOT}/etc/nftables.d" \
     "${PKG_ROOT}/etc/systemd/system" \
+    "${PKG_ROOT}/etc/systemd/journald.conf.d" \
+    "${PKG_ROOT}/etc/systemd/system.conf.d" \
+    "${PKG_ROOT}/etc/udev/rules.d" \
+    "${PKG_ROOT}/etc/xdg/xfce4/panel" \
     "${PKG_ROOT}/etc/modprobe.d" \
     "${PKG_ROOT}/etc/security/limits.d" \
     "${PKG_ROOT}/etc/systemd/coredump.conf.d" \
@@ -81,6 +85,18 @@ install -m 0644 "${SRC_CHROOT}/etc/xdg/autostart/black-devin-oobe.desktop" \
 # Install config files (0644)
 install -m 0644 "${SRC_CHROOT}/etc/sysctl.d/99-black-devin-privacy.conf" \
     "${PKG_ROOT}/etc/sysctl.d/99-black-devin-privacy.conf"
+install -m 0644 "${SRC_CHROOT}/etc/sysctl.d/99-black-devin-perf.conf" \
+    "${PKG_ROOT}/etc/sysctl.d/99-black-devin-perf.conf"
+install -m 0644 "${SRC_CHROOT}/etc/udev/rules.d/60-black-devin-iosched.rules" \
+    "${PKG_ROOT}/etc/udev/rules.d/60-black-devin-iosched.rules"
+install -m 0644 "${SRC_CHROOT}/etc/systemd/journald.conf.d/10-black-devin.conf" \
+    "${PKG_ROOT}/etc/systemd/journald.conf.d/10-black-devin.conf"
+install -m 0644 "${SRC_CHROOT}/etc/systemd/system.conf.d/10-black-devin-fast-shutdown.conf" \
+    "${PKG_ROOT}/etc/systemd/system.conf.d/10-black-devin-fast-shutdown.conf"
+install -m 0644 "${SRC_CHROOT}/etc/systemd/system/black-devin-oobe-cleanup.service" \
+    "${PKG_ROOT}/etc/systemd/system/black-devin-oobe-cleanup.service"
+install -m 0644 "${SRC_CHROOT}/etc/xdg/xfce4/panel/genmon-6.rc" \
+    "${PKG_ROOT}/etc/xdg/xfce4/panel/genmon-6.rc"
 install -m 0644 "${SRC_CHROOT}/etc/sysctl.d/99-adlab-hardening.conf" \
     "${PKG_ROOT}/etc/sysctl.d/99-adlab-hardening.conf"
 install -m 0644 "${SRC_CHROOT}/etc/nftables.d/99-adlab-egress-block.nft" \

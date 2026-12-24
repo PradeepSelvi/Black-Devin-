@@ -451,6 +451,21 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
             live_card.append(inst_btn)
             box.append(live_card)
 
+        if self.sysinfo["is_live"] and not backend.is_persistent_live():
+            ram_warn = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            ram_warn.add_css_class("bd-card")
+            rw_badge = _make_badge("RAM-ONLY", "warn")
+            rw_lbl = Gtk.Label(
+                label="Live ISO runs in RAM — setup choices reset on reboot unless you click 'Install to Disk' or boot 'persistent USB'.",
+                xalign=0.0,
+            )
+            rw_lbl.add_css_class("bd-muted")
+            rw_lbl.set_wrap(True)
+            rw_lbl.set_hexpand(True)
+            ram_warn.append(rw_badge)
+            ram_warn.append(rw_lbl)
+            box.append(ram_warn)
+
         hw = Adw.PreferencesGroup(title="System Overview")
         for title, val in [
             ("Release", f"{self.release['name']} v{self.release['version']} ({self.release['profile']} profile)"),
@@ -1167,6 +1182,20 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
 
         self.summary_grp = Adw.PreferencesGroup(title="Configuration Summary")
         box.append(self.summary_grp)
+
+        if self.sysinfo["is_live"] and not backend.is_persistent_live():
+            ram_note = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            ram_note.add_css_class("bd-card")
+            ram_note.append(_make_badge("LIVE RAM", "warn"))
+            rn_lbl = Gtk.Label(
+                label="Changes apply to this session only and will ask for onboarding again after reboot. Install to disk for a permanent personal OS.",
+                xalign=0.0,
+            )
+            rn_lbl.add_css_class("bd-muted")
+            rn_lbl.set_wrap(True)
+            rn_lbl.set_hexpand(True)
+            ram_note.append(rn_lbl)
+            box.append(ram_note)
 
         keys_grp = Adw.PreferencesGroup(title="Essential Shortcuts & Control Plane")
         shortcuts = [

@@ -257,12 +257,33 @@ def _write_first_login_prefs(uname: str, user_prefs: dict[str, Any], selected_mo
         )
     if selected_mods:
         mod_str = " ".join(shlex.quote(m) for m in selected_mods)
-        cmd_str = f"sudo black-devin-setup {mod_str}"
+        runner_path = bd_dir / "run-setup.sh"
+        runner_path.write_text(
+            "#!/bin/bash\n"
+            f"sudo black-devin-setup {mod_str}\n"
+            "rc=$?\n"
+            "echo\n"
+            'if [ "$rc" -eq 0 ]; then\n'
+            '    echo "[OK] All selected toolchains are ready! Closing in 5 seconds..."\n'
+            "    sleep 5\n"
+            "else\n"
+            '    echo "[WARN] Some setup modules reported issues (see above). You can retry anytime with: sudo black-devin-setup ..."\n'
+            '    read -r -p "Press Enter to close..." _\n'
+            "fi\n",
+            encoding="utf-8",
+        )
+        runner_path.chmod(0o755)
         lines.append(
             f"if command -v xfce4-terminal >/dev/null 2>&1; then "
-            f"xfce4-terminal --hold -T 'Black Devin Toolchain Setup' -e \"bash -c {shlex.quote(cmd_str)}\" & "
+            f"xfce4-terminal -T 'Black Devin Toolchain Setup' -e {shlex.quote(str(runner_path))} & "
             f"fi"
         )
+    # Ensure top-bar genmon status pill config exists for the owner account
+    panel_dir = home / ".config" / "xfce4" / "panel"
+    genmon_src = pathlib.Path("/etc/xdg/xfce4/panel/genmon-6.rc")
+    if genmon_src.is_file() and not (panel_dir / "genmon-6.rc").exists():
+        panel_dir.mkdir(parents=True, exist_ok=True)
+        (panel_dir / "genmon-6.rc").write_text(genmon_src.read_text(encoding="utf-8"), encoding="utf-8")
     lines.append('rm -f "$HOME/.config/autostart/black-devin-first-login.desktop" "$HOME/.config/black-devin/apply-first-login.sh"')
 
     script_path = bd_dir / "apply-first-login.sh"
@@ -583,6 +604,9 @@ def apply_payload(data: dict[str, Any]) -> int:
         )
         dropin.chmod(0o644)
         ok(f"Armed one-shot LightDM handoff to '{uname}'")
+
+        # Flush all sentinel/config writes to disk before restarting LightDM
+        os.sync()
 
         # Schedule detached LightDM restart so this helper exits cleanly first
         subprocess.Popen(
