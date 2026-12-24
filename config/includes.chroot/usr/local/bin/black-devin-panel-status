@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Black Devin XFCE genmon widget: displays active security mode pill on top bar
+set -euo pipefail
+
+MODE="daily"
+if [[ -r /var/lib/black-devin/mode ]]; then
+    MODE="$(tr -d ' \t\r\n' < /var/lib/black-devin/mode 2>/dev/null || echo daily)"
+fi
+
+KERNEL="$(uname -r)"
+AA_STATE="off"
+if command -v aa-enabled >/dev/null 2>&1 && aa-enabled --quiet 2>/dev/null; then
+    AA_STATE="on"
+fi
+
+case "$MODE" in
+    lab)
+        LABEL="<span foreground='#f59e0b' weight='bold'>&#9679; LAB</span>"
+        TIP="Black Devin Mode: LAB (10.99.0.0/24 allowed) | Kernel ${KERNEL} | AppArmor: ${AA_STATE} (click for status)"
+        ;;
+    tor)
+        LABEL="<span foreground='#c084fc' weight='bold'>&#9679; TOR</span>"
+        TIP="Black Devin Mode: TOR (SOCKS5 127.0.0.1:9050) | Kernel ${KERNEL} | AppArmor: ${AA_STATE} (click for status)"
+        ;;
+    *)
+        LABEL="<span foreground='#38bdf8' weight='bold'>&#9679; DAILY</span>"
+        TIP="Black Devin Mode: DAILY (strict firewall) | Kernel ${KERNEL} | AppArmor: ${AA_STATE} (click for status)"
+        ;;
+esac
+
+printf '<txt> %s </txt>\n' "$LABEL"
+printf '<tool>%s</tool>\n' "$TIP"
+printf "<txtclick>xfce4-terminal -e \"bash -lc 'black-devin-ctl status; echo; read -r -p \\\"Press Enter to close...\\\"'\"</txtclick>\n"

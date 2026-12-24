@@ -4,3 +4,9 @@
 /etc/systemd/resolved.conf.d/10-black-devin-privacy.conf
 /etc/audit/rules.d/99-black-devin.rules
 /etc/bash_completion.d/black-devin
+/etc/sudoers.d/10-black-devin-policy
+/etc/sudoers.d/20-black-devin-tiers
+/etc/black-devin-sudo-banner
+/etc/polkit-1/rules.d/50-black-devin-tiers.rules
+/etc/security/pwquality.conf.d/99-black-devin.conf
+/etc/profile.d/90-black-devin-umask.sh

@@ -1,0 +1,6 @@
+========================================================================
+  BLACK DEVIN PRIVILEGE ELEVATION (UAC / AUDITOR NOTICE)
+  All elevated commands and terminal I/O sessions are logged to:
+    /var/log/sudo.log  and  /var/log/sudo-io/<user>/
+  Use the minimum privilege required. Confirm before running commands.
+========================================================================

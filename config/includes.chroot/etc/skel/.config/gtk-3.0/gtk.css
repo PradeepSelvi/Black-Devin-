@@ -1,0 +1,47 @@
+/* Black Devin Furious Glassmorphic GTK3 Overrides */
+
+/* Top Glass Status Bar */
+.xfce4-panel#panel-1 {
+    background-color: rgba(11, 17, 32, 0.88);
+    border-bottom: 1px solid rgba(56, 189, 248, 0.22);
+    color: #e2e8f0;
+    font-family: "Inter", sans-serif;
+}
+
+/* Floating Rounded Glass Bottom Dock */
+.xfce4-panel#panel-2 {
+    background-color: rgba(11, 17, 32, 0.86);
+    border: 1px solid rgba(56, 189, 248, 0.30);
+    border-radius: 14px;
+    margin-bottom: 6px;
+    padding: 0 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+/* Crisp Cyan Hover & Active Indicator */
+.xfce4-panel button:hover {
+    background-color: rgba(56, 189, 248, 0.16);
+    border-radius: 8px;
+}
+
+.xfce4-panel button:checked,
+.xfce4-panel button:active {
+    background-color: rgba(14, 116, 144, 0.38);
+    border-bottom: 2px solid #38bdf8;
+    border-radius: 6px;
+}
+
+/* Sleek Dark Whisker Menu */
+#whiskermenu-window {
+    background-color: rgba(11, 17, 32, 0.94);
+    border: 1px solid rgba(56, 189, 248, 0.30);
+    border-radius: 12px;
+    color: #e2e8f0;
+}
+
+#whiskermenu-window entry {
+    background-color: rgba(30, 41, 59, 0.85);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 8px;
+    color: #f8fafc;
+}

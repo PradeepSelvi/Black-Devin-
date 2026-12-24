@@ -1,0 +1,10 @@
+# Black Devin Tier 2 (bd-operator): scoped dev/cyber operations without root shell access
+%bd-operator ALL=(root) \
+    /usr/local/bin/black-devin-ctl status, \
+    /usr/local/bin/black-devin-ctl mode *, \
+    /usr/local/bin/black-devin-ctl net *, \
+    /usr/local/bin/black-devin-ctl mac *, \
+    /usr/local/bin/black-devin-ctl audit, \
+    /usr/bin/nmap *, \
+    /usr/bin/tcpdump *, \
+    /usr/bin/virsh *

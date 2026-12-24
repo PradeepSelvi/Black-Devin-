@@ -1,0 +1,9 @@
+Name: Black Devin faillock (authfail & account)
+Default: yes
+Priority: 0
+Auth-Type: Primary
+Auth:
+	[default=die]	pam_faillock.so authfail
+Account-Type: Additional
+Account:
+	required	pam_faillock.so

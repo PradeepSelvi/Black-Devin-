@@ -49,6 +49,7 @@ jobs:
             config/hooks/normal/0100-custom-setup.hook.chroot \
             config/includes.chroot/usr/local/bin/black-devin-ctl \
             config/includes.chroot/usr/local/bin/black-devin-setup \
+            config/includes.chroot/usr/local/bin/black-devin-panel-status \
             config/includes.chroot/usr/local/sbin/black-devin-bootloader-config \
             config/includes.chroot/usr/local/sbin/black-devin-postinstall \
             config/includes.chroot/etc/bash_completion.d/black-devin; do
@@ -68,6 +69,7 @@ jobs:
             config/hooks/normal/0100-custom-setup.hook.chroot \
             config/includes.chroot/usr/local/bin/black-devin-ctl \
             config/includes.chroot/usr/local/bin/black-devin-setup \
+            config/includes.chroot/usr/local/bin/black-devin-panel-status \
             config/includes.chroot/usr/local/bin/install-black-devin \
             config/includes.chroot/usr/local/bin/firefox-lab \
             config/includes.chroot/usr/local/sbin/black-devin-bootloader-config \
@@ -85,6 +87,7 @@ jobs:
               json.load(open(jf, encoding='utf-8'))
           for xf in [
               'config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml',
+              'config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml',
               'config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml',
               'config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml',
               'config/includes.chroot/etc/xdg/xfce4/panel/default.xml',

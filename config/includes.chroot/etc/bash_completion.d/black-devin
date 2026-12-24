@@ -1,7 +1,7 @@
 # Bash completions for black-devin-ctl and black-devin-setup
 
 _black_devin_ctl() {
-    local cur prev words cword
+    local cur prev cword
     _init_completion 2>/dev/null || {
         cur="${COMP_WORDS[COMP_CWORD]}"
         prev="${COMP_WORDS[COMP_CWORD-1]}"
@@ -9,7 +9,7 @@ _black_devin_ctl() {
     }
 
     if [[ "$cword" -eq 1 ]]; then
-        COMPREPLY=( $(compgen -W "status mode mac lab net audit snapshot --help" -- "$cur") )
+        COMPREPLY=( $(compgen -W "status mode mac lab net audit snapshot auth user --help" -- "$cur") )
         return 0
     fi
 
@@ -38,6 +38,20 @@ _black_devin_ctl() {
             ;;
         snapshot)
             [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "create list" -- "$cur") )
+            ;;
+        auth)
+            [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "status unlock enable-totp enable-fido2" -- "$cur") )
+            ;;
+        user)
+            if [[ "$cword" -eq 2 ]]; then
+                COMPREPLY=( $(compgen -W "list create" -- "$cur") )
+            elif [[ "${COMP_WORDS[2]}" == "create" ]]; then
+                if [[ "$prev" == "--tier" ]]; then
+                    COMPREPLY=( $(compgen -W "standard operator admin" -- "$cur") )
+                else
+                    COMPREPLY=( $(compgen -W "--tier" -- "$cur") )
+                fi
+            fi
             ;;
     esac
 }

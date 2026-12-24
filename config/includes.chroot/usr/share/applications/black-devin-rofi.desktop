@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Black Devin Launcher
+GenericName=Application Palette
+Comment=Open Spotlight-style Rofi command palette (Super+Space)
+Exec=rofi -show drun
+Icon=/usr/share/pixmaps/black-devin-logo.png
+Terminal=false
+Categories=System;Utility;
+StartupNotify=false

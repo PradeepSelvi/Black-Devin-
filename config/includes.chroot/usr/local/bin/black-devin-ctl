@@ -36,6 +36,8 @@ Usage:
   black-devin-ctl net <status|start|stop>
   black-devin-ctl audit
   black-devin-ctl snapshot <create [comment] | list>
+  black-devin-ctl auth <status | unlock <user> | enable-totp <user> | enable-fido2 <user>>
+  black-devin-ctl user <list | create <name> --tier <standard|operator|admin>>
   black-devin-ctl --help
 EOF
 }
@@ -475,6 +477,205 @@ cmd_snapshot() {
     esac
 }
 
+cmd_auth() {
+    local sub="${1:-status}"
+    shift || true
+    case "$sub" in
+        status)
+            echo -e "${C_CYAN}=== Black Devin Authentication & Privilege Policy ===${C_RESET}"
+            if [[ -f /etc/security/pwquality.conf.d/99-black-devin.conf ]]; then
+                local pw
+                pw="$(grep -E '^(minlen|minclass)=' /etc/security/pwquality.conf.d/99-black-devin.conf | tr '\n' ' ' || true)"
+                badge_ok "Password quality (pwquality): ${pw:-configured}"
+            else
+                badge_warn "Password quality: custom config missing"
+            fi
+            if [[ -f /etc/security/faillock.conf ]]; then
+                local fl
+                fl="$(grep -E '^(deny|unlock_time)\s*=' /etc/security/faillock.conf | tr '\n' ' ' || true)"
+                badge_ok "Brute-force lockout (pam_faillock): ${fl:-configured}"
+            else
+                badge_warn "Brute-force lockout: not configured"
+            fi
+            if grep -qE '^auth\s+required\s+pam_wheel\.so' /etc/pam.d/su 2>/dev/null; then
+                badge_ok "su restriction: pam_wheel.so active (sudo group only)"
+            else
+                badge_warn "su restriction: not restricted"
+            fi
+            if [[ -f /etc/sudoers.d/10-black-devin-policy ]]; then
+                badge_ok "sudo UAC policy: timeout=5m, passwd_tries=3, I/O logging enabled"
+            else
+                badge_warn "sudo UAC policy: drop-in missing"
+            fi
+            if [[ -f /etc/polkit-1/rules.d/50-black-devin-tiers.rules ]]; then
+                badge_ok "Polkit UAC rules: active (non-cached AUTH_ADMIN on sensitive actions)"
+            else
+                badge_warn "Polkit UAC rules: missing"
+            fi
+            if [[ -f /usr/share/pam-configs/black-devin-totp ]]; then
+                badge_ok "MFA (TOTP): enabled via PAM"
+            else
+                badge_warn "MFA (TOTP): available (enroll: sudo black-devin-ctl auth enable-totp <user>)"
+            fi
+            if [[ -f /usr/share/pam-configs/black-devin-u2f ]]; then
+                badge_ok "MFA (FIDO2/YubiKey): enabled via PAM"
+            else
+                badge_warn "MFA (FIDO2/YubiKey): available (enroll: sudo black-devin-ctl auth enable-fido2 <user>)"
+            fi
+            if [[ "${EUID}" -eq 0 ]] && command -v faillock >/dev/null 2>&1; then
+                echo
+                echo "-- Locked / failed login counters --"
+                faillock 2>/dev/null | head -n 20 || true
+            fi
+            echo
+            echo -e "${C_CYAN}=== RBAC Privilege Tiers ===${C_RESET}"
+            for g in bd-admin bd-operator bd-standard; do
+                local members
+                members="$(getent group "$g" 2>/dev/null | cut -d: -f4 || true)"
+                printf "  %-14s %s\n" "$g:" "${members:-<none>}"
+            done
+            ;;
+        unlock)
+            local user="${1:-}"
+            [[ -z "$user" ]] && { echo "ERROR: Username required." >&2; exit 1; }
+            require_root auth unlock "$user"
+            faillock --user "$user" --reset
+            badge_ok "Cleared faillock counter for '${user}'."
+            ;;
+        enable-totp)
+            local user="${1:-}"
+            [[ -z "$user" ]] && { echo "ERROR: Username required." >&2; exit 1; }
+            require_root auth enable-totp "$user"
+            if ! id "$user" >/dev/null 2>&1; then
+                echo "ERROR: User '${user}' does not exist." >&2
+                exit 1
+            fi
+            if ! command -v google-authenticator >/dev/null 2>&1; then
+                echo "ERROR: libpam-google-authenticator is not installed." >&2
+                exit 1
+            fi
+            echo "==> Enrolling TOTP MFA for '${user}'..."
+            su - "$user" -c "google-authenticator -t -d -f -r 3 -R 30 -W"
+            cat > /usr/share/pam-configs/black-devin-totp <<'EOF'
+Name: Black Devin TOTP MFA
+Default: yes
+Priority: 192
+Auth-Type: Additional
+Auth:
+	required	pam_google_authenticator.so nullok
+EOF
+            DEBIAN_FRONTEND=noninteractive pam-auth-update --package
+            badge_ok "TOTP MFA enrolled for '${user}' and enabled via PAM (users without .google_authenticator remain unaffected due to nullok)."
+            ;;
+        enable-fido2)
+            local user="${1:-}"
+            [[ -z "$user" ]] && { echo "ERROR: Username required." >&2; exit 1; }
+            require_root auth enable-fido2 "$user"
+            if ! id "$user" >/dev/null 2>&1; then
+                echo "ERROR: User '${user}' does not exist." >&2
+                exit 1
+            fi
+            if ! command -v pamu2fcfg >/dev/null 2>&1; then
+                echo "ERROR: pamu2fcfg / libpam-u2f is not installed." >&2
+                exit 1
+            fi
+            local authfile="/etc/black-devin-u2f-keys"
+            touch "$authfile"
+            chmod 644 "$authfile"
+            echo "==> Insert your FIDO2/YubiKey and touch it when prompted for '${user}'..."
+            pamu2fcfg -u "$user" >> "$authfile"
+            cat > /usr/share/pam-configs/black-devin-u2f <<'EOF'
+Name: Black Devin FIDO2/U2F MFA
+Default: yes
+Priority: 196
+Auth-Type: Additional
+Auth:
+	sufficient	pam_u2f.so authfile=/etc/black-devin-u2f-keys nouserok cue
+EOF
+            DEBIAN_FRONTEND=noninteractive pam-auth-update --package
+            badge_ok "FIDO2/U2F hardware key enrolled for '${user}' and enabled via PAM."
+            ;;
+        *)
+            echo "ERROR: Unknown auth subcommand '$sub'. Use: status | unlock <user> | enable-totp <user> | enable-fido2 <user>" >&2
+            exit 1
+            ;;
+    esac
+}
+
+cmd_user() {
+    local sub="${1:-list}"
+    shift || true
+    case "$sub" in
+        list)
+            echo -e "${C_CYAN}=== Black Devin Users & Privilege Tiers ===${C_RESET}"
+            printf "  %-16s %-18s %s\n" "USER" "TIER" "GROUPS"
+            awk -F: '$3 >= 1000 && $3 < 65534 {print $1}' /etc/passwd | while read -r u; do
+                local grps tier="Tier 3 Standard"
+                grps="$(id -nG "$u" 2>/dev/null || true)"
+                if echo " $grps " | grep -qE " (bd-admin|sudo) "; then
+                    tier="Tier 1 Admin"
+                elif echo " $grps " | grep -q " bd-operator "; then
+                    tier="Tier 2 Operator"
+                fi
+                printf "  %-16s %-18s %s\n" "$u" "$tier" "$grps"
+            done
+            ;;
+        create)
+            local name="${1:-}"
+            shift || true
+            local tier="standard"
+            while [[ $# -gt 0 ]]; do
+                case "$1" in
+                    --tier) tier="${2:-}"; shift 2 ;;
+                    *) echo "ERROR: Unknown option: $1" >&2; exit 1 ;;
+                esac
+            done
+            if [[ -z "$name" ]]; then
+                echo "ERROR: Username required (e.g. sudo black-devin-ctl user create alice --tier operator)." >&2
+                exit 1
+            fi
+            if [[ "$tier" != "standard" && "$tier" != "operator" && "$tier" != "admin" ]]; then
+                echo "ERROR: Tier must be 'standard', 'operator', or 'admin'." >&2
+                exit 1
+            fi
+            require_root user create "$name" --tier "$tier"
+            if id "$name" >/dev/null 2>&1; then
+                echo "ERROR: User '${name}' already exists." >&2
+                exit 1
+            fi
+
+            local groups=""
+            case "$tier" in
+                standard)
+                    groups="bd-standard"
+                    ;;
+                operator)
+                    groups="bd-operator"
+                    for g in kvm libvirt wireshark; do
+                        getent group "$g" >/dev/null 2>&1 && groups="${groups},${g}"
+                    done
+                    ;;
+                admin)
+                    groups="bd-admin,sudo"
+                    for g in kvm libvirt wireshark plugdev netdev video audio; do
+                        getent group "$g" >/dev/null 2>&1 && groups="${groups},${g}"
+                    done
+                    ;;
+            esac
+
+            useradd -m -s /bin/bash -G "$groups" "$name"
+            chmod 0750 "/home/${name}"
+            echo "==> Set strong password for '${name}' (minlen=12, minclass=3):"
+            passwd "$name"
+            badge_ok "Created user '${name}' (tier=${tier}, home=0750, groups=${groups})."
+            ;;
+        *)
+            echo "ERROR: Unknown user subcommand '$sub'. Use: list | create <name> --tier <standard|operator|admin>" >&2
+            exit 1
+            ;;
+    esac
+}
+
 ACTION="${1:-status}"
 shift || true
 case "$ACTION" in
@@ -485,6 +686,8 @@ case "$ACTION" in
     net)          cmd_net "$@" ;;
     audit)        cmd_audit "$@" ;;
     snapshot)     cmd_snapshot "$@" ;;
+    auth)         cmd_auth "$@" ;;
+    user)         cmd_user "$@" ;;
     -h|--help|help)
         usage ;;
     *)

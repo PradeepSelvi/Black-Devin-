@@ -38,12 +38,16 @@ mkdir -p \
     "${PKG_ROOT}/etc/NetworkManager/conf.d" \
     "${PKG_ROOT}/etc/systemd/resolved.conf.d" \
     "${PKG_ROOT}/etc/audit/rules.d" \
-    "${PKG_ROOT}/etc/bash_completion.d"
+    "${PKG_ROOT}/etc/bash_completion.d" \
+    "${PKG_ROOT}/etc/sudoers.d" \
+    "${PKG_ROOT}/etc/polkit-1/rules.d" \
+    "${PKG_ROOT}/etc/security/pwquality.conf.d" \
+    "${PKG_ROOT}/etc/profile.d"
 
 SRC_CHROOT="${REPO_ROOT}/config/includes.chroot"
 
 # Install executables (0755)
-for f in black-devin-ctl black-devin-setup firefox-lab install-black-devin; do
+for f in black-devin-ctl black-devin-setup black-devin-panel-status firefox-lab install-black-devin; do
     install -m 0755 "${SRC_CHROOT}/usr/local/bin/${f}" "${PKG_ROOT}/usr/local/bin/${f}"
 done
 for f in black-devin-bootloader-config black-devin-postinstall; do
@@ -63,6 +67,18 @@ install -m 0644 "${SRC_CHROOT}/etc/audit/rules.d/99-black-devin.rules" \
     "${PKG_ROOT}/etc/audit/rules.d/99-black-devin.rules"
 install -m 0644 "${SRC_CHROOT}/etc/bash_completion.d/black-devin" \
     "${PKG_ROOT}/etc/bash_completion.d/black-devin"
+install -m 0440 "${SRC_CHROOT}/etc/sudoers.d/10-black-devin-policy" \
+    "${PKG_ROOT}/etc/sudoers.d/10-black-devin-policy"
+install -m 0440 "${SRC_CHROOT}/etc/sudoers.d/20-black-devin-tiers" \
+    "${PKG_ROOT}/etc/sudoers.d/20-black-devin-tiers"
+install -m 0644 "${SRC_CHROOT}/etc/black-devin-sudo-banner" \
+    "${PKG_ROOT}/etc/black-devin-sudo-banner"
+install -m 0644 "${SRC_CHROOT}/etc/polkit-1/rules.d/50-black-devin-tiers.rules" \
+    "${PKG_ROOT}/etc/polkit-1/rules.d/50-black-devin-tiers.rules"
+install -m 0644 "${SRC_CHROOT}/etc/security/pwquality.conf.d/99-black-devin.conf" \
+    "${PKG_ROOT}/etc/security/pwquality.conf.d/99-black-devin.conf"
+install -m 0644 "${SRC_CHROOT}/etc/profile.d/90-black-devin-umask.sh" \
+    "${PKG_ROOT}/etc/profile.d/90-black-devin-umask.sh"
 
 # Generate /etc/black-devin-release (0644)
 cat > "${PKG_ROOT}/etc/black-devin-release" <<EOF

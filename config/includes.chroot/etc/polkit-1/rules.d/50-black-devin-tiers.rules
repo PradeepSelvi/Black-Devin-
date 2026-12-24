@@ -1,0 +1,27 @@
+// Black Devin Windows-UAC-style Polkit authorization rules
+// Tier 1 (bd-admin / sudo) members are designated admin identities and are
+// prompted explicitly (non-cached AUTH_ADMIN) for high-risk system actions.
+
+polkit.addAdminRule(function(action, subject) {
+    return ["unix-group:bd-admin", "unix-group:sudo"];
+});
+
+polkit.addRule(function(action, subject) {
+    var sensitiveActions = [
+        "org.freedesktop.policykit.exec",
+        "org.freedesktop.udisks2.filesystem-mount-system",
+        "org.freedesktop.systemd1.manage-units",
+        "org.freedesktop.NetworkManager.settings.modify.system"
+    ];
+
+    var isSensitive =
+        sensitiveActions.indexOf(action.id) >= 0 ||
+        action.id.indexOf("org.freedesktop.udisks2.modify-device") === 0;
+
+    if (isSensitive) {
+        if (subject.isInGroup("bd-admin") || subject.isInGroup("sudo")) {
+            return polkit.Result.AUTH_ADMIN;
+        }
+        return polkit.Result.AUTH_ADMIN_KEEP;
+    }
+});

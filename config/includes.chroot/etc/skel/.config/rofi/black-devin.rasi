@@ -1,0 +1,70 @@
+/* Black Devin Spotlight Command Palette Theme */
+* {
+    bg:          #0b1120ee;
+    bg-alt:      #1e293bcc;
+    fg:          #e2e8f0ff;
+    fg-muted:    #94a3b8ff;
+    accent:      #38bdf8ff;
+    accent-dark: #0e7490ff;
+
+    background-color: transparent;
+    text-color:       @fg;
+}
+
+window {
+    width:            560px;
+    border:           2px;
+    border-color:     @accent;
+    border-radius:    14px;
+    background-color: @bg;
+    padding:          16px;
+}
+
+mainbox {
+    spacing: 12px;
+}
+
+inputbar {
+    background-color: @bg-alt;
+    border-radius:    10px;
+    padding:          10px 14px;
+    spacing:          10px;
+    children:         [ prompt, entry ];
+}
+
+prompt {
+    text-color: @accent;
+    font:       "Inter Bold 11";
+}
+
+entry {
+    placeholder:       "Search apps, commands, windows...";
+    placeholder-color: @fg-muted;
+}
+
+listview {
+    lines:        8;
+    columns:      1;
+    fixed-height: true;
+    spacing:      4px;
+    scrollbar:    false;
+}
+
+element {
+    padding:       8px 12px;
+    border-radius: 8px;
+    spacing:       10px;
+}
+
+element selected.normal {
+    background-color: @accent-dark;
+    text-color:       #ffffffff;
+}
+
+element-icon {
+    size: 24px;
+}
+
+element-text {
+    vertical-align: 0.5;
+}

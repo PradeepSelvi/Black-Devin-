@@ -4,7 +4,12 @@
 
 **Black Devin** is engineered with defense-in-depth defaults while preserving full root/kernel control on demand via `sudo`:
 
-- **Privilege Boundary:** Live sessions use passwordless `sudo` strictly via Debian `live-config` (`/etc/sudoers.d/live`). Calamares-installed systems enforce standard password-authenticated `sudo` and minimum password strength (`minLength: 8`, `minclass=2`).
+- **Privilege Boundary (4-Tier RBAC + UAC):**
+  - Live sessions use passwordless `sudo` strictly via Debian `live-config` (`/etc/sudoers.d/live`).
+  - Installed systems enforce password-authenticated **Tier 1 (`bd-admin`/`sudo`)**, least-privilege **Tier 2 (`bd-operator`)** scoped commands, and **Tier 3 (`bd-standard`)** users with `pam_wheel` restricting `su`.
+  - `sudo` runs with `use_pty`, `passwd_tries=3`, `timestamp_timeout=5`, and full session I/O logging (`/var/log/sudo.log`, `/var/log/sudo-io/`).
+  - Windows-UAC-style Polkit rules enforce non-cached `AUTH_ADMIN` prompts on sensitive system actions.
+- **Authentication Hardening & MFA:** `pam_faillock` locks accounts for 15 minutes after 5 failed attempts; `libpam-pwquality` enforces `minlen=12, minclass=3`; `login.defs` uses `YESCRYPT` and `UMASK 027`; **TOTP** (`google-authenticator`) and **FIDO2/YubiKey** (`pam_u2f`) enroll cleanly via `sudo black-devin-ctl auth enable-totp|enable-fido2 <user>`.
 - **Mandatory Access Control:** Boots with `apparmor=1 security=apparmor` with `apparmor-profiles` and `apparmor-profiles-extra`.
 - **Network Privacy:** Default-deny incoming UFW firewall, `systemd-resolved` DNS-over-TLS (`opportunistic`, Quad9 fallback, LLMNR/mDNS disabled), NetworkManager MAC randomization on Wi-Fi scans/connections and Ethernet, IPv6 privacy extensions, and `avahi-daemon` disabled by default.
 - **Tor Policy:** Installed for opt-in use (`sudo black-devin-ctl mode tor` / `torsocks`) and disabled at boot so no unexpected outbound Tor circuits are opened.

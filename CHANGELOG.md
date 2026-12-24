@@ -3,6 +3,23 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-24
+
+Furious Windows-11-class glassmorphic UI & Enterprise 4-Tier Authentication upgrade.
+
+### Added
+- **Furious Glassmorphic Desktop UI:**
+  - Frosted `slick-greeter` login screen (`Orchis-Dark-Compact`, `Papirus-Dark`, `breeze_cursors`, `Inter 10`).
+  - Dual-bar Windows-11 / Cyber Workstation XFCE 4.20 layout: translucent top glass status bar with live clickable security mode pill (`[DAILY]` / `[LAB]` / `[TOR]` via `genmon`), live CPU/RAM monitor, centered clock, plus a centered floating rounded glass bottom dock with pinned Dev/Cyber apps.
+  - `picom` compositor (`xrender` backend for universal VM + GPU safety, shadows, fades, 10px rounded corners).
+  - Rofi Spotlight command palette (`Super + Space`), Windows-key menu tap (`xcape`), Windows-11 window snapping (`Super + Left/Right/Up/Down/D/L/E/T/Shift+S`), and `starship` prompt across both Bash and Zsh (with autosuggestions & syntax highlighting).
+- **Enterprise 4-Tier Authentication & Privilege System:**
+  - RBAC tier groups: **Tier 1 (`bd-admin` / `sudo`)**, **Tier 2 (`bd-operator` scoped sudo)**, **Tier 3 (`bd-standard` no `su`/`sudo`)**.
+  - Windows-UAC-style Polkit rules (`50-black-devin-tiers.rules`) enforcing non-cached `AUTH_ADMIN` prompts on sensitive GUI actions.
+  - Hardened `sudo` policy (`use_pty`, `passwd_tries=3`, `timestamp_timeout=5`, full I/O session logging to `/var/log/sudo.log` & `/var/log/sudo-io/`, authorization banner).
+  - `pam_faillock` brute-force lockout (5 attempts / 15 min) via Debian `pam-auth-update` profiles, `libpam-pwquality` (`minlen=12`, `minclass=3`), `pam_wheel` `su` restriction, `libpam-tmpdir`, `umask 027`, and hardened `/etc/login.defs` (`YESCRYPT`).
+  - Ready-to-enroll **TOTP** (`libpam-google-authenticator`) & **FIDO2/YubiKey** (`libpam-u2f`) MFA via `black-devin-ctl auth` and RBAC user creation via `black-devin-ctl user`.
+
 ## [1.0.0] - 2026-12-23
 
 First production release of **Black Devin** based on **Debian 13 (`trixie`, Linux 6.12 LTS, `amd64`)**.

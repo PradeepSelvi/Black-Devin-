@@ -116,7 +116,7 @@ bash ./configure.sh
 # Build versioned black-devin-base .deb package into config/packages.chroot/
 if [[ -f ./scripts/build-deb.sh ]]; then
     echo "==> Building black-devin-base .deb package into config/packages.chroot/..."
-    GIT_COMMIT="${GIT_COMMIT:-$(git -C "${SCRIPT_DIR}" rev-parse --short HEAD 2>/dev/null || echo unknown)}" \
+    GIT_COMMIT="${GIT_COMMIT:-$(git -c safe.directory="${SCRIPT_DIR}" -C "${SCRIPT_DIR}" rev-parse --short HEAD 2>/dev/null || echo unknown)}" \
         bash ./scripts/build-deb.sh "${WORK_DIR}/config/packages.chroot"
 fi
 

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Black Devin Picom Compositor
+Comment=Start picom compositor for smooth shadows, fades, and rounded corners
+Exec=sh -c 'command -v picom >/dev/null 2>&1 && exec picom --config "$HOME/.config/picom/picom.conf" -b'
+OnlyShowIn=XFCE;
+Terminal=false
+NoDisplay=true
+StartupNotify=false

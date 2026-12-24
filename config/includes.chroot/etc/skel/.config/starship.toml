@@ -1,0 +1,35 @@
+# Black Devin minimal cyber-slate Starship prompt
+format = """$username$hostname$directory$git_branch$git_status$python$rust$golang$nodejs$cmd_duration$line_break$character"""
+
+[username]
+show_always = true
+style_user = "bold cyan"
+style_root = "bold red"
+format = "[$user]($style)"
+
+[hostname]
+ssh_only = false
+style = "bold #94a3b8"
+format = "@[$hostname]($style) "
+
+[directory]
+style = "bold #38bdf8"
+truncation_length = 4
+truncate_to_repo = true
+
+[git_branch]
+symbol = "git:"
+style = "bold #a855f7"
+format = "on [$symbol$branch]($style) "
+
+[git_status]
+style = "bold #f59e0b"
+
+[cmd_duration]
+min_time = 2000
+style = "#64748b"
+format = "took [$duration]($style) "
+
+[character]
+success_symbol = "[❯](bold #38bdf8)"
+error_symbol = "[❯](bold #ef4444)"

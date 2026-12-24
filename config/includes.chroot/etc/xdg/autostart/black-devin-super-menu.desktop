@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Black Devin Super Key Menu
+Comment=Tap Super alone to open Whisker Menu
+Exec=sh -c 'command -v xcape >/dev/null 2>&1 && exec xcape -e "Super_L=Alt_L|F1"'
+OnlyShowIn=XFCE;
+Terminal=false
+NoDisplay=true
+StartupNotify=false

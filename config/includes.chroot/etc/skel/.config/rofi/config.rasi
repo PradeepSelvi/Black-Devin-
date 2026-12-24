@@ -1,0 +1,14 @@
+configuration {
+    modi: "drun,run,window";
+    show-icons: true;
+    icon-theme: "Papirus-Dark";
+    font: "Inter 11";
+    terminal: "xfce4-terminal";
+    drun-display-format: "{name}";
+    disable-history: false;
+    display-drun: "Apps";
+    display-run: "Run";
+    display-window: "Windows";
+}
+
+@theme "~/.config/rofi/black-devin.rasi"

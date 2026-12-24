@@ -57,6 +57,12 @@ apparmor-utils
 apparmor-profiles
 apparmor-profiles-extra
 systemd-resolved
+libpam-pwquality
+libpam-google-authenticator
+libpam-u2f
+pamu2fcfg
+libpam-tmpdir
+qrencode
 firejail
 wireguard-tools
 openvpn

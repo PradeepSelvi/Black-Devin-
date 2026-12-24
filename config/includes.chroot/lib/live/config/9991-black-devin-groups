@@ -1,5 +1,5 @@
 #!/bin/sh
-# Black Devin live-config hook: grant live user membership in dev/cyber lab groups
+# Black Devin live-config hook: grant live user membership in admin & dev/cyber lab groups
 set -eu
 
 LIVE_USER="user"
@@ -14,7 +14,7 @@ if [ -r /proc/cmdline ]; then
 fi
 
 if id "$LIVE_USER" >/dev/null 2>&1; then
-    for grp in kvm libvirt wireshark; do
+    for grp in bd-admin kvm libvirt wireshark; do
         if getent group "$grp" >/dev/null 2>&1; then
             usermod -aG "$grp" "$LIVE_USER" || true
         fi
