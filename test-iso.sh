@@ -303,7 +303,7 @@ PYEOF
 
     echo "==> Verifying smoke test results..."
     python3 - "$TEST_DIR" <<'PYEOF'
-import os, sys
+import os, re, sys
 
 td = sys.argv[1]
 failed = False
@@ -420,7 +420,7 @@ run_smoke_gui() {
         -daemonize -pidfile "${TEST_DIR}/gui.pid"
 
     python3 - "${TEST_DIR}/gui.mon" "${TEST_DIR}/oobe-gui.ppm" "${TEST_DIR}/gui-serial.log" <<'PYEOF'
-import os, socket, sys, time
+import os, re, socket, sys, time
 
 sock_path, out_ppm, serial_log = sys.argv[1], sys.argv[2], sys.argv[3]
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -452,7 +452,8 @@ while time.time() < deadline:
         px = data[idx+1:]
         step = max(3, (len(px) // 3 // 4000) * 3)
         cols = {px[i:i+3] for i in range(0, len(px) - 2, step)}
-        log_txt = open(serial_log, "r", encoding="utf-8", errors="replace").read() if os.path.isfile(serial_log) else ""
+        log_raw = open(serial_log, "r", encoding="utf-8", errors="replace").read() if os.path.isfile(serial_log) else ""
+        log_txt = re.sub(r"\x1b\[[0-9;]*m", "", log_raw)
         if w >= 800 and h >= 600 and len(cols) >= 25 and ("Starting lightdm.service" in log_txt or "Started lightdm.service" in log_txt or "Reached target graphical.target" in log_txt):
             # Allow 6s more for GTK4 OOBE window to finish fullscreen layout & paint
             time.sleep(6)
@@ -470,7 +471,7 @@ PYEOF
 
     echo "==> Verifying smoke-gui results..."
     python3 - "$TEST_DIR" <<'PYEOF'
-import os, sys
+import os, re, sys
 
 td = sys.argv[1]
 failed = False
@@ -502,7 +503,7 @@ else:
     if not ok:
         failed = True
 
-log = open(os.path.join(td, "gui-serial.log"), "r", encoding="utf-8", errors="replace").read()
+log = re.sub(r"\x1b\[[0-9;]*m", "", open(os.path.join(td, "gui-serial.log"), "r", encoding="utf-8", errors="replace").read())
 if "Kernel panic" in log:
     print("  FAIL: Kernel panic detected in gui-serial.log")
     failed = True
