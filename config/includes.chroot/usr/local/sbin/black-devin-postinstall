@@ -42,5 +42,6 @@ rm -f "${ROOT}/etc/skel/Desktop/install-black-devin.desktop"
 rm -f "${ROOT}/home/"*/Desktop/install-black-devin.desktop
 rm -f "${ROOT}/etc/sudoers.d/live"
 rm -f "${ROOT}/etc/sudoers.d/10-black-devin-sudo"
+rm -f "${ROOT}/etc/skel/.config/black-devin/oobe-done"
 
 echo "==> [black-devin-postinstall] Done."

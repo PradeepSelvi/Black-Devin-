@@ -201,7 +201,9 @@ chmod 644 /etc/audit/rules.d/* 2>/dev/null || true
 chmod 644 /etc/skel/.gitconfig 2>/dev/null || true
 chmod 644 /etc/skel/.mozilla/firefox/profiles.ini 2>/dev/null || true
 chmod 644 /etc/skel/.mozilla/firefox/black-devin-lab/user.js 2>/dev/null || true
-chmod 644 /usr/share/applications/black-devin-firefox-lab.desktop /usr/share/applications/black-devin-rofi.desktop 2>/dev/null || true
+chmod 644 /usr/share/applications/black-devin-firefox-lab.desktop /usr/share/applications/black-devin-rofi.desktop /usr/share/applications/black-devin-oobe.desktop 2>/dev/null || true
+chmod 644 /usr/share/polkit-1/actions/org.blackdevin.oobe.policy 2>/dev/null || true
+chmod 644 /usr/local/lib/black-devin-oobe/*.py 2>/dev/null || true
 chmod 644 /etc/bash_completion.d/black-devin 2>/dev/null || true
 chmod 644 /etc/libvirt/qemu/networks/lab-isolated.xml 2>/dev/null || true
 chmod 644 /etc/black-devin-build.conf 2>/dev/null || true

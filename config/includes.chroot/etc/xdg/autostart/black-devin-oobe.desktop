@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Black Devin First-Boot Setup
+Comment=Launch the Black Devin onboarding wizard on first login
+Exec=/usr/local/bin/black-devin-oobe --autostart
+OnlyShowIn=XFCE;
+Terminal=false
+NoDisplay=true
+StartupNotify=false

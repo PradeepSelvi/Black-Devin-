@@ -3,6 +3,30 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-24
+
+Ubuntu 24.04 + Windows-11-grade First-Boot Out-Of-Box Experience (OOBE) onboarding wizard.
+
+### Added
+- **First-Boot OOBE Wizard (`black-devin-oobe`):**
+  - Native **Python 3 + GTK4 + Libadwaita (`Adw 1.7`)** 9-step onboarding wizard styled in Black Devin's dark-slate/cyan glassmorphic theme (`Orchis-Dark` palette, Cairo GSK renderer fallback for VMs without DRI render nodes).
+  - Automatically runs on first graphical login via `/etc/xdg/autostart/black-devin-oobe.desktop` (tracks completion in `~/.config/black-devin/oobe-done`); re-launchable anytime via **Black Devin Setup Wizard** menu entry or `black-devin-ctl oobe [--reset]`.
+  - Complete end-to-end onboarding flow inspired by Ubuntu 24.04 (`ubuntu-desktop-provision`) & Windows 11 OOBE:
+    1. **Welcome & Live/Install Choice** — System telemetry card (CPU, RAM, UEFI/BIOS, kernel) + prominent **Install to Disk (Calamares)** CTA when booted Live.
+    2. **Region, Keyboard & Time** — Locale picker, keyboard layout selector with live test entry box (`setxkbmap`), searchable timezone dropdown, and NTP toggle.
+    3. **Network, Wi-Fi & DNS Privacy** — Live `nmcli` device status, async Wi-Fi scanner with passphrase dialog, connectivity test, MAC randomization toggle, and DNS-over-TLS (`opportunistic|yes|no`).
+    4. **Storage, Disks & Snapshots** — Live `lsblk` drive & mount inventory, ZRAM swap & `fstrim.timer` status, Timeshift readiness + baseline snapshot toggle, and GParted launcher.
+    5. **Security Posture & Mode** — Live AppArmor/UFW/auditd badges, `daily|lab|tor` mode selector, `unattended-upgrades`, Avahi mDNS, and KVM `lab-isolated` autostart toggles.
+    6. **Account, RBAC Tiers & MFA** — Current tier badge, one-click terminal launchers for TOTP 2FA, FIDO2/YubiKey, and password change, plus optional new RBAC user creation with live `pwquality` validation.
+    7. **Appearance & Shell** — Live preview theme selector (`Orchis-Dark-Compact`, `Orchis-Dark`, `Arc-Dark`), floating dock autohide mode, `picom` compositor toggle, and default shell (`Bash` / `Zsh` + Starship).
+    8. **Dev & Cyber Apps** — Categorized checkboxes backed by `black-devin-setup` (pre-detects installed modules, launches guided terminal installer on finish).
+    9. **Review & Finish** — Full summary, essential shortcuts cheat sheet, and single-prompt privileged apply.
+- **Single-Prompt Polkit Helper (`black-devin-oobe-apply` + `org.blackdevin.oobe.policy`):**
+  - Strictly validates all JSON fields via regexes/allowlists (zero `shell=True`, `chpasswd` via stdin, path traversal protection) so users authenticate once instead of seeing multiple prompts.
+
+### Fixed
+- Baked in the M5 post-build fixes: single clean `pam_wheel.so group=sudo` line in `/etc/pam.d/su`, `--system` GIDs for `bd-admin`/`bd-operator`/`bd-standard`, and real `GIT_COMMIT` metadata in `/etc/black-devin-release`.
+
 ## [1.1.0] - 2026-12-24
 
 Furious Windows-11-class glassmorphic UI & Enterprise 4-Tier Authentication upgrade.

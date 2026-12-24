@@ -5,7 +5,10 @@ Maintainer: PradeepKumar <pradeepkumar@black-devin.local>
 Section: admin
 Priority: optional
 Depends: bash, coreutils, sudo, ufw, systemd
-Description: Black Devin core CLI tools, security defaults, and release metadata
+Suggests: python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1
+Description: Black Devin core CLI tools, OOBE wizard, security defaults, and metadata
  Provides the Black Devin control plane (black-devin-ctl), on-demand setup
- tool (black-devin-setup), Firefox Cyber Lab launcher, bash completions,
- network/kernel privacy hardening drop-ins, and /etc/black-devin-release.
+ tool (black-devin-setup), GTK4/Libadwaita First-Boot OOBE onboarding wizard
+ (black-devin-oobe + Polkit helper), Firefox Cyber Lab launcher, bash
+ completions, network/kernel privacy hardening drop-ins, and
+ /etc/black-devin-release.

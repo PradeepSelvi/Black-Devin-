@@ -92,6 +92,7 @@ jobs:
               'config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml',
               'config/includes.chroot/etc/xdg/xfce4/panel/default.xml',
               'config/includes.chroot/etc/libvirt/qemu/networks/lab-isolated.xml',
+              'config/includes.chroot/usr/share/polkit-1/actions/org.blackdevin.oobe.policy',
           ]:
               ET.parse(xf)
           for yf in [
@@ -109,6 +110,16 @@ jobs:
               yaml.safe_load(open(yf, encoding='utf-8'))
           print("OK: All JSON/XML/YAML files parsed cleanly.")
           PYEOF
+
+      - name: Python syntax & OOBE headless self-tests
+        run: |
+          python3 -m py_compile \
+            config/includes.chroot/usr/local/bin/black-devin-oobe \
+            config/includes.chroot/usr/local/sbin/black-devin-oobe-apply \
+            config/includes.chroot/usr/local/lib/black-devin-oobe/*.py
+          PYTHONPATH=config/includes.chroot/usr/local/lib/black-devin-oobe \
+            python3 config/includes.chroot/usr/local/bin/black-devin-oobe --check
+          python3 config/includes.chroot/usr/local/sbin/black-devin-oobe-apply --self-test
 
       - name: Build and inspect black-devin-base .deb package
         run: |

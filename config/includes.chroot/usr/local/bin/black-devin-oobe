@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Launcher for the Black Devin First-Boot Out-Of-Box Experience (OOBE) wizard."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import py_compile
+import sys
+import time
+
+LIB_DIR = "/usr/local/lib/black-devin-oobe"
+if os.path.isdir(LIB_DIR) and LIB_DIR not in sys.path:
+    sys.path.insert(0, LIB_DIR)
+
+
+def _run_self_check() -> int:
+    import backend
+    import style
+
+    rel = backend.get_release_info()
+    info = backend.get_system_info()
+    assert isinstance(rel.get("version"), str) and rel["version"]
+    assert info.get("firmware") in {"UEFI", "BIOS"}
+    assert "bd-oobe-window" in style.OOBE_CSS
+
+    ok_u, _ = backend.validate_username("alice_dev")
+    bad_u, _ = backend.validate_username("1INVALID!")
+    assert ok_u and not bad_u
+
+    ok_p, _ = backend.validate_password_policy("Str0ng!Pass99", "Str0ng!Pass99")
+    bad_p, _ = backend.validate_password_policy("short", "short")
+    assert ok_p and not bad_p
+
+    # Verify app.py compiles cleanly without requiring a display server
+    for base in (LIB_DIR, os.path.dirname(os.path.abspath(__file__))):
+        app_py = os.path.join(base, "app.py")
+        if os.path.isfile(app_py):
+            py_compile.compile(app_py, doraise=True)
+            break
+
+    print(f"OK: black-devin-oobe self-check passed (v{rel['version']}, firmware={info['firmware']})")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Black Devin First-Boot OOBE Setup Wizard")
+    parser.add_argument("--autostart", action="store_true", help="Only launch if setup has not completed yet")
+    parser.add_argument("--force", action="store_true", help="Launch even if setup was previously completed")
+    parser.add_argument("--reset", action="store_true", help="Clear the oobe-done sentinel for current user")
+    parser.add_argument("--check", action="store_true", help="Run headless self-check and exit")
+    parser.add_argument("--version", action="store_true", help="Print Black Devin OOBE version")
+    args = parser.parse_args()
+
+    try:
+        import backend
+    except ImportError as exc:
+        print(f"ERROR: Could not import OOBE backend from {LIB_DIR}: {exc}", file=sys.stderr)
+        return 1
+
+    if args.version:
+        print(f"Black Devin OOBE v{backend.get_release_info()['version']}")
+        return 0
+
+    if args.check:
+        return _run_self_check()
+
+    if args.reset:
+        removed = backend.reset_oobe_completed()
+        print("Reset OOBE completion sentinel." if removed else "OOBE sentinel was not set.")
+        return 0
+
+    if args.autostart and not args.force:
+        if backend.is_oobe_completed():
+            return 0
+        if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+            return 0
+        time.sleep(1.2)
+
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        print("ERROR: No graphical display found (DISPLAY/WAYLAND_DISPLAY unset).", file=sys.stderr)
+        return 1
+
+    # Prefer Cairo GSK renderer on VMs/software GPUs without DRI render nodes
+    if not os.path.exists("/dev/dri/renderD128"):
+        os.environ.setdefault("GSK_RENDERER", "cairo")
+
+    try:
+        import app as oobe_app
+    except Exception as exc:
+        print(
+            "ERROR: GTK4/Libadwaita bindings are required to launch the graphical OOBE wizard "
+            f"(install python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1). Detail: {exc}",
+            file=sys.stderr,
+        )
+        return 1
+
+    return oobe_app.run_gui()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

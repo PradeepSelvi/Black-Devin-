@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Black Devin Setup Wizard
+GenericName=First-Boot Onboarding
+Comment=Configure region, Wi-Fi, storage, security mode, MFA, appearance, and dev/cyber toolchains
+Exec=/usr/local/bin/black-devin-oobe --force
+Icon=/usr/share/pixmaps/black-devin-logo.png
+Terminal=false
+Categories=System;Settings;
+StartupNotify=true

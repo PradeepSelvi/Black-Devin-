@@ -10,3 +10,4 @@
 /etc/polkit-1/rules.d/50-black-devin-tiers.rules
 /etc/security/pwquality.conf.d/99-black-devin.conf
 /etc/profile.d/90-black-devin-umask.sh
+/etc/xdg/autostart/black-devin-oobe.desktop

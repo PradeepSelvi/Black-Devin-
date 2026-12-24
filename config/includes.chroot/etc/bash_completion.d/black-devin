@@ -9,7 +9,7 @@ _black_devin_ctl() {
     }
 
     if [[ "$cword" -eq 1 ]]; then
-        COMPREPLY=( $(compgen -W "status mode mac lab net audit snapshot auth user --help" -- "$cur") )
+        COMPREPLY=( $(compgen -W "status mode mac lab net audit snapshot auth user oobe --help" -- "$cur") )
         return 0
     fi
 
@@ -41,6 +41,9 @@ _black_devin_ctl() {
             ;;
         auth)
             [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "status unlock enable-totp enable-fido2" -- "$cur") )
+            ;;
+        oobe)
+            [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "--reset" -- "$cur") )
             ;;
         user)
             if [[ "$cword" -eq 2 ]]; then

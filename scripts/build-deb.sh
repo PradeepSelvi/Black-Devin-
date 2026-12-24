@@ -34,6 +34,10 @@ mkdir -p \
     "${PKG_ROOT}/DEBIAN" \
     "${PKG_ROOT}/usr/local/bin" \
     "${PKG_ROOT}/usr/local/sbin" \
+    "${PKG_ROOT}/usr/local/lib/black-devin-oobe" \
+    "${PKG_ROOT}/usr/share/polkit-1/actions" \
+    "${PKG_ROOT}/usr/share/applications" \
+    "${PKG_ROOT}/etc/xdg/autostart" \
     "${PKG_ROOT}/etc/sysctl.d" \
     "${PKG_ROOT}/etc/NetworkManager/conf.d" \
     "${PKG_ROOT}/etc/systemd/resolved.conf.d" \
@@ -47,12 +51,23 @@ mkdir -p \
 SRC_CHROOT="${REPO_ROOT}/config/includes.chroot"
 
 # Install executables (0755)
-for f in black-devin-ctl black-devin-setup black-devin-panel-status firefox-lab install-black-devin; do
+for f in black-devin-ctl black-devin-setup black-devin-panel-status black-devin-oobe firefox-lab install-black-devin; do
     install -m 0755 "${SRC_CHROOT}/usr/local/bin/${f}" "${PKG_ROOT}/usr/local/bin/${f}"
 done
-for f in black-devin-bootloader-config black-devin-postinstall; do
+for f in black-devin-bootloader-config black-devin-postinstall black-devin-oobe-apply; do
     install -m 0755 "${SRC_CHROOT}/usr/local/sbin/${f}" "${PKG_ROOT}/usr/local/sbin/${f}"
 done
+
+# Install First-Boot OOBE library modules, Polkit policy, and desktop entries (0644)
+for f in "${SRC_CHROOT}/usr/local/lib/black-devin-oobe/"*.py; do
+    install -m 0644 "${f}" "${PKG_ROOT}/usr/local/lib/black-devin-oobe/$(basename "${f}")"
+done
+install -m 0644 "${SRC_CHROOT}/usr/share/polkit-1/actions/org.blackdevin.oobe.policy" \
+    "${PKG_ROOT}/usr/share/polkit-1/actions/org.blackdevin.oobe.policy"
+install -m 0644 "${SRC_CHROOT}/usr/share/applications/black-devin-oobe.desktop" \
+    "${PKG_ROOT}/usr/share/applications/black-devin-oobe.desktop"
+install -m 0644 "${SRC_CHROOT}/etc/xdg/autostart/black-devin-oobe.desktop" \
+    "${PKG_ROOT}/etc/xdg/autostart/black-devin-oobe.desktop"
 
 # Install config files (0644)
 install -m 0644 "${SRC_CHROOT}/etc/sysctl.d/99-black-devin-privacy.conf" \

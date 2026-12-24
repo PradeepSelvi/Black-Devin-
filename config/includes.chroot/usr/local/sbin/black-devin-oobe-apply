@@ -1,0 +1,368 @@
+#!/usr/bin/env python3
+"""Privileged Polkit-authorized apply helper for Black Devin OOBE.
+
+Accepts a single JSON payload path and strictly validates every field against
+allowlists/regexes before invoking system tools without shell=True.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+from typing import Any
+
+LOCALE_RE = re.compile(r"^[a-z]{2}_[A-Z]{2}\.UTF-8$")
+KEYMAP_RE = re.compile(r"^[a-z0-9_-]{2,20}$")
+TZ_RE = re.compile(r"^[A-Za-z0-9_/+.-]{2,64}$")
+USERNAME_RE = re.compile(r"^[a-z_][a-z0-9_-]{1,31}$")
+
+ALLOWED_DOT = {"opportunistic", "yes", "no"}
+ALLOWED_MODES = {"daily", "lab", "tor"}
+ALLOWED_SHELLS = {"/bin/bash", "/usr/bin/zsh"}
+ALLOWED_TIERS = {"standard", "operator", "admin"}
+
+
+def validate_payload(data: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    if not isinstance(data, dict):
+        return ["Payload must be a JSON object."]
+
+    loc = data.get("locale")
+    if loc is not None and (not isinstance(loc, str) or not LOCALE_RE.match(loc)):
+        errors.append(f"Invalid locale: {loc!r}")
+
+    km = data.get("keymap")
+    if km is not None and (not isinstance(km, str) or not KEYMAP_RE.match(km)):
+        errors.append(f"Invalid keymap: {km!r}")
+
+    tz = data.get("timezone")
+    if tz is not None:
+        if not isinstance(tz, str) or not TZ_RE.match(tz) or ".." in tz or tz.startswith("/"):
+            errors.append(f"Invalid timezone: {tz!r}")
+        else:
+            zone_file = pathlib.Path("/usr/share/zoneinfo") / tz
+            if pathlib.Path("/usr/share/zoneinfo").is_dir() and not zone_file.is_file():
+                errors.append(f"Unknown timezone: {tz!r}")
+
+    dot = data.get("dot_mode")
+    if dot is not None and dot not in ALLOWED_DOT:
+        errors.append(f"Invalid DNS-over-TLS mode: {dot!r}")
+
+    mode = data.get("mode")
+    if mode is not None and mode not in ALLOWED_MODES:
+        errors.append(f"Invalid mode: {mode!r}")
+
+    sh = data.get("shell")
+    if sh is not None and sh not in ALLOWED_SHELLS:
+        errors.append(f"Invalid shell: {sh!r}")
+
+    su = data.get("shell_user")
+    if su is not None and (not isinstance(su, str) or not USERNAME_RE.match(su)):
+        errors.append(f"Invalid shell_user: {su!r}")
+
+    nu = data.get("new_user")
+    if nu is not None:
+        if not isinstance(nu, dict):
+            errors.append("new_user must be an object.")
+        else:
+            u = nu.get("username", "")
+            pw = nu.get("password", "")
+            tier = nu.get("tier", "standard")
+            if not isinstance(u, str) or not USERNAME_RE.match(u):
+                errors.append(f"Invalid new username: {u!r}")
+            if not isinstance(pw, str) or len(pw) < 12:
+                errors.append("New user password must be at least 12 characters.")
+            else:
+                classes = sum([
+                    any(c.islower() for c in pw),
+                    any(c.isupper() for c in pw),
+                    any(c.isdigit() for c in pw),
+                    any(not c.isalnum() for c in pw),
+                ])
+                if classes < 3:
+                    errors.append("New user password must contain at least 3 character classes.")
+            if tier not in ALLOWED_TIERS:
+                errors.append(f"Invalid privilege tier: {tier!r}")
+    return errors
+
+
+def _run(args: list[str], input_text: str | None = None, timeout: int = 30) -> tuple[int, str]:
+    try:
+        proc = subprocess.run(
+            args,
+            input=input_text,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        out = (proc.stderr.strip() or proc.stdout.strip())
+        return proc.returncode, out
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError) as exc:
+        return 1, str(exc)
+
+
+def _ensure_locale_generated(locale: str) -> None:
+    rc, out = _run(["locale", "-a"], timeout=5)
+    norm = locale.lower().replace("-", "")
+    if rc == 0 and any(line.lower().replace("-", "") == norm for line in out.splitlines()):
+        return
+    lg = pathlib.Path("/etc/locale.gen")
+    if lg.is_file() and shutil.which("locale-gen"):
+        text = lg.read_text(encoding="utf-8", errors="replace")
+        pattern = re.compile(rf"^#\s*({re.escape(locale)}\s+UTF-8)\s*$", re.MULTILINE)
+        new_text, count = pattern.subn(r"\1", text)
+        if count > 0:
+            lg.write_text(new_text, encoding="utf-8")
+        _run(["locale-gen", locale], timeout=90)
+
+
+def apply_payload(data: dict[str, Any]) -> int:
+    warnings = 0
+
+    def ok(msg: str) -> None:
+        print(f"[OK] {msg}")
+
+    def warn(msg: str) -> None:
+        nonlocal warnings
+        warnings += 1
+        print(f"[WARN] {msg}")
+
+    # 1. Locale & Keymap
+    loc = data.get("locale")
+    if loc and shutil.which("localectl"):
+        _ensure_locale_generated(loc)
+        rc, out = _run(["localectl", "set-locale", f"LANG={loc}"])
+        ok(f"Locale set to {loc}") if rc == 0 else warn(f"Locale failed: {out}")
+
+    km = data.get("keymap")
+    if km and shutil.which("localectl"):
+        rc, out = _run(["localectl", "set-x11-keymap", km])
+        ok(f"Keymap set to {km}") if rc == 0 else warn(f"Keymap failed: {out}")
+
+    # 2. Timezone & NTP
+    tz = data.get("timezone")
+    if tz and shutil.which("timedatectl"):
+        rc, out = _run(["timedatectl", "set-timezone", tz])
+        ok(f"Timezone set to {tz}") if rc == 0 else warn(f"Timezone failed: {out}")
+
+    if isinstance(data.get("ntp"), bool) and shutil.which("timedatectl"):
+        flag = "true" if data["ntp"] else "false"
+        rc, out = _run(["timedatectl", "set-ntp", flag])
+        ok(f"NTP set to {flag}") if rc == 0 else warn(f"NTP failed: {out}")
+
+    # 3. MAC Randomization
+    if isinstance(data.get("mac_random"), bool):
+        val = "random" if data["mac_random"] else "preserve"
+        scan = "yes" if data["mac_random"] else "no"
+        mac_cfg = pathlib.Path("/etc/NetworkManager/conf.d/10-privacy-mac.conf")
+        mac_cfg.parent.mkdir(parents=True, exist_ok=True)
+        mac_cfg.write_text(
+            "# Managed by Black Devin OOBE\n"
+            "[device]\n"
+            f"wifi.scan-rand-mac-address={scan}\n\n"
+            "[connection]\n"
+            f"wifi.cloned-mac-address={val}\n"
+            f"ethernet.cloned-mac-address={val}\n"
+            "ipv6.ip6-privacy=2\n",
+            encoding="utf-8",
+        )
+        mac_cfg.chmod(0o644)
+        if shutil.which("nmcli"):
+            _run(["nmcli", "general", "reload", "conf"])
+        ok(f"MAC randomization set to {val}")
+
+    # 4. DNS-over-TLS
+    dot = data.get("dot_mode")
+    if dot:
+        res_cfg = pathlib.Path("/etc/systemd/resolved.conf.d/10-black-devin-privacy.conf")
+        res_cfg.parent.mkdir(parents=True, exist_ok=True)
+        lines = []
+        found = False
+        if res_cfg.is_file():
+            for line in res_cfg.read_text(encoding="utf-8", errors="replace").splitlines():
+                if line.strip().startswith("DNSOverTLS="):
+                    lines.append(f"DNSOverTLS={dot}")
+                    found = True
+                else:
+                    lines.append(line)
+        if not lines:
+            lines = [
+                "[Resolve]",
+                f"DNSOverTLS={dot}",
+                "FallbackDNS=9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 2620:fe::fe#dns.quad9.net",
+                "LLMNR=no",
+                "MulticastDNS=no",
+                "DNSSEC=allow-downgrade",
+            ]
+        elif not found:
+            lines.append(f"DNSOverTLS={dot}")
+        res_cfg.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        res_cfg.chmod(0o644)
+        _run(["systemctl", "restart", "systemd-resolved.service"])
+        ok(f"DNSOverTLS set to {dot}")
+
+    # 5. Operational Mode
+    mode = data.get("mode")
+    if mode and os.access("/usr/local/bin/black-devin-ctl", os.X_OK):
+        rc, out = _run(["/usr/local/bin/black-devin-ctl", "mode", mode], timeout=40)
+        ok(f"Operational mode set to {mode}") if rc == 0 else warn(f"Mode change failed: {out}")
+
+    # 6. Automatic Security Updates
+    if isinstance(data.get("auto_updates"), bool):
+        au = pathlib.Path("/etc/apt/apt.conf.d/20auto-upgrades")
+        au.parent.mkdir(parents=True, exist_ok=True)
+        flag = "1" if data["auto_updates"] else "0"
+        au.write_text(
+            'APT::Periodic::Update-Package-Lists "1";\n'
+            f'APT::Periodic::Unattended-Upgrade "{flag}";\n',
+            encoding="utf-8",
+        )
+        au.chmod(0o644)
+        ok(f"Automatic security updates={'enabled' if data['auto_updates'] else 'disabled'}")
+
+    # 7. Avahi mDNS
+    if isinstance(data.get("avahi"), bool):
+        action = "enable" if data["avahi"] else "disable"
+        _run(["systemctl", action, "--now", "avahi-daemon.socket", "avahi-daemon.service"])
+        ok(f"Avahi mDNS {action}d")
+
+    # 8. KVM lab-isolated autostart
+    if isinstance(data.get("lab_net_autostart"), bool) and shutil.which("virsh"):
+        args = ["virsh", "net-autostart", "lab-isolated"]
+        if not data["lab_net_autostart"]:
+            args.append("--disable")
+        rc, out = _run(args)
+        ok(f"KVM lab-isolated autostart={'on' if data['lab_net_autostart'] else 'off'}") if rc == 0 else warn(f"virsh skipped: {out}")
+
+    # 9. Default Shell
+    sh = data.get("shell")
+    su = data.get("shell_user")
+    if sh and su and os.access(sh, os.X_OK):
+        try:
+            pw = pwd.getpwnam(su)
+            if pw.pw_uid >= 1000:
+                rc, out = _run(["chsh", "-s", sh, su])
+                ok(f"Login shell for {su} set to {sh}") if rc == 0 else warn(f"chsh failed: {out}")
+        except KeyError:
+            warn(f"User {su} not found for shell change")
+
+    # 10. Optional new user creation with RBAC privilege tier
+    nu = data.get("new_user")
+    if isinstance(nu, dict):
+        uname = nu["username"]
+        tier = nu.get("tier", "standard")
+        try:
+            pwd.getpwnam(uname)
+            warn(f"User '{uname}' already exists; skipped creation.")
+        except KeyError:
+            if tier == "standard":
+                want_groups = ["bd-standard"]
+            elif tier == "operator":
+                want_groups = ["bd-operator", "kvm", "libvirt", "wireshark"]
+            else:
+                want_groups = ["bd-admin", "sudo", "kvm", "libvirt", "wireshark", "plugdev", "netdev", "video", "audio"]
+            import grp
+
+            existing_groups = []
+            for g in want_groups:
+                try:
+                    grp.getgrnam(g)
+                    existing_groups.append(g)
+                except KeyError:
+                    pass
+            user_shell = sh if (sh and os.access(sh, os.X_OK)) else "/bin/bash"
+            cmd = ["useradd", "-m", "-s", user_shell]
+            if existing_groups:
+                cmd.extend(["-G", ",".join(existing_groups)])
+            cmd.append(uname)
+            rc, out = _run(cmd)
+            if rc != 0:
+                warn(f"useradd failed for {uname}: {out}")
+            else:
+                os.chmod(f"/home/{uname}", 0o750)
+                rc_pw, out_pw = _run(["chpasswd"], input_text=f"{uname}:{nu['password']}\n")
+                if rc_pw == 0:
+                    ok(f"Created user '{uname}' (tier={tier}, home=0750)")
+                else:
+                    warn(f"Created user '{uname}' but chpasswd failed: {out_pw}")
+
+    # 11. Initial Timeshift Baseline Snapshot
+    if data.get("create_snapshot") is True and shutil.which("timeshift") and not pathlib.Path("/run/live/medium").exists():
+        rc, out = _run(["timeshift", "--create", "--comments", "Black Devin initial baseline"], timeout=120)
+        ok("Created initial Timeshift baseline snapshot") if rc == 0 else warn(f"Timeshift snapshot failed: {out}")
+
+    return 2 if warnings else 0
+
+
+def _self_test() -> int:
+    good = {
+        "locale": "en_IN.UTF-8",
+        "keymap": "us",
+        "timezone": "UTC",
+        "ntp": True,
+        "mac_random": True,
+        "dot_mode": "opportunistic",
+        "mode": "daily",
+        "auto_updates": True,
+        "avahi": False,
+        "shell": "/bin/bash",
+        "shell_user": "alice",
+        "new_user": {"username": "bob_lab", "password": "Strong!Password2026", "tier": "operator"},
+    }
+    assert validate_payload(good) == [], f"Unexpected errors: {validate_payload(good)}"
+
+    bad = {
+        "locale": "en_US; rm -rf /",
+        "timezone": "../../etc/passwd",
+        "dot_mode": "hacked",
+        "mode": "rootkit",
+        "shell": "/bin/sh",
+        "new_user": {"username": "BadUser!", "password": "123", "tier": "god"},
+    }
+    errs = validate_payload(bad)
+    assert len(errs) >= 6, f"Expected >=6 validation errors, got {errs}"
+    print("OK: black-devin-oobe-apply self-test passed.")
+    return 0
+
+
+def main() -> int:
+    if len(sys.argv) == 2 and sys.argv[1] == "--self-test":
+        return _self_test()
+
+    if len(sys.argv) != 2:
+        print("Usage: black-devin-oobe-apply <payload.json> | --self-test", file=sys.stderr)
+        return 1
+
+    if os.geteuid() != 0:
+        print("ERROR: black-devin-oobe-apply must run as root.", file=sys.stderr)
+        return 1
+
+    payload_path = pathlib.Path(sys.argv[1])
+    if not payload_path.is_file():
+        print(f"ERROR: Payload file not found: {payload_path}", file=sys.stderr)
+        return 1
+
+    try:
+        data = json.loads(payload_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"ERROR: Failed to parse JSON payload: {exc}", file=sys.stderr)
+        return 1
+
+    errors = validate_payload(data)
+    if errors:
+        for e in errors:
+            print(f"ERROR: {e}", file=sys.stderr)
+        return 1
+
+    return apply_payload(data)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -38,6 +38,7 @@ Usage:
   black-devin-ctl snapshot <create [comment] | list>
   black-devin-ctl auth <status | unlock <user> | enable-totp <user> | enable-fido2 <user>>
   black-devin-ctl user <list | create <name> --tier <standard|operator|admin>>
+  black-devin-ctl oobe [--reset]
   black-devin-ctl --help
 EOF
 }
@@ -676,6 +677,17 @@ cmd_user() {
     esac
 }
 
+cmd_oobe() {
+    if ! command -v black-devin-oobe >/dev/null 2>&1; then
+        echo "ERROR: black-devin-oobe is not installed." >&2
+        exit 1
+    fi
+    if [[ "${1:-}" == "--reset" ]]; then
+        exec black-devin-oobe --reset
+    fi
+    exec black-devin-oobe --force
+}
+
 ACTION="${1:-status}"
 shift || true
 case "$ACTION" in
@@ -688,6 +700,7 @@ case "$ACTION" in
     snapshot)     cmd_snapshot "$@" ;;
     auth)         cmd_auth "$@" ;;
     user)         cmd_user "$@" ;;
+    oobe)         cmd_oobe "$@" ;;
     -h|--help|help)
         usage ;;
     *)

@@ -27,6 +27,7 @@ flowchart LR
 
 - **Modern Base OS:** Debian 13 (`trixie`, `amd64`), **Linux 6.12 LTS**, **XFCE 4.20**, **PipeWire 1.4**, **Calamares 3.3**, `fastfetch`, `7zip`, and targeted x86 GPU/Wi-Fi/audio firmware + Intel/AMD CPU microcode.
 - **Furious Glassmorphic UI:** Frosted `slick-greeter` login screen, `Orchis-Dark-Compact` + `Papirus-Dark` + `breeze_cursors`, `Inter 10` + `JetBrains Mono 10`, `picom` compositor (VM-safe `xrender`, shadows, fades, rounded corners), translucent top bar with live clickable `[DAILY]/[LAB]/[TOR]` mode badge & CPU/RAM monitor, centered floating glass bottom dock, **Rofi Spotlight** (`Super + Space`), Windows-key menu tap (`xcape`), Windows-11 snap shortcuts (`Super + Left/Right/Up/Down/D/L/E/T/Shift+S`), and **Starship** prompt (Bash + Zsh).
+- **First-Boot OOBE Setup Wizard (`black-devin-oobe`):** Native GTK4/Libadwaita 9-step onboarding wizard (Ubuntu 24.04 + Windows 11 inspired) covering Live Try/Install, language/keyboard/timezone, live Wi-Fi + MAC/DNS-over-TLS privacy, storage/ZRAM/Timeshift, `daily|lab|tor` firewall mode, RBAC tiers & TOTP/FIDO2 MFA, theme/dock/shell, and on-demand dev/cyber toolchains — applied via a single audited Polkit helper (`black-devin-oobe-apply`).
 - **Enterprise 4-Tier Authentication:** **Tier 1 (`bd-admin`/`sudo`)**, scoped **Tier 2 (`bd-operator`)**, **Tier 3 (`bd-standard`, `pam_wheel` blocks `su`)**, Windows-UAC-style non-cached Polkit prompts, `sudo` `timestamp_timeout=5` + full I/O logging, `pam_faillock` brute-force lockout (5 tries / 15m), `libpam-pwquality` (`minlen=12, minclass=3`), `libpam-tmpdir`, `umask 027`, `YESCRYPT`, and one-command **TOTP** & **FIDO2/YubiKey** MFA enrollment.
 - **Offline-Capable Installer:** Branded Calamares 3.3 with a bundled 14-`.deb` offline APT pool (`/var/lib/black-devin-calamares-pool`) for BIOS, UEFI, Secure Boot (`shim-signed`), and LUKS installs, plus Btrfs `@` / `@home` (`compress=zstd:1`) subvolumes for **Timeshift** snapshots.
 - **Privacy & Kernel Hardening:** AppArmor + extra profiles, default-deny UFW, `systemd-resolved` DNS-over-TLS (`opportunistic`, Quad9 fallback, no LLMNR/mDNS), NetworkManager MAC randomization, IPv6 privacy extensions, hardened `sysctl`, `auditd` baseline rules, Firefox ESR privacy policies, `avahi-daemon` & `tor` disabled at boot, and live-only passwordless `sudo`.
@@ -126,6 +127,10 @@ sudo black-devin-ctl user create alice --tier operator
 firefox-esr   # Hardened daily browsing (default-esr)
 firefox-lab   # Isolated AppSec proxy profile (127.0.0.1:8080)
 
+# Launch / reset the First-Boot OOBE setup wizard anytime
+black-devin-ctl oobe
+black-devin-ctl oobe --reset
+
 # Install heavy optional toolchains on demand
 black-devin-setup list
 sudo black-devin-setup flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists
@@ -176,7 +181,7 @@ gpg --verify live-image-amd64.hybrid.iso.sha256.asc live-image-amd64.hybrid.iso.
 ├── build.sh                  # Reproducible build wrapper + SBOM/manifest/GPG export
 ├── configure.sh              # live-build configuration + PROFILE/DESKTOP/DIST toggles
 ├── test-iso.sh               # QEMU BIOS / UEFI / Secure Boot / headless smoke tester
-├── VERSION                   # Semantic release version (1.0.0)
+├── VERSION                   # Semantic release version (1.2.0)
 ├── CHANGELOG.md              # Release notes
 ├── CONTRIBUTING.md           # Contributor & validation guide
 ├── SECURITY.md               # Security architecture & disclosure policy

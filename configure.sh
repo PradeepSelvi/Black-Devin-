@@ -117,6 +117,9 @@ xfce4-systemload-plugin
 starship
 zsh-autosuggestions
 zsh-syntax-highlighting
+python3-gi
+gir1.2-gtk-4.0
+gir1.2-adw-1
 calamares
 calamares-settings-debian
 EOF

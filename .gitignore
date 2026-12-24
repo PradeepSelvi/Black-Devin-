@@ -21,3 +21,7 @@ chroot/
 config/package-lists/desktop.list.chroot
 config/package-lists/profile-*.list.chroot
 config/includes.chroot/etc/black-devin-build.conf
+
+# Python bytecode caches
+__pycache__/
+*.py[cod]
