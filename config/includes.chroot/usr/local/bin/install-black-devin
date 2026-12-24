@@ -12,13 +12,21 @@ cleanup() {
         xhost -si:localuser:root >/dev/null 2>&1 || true
     fi
     if [ "$FSTAB_MOVED" -eq 1 ] && [ -f /etc/fstab.orig.calamares ]; then
-        sudo mv /etc/fstab.orig.calamares /etc/fstab || true
+        if [ "$(id -u)" -eq 0 ]; then
+            mv /etc/fstab.orig.calamares /etc/fstab || true
+        else
+            sudo mv /etc/fstab.orig.calamares /etc/fstab || true
+        fi
     fi
 }
 trap cleanup EXIT INT TERM
 
 if [ -f /etc/fstab ] && [ ! -e /etc/fstab.orig.calamares ]; then
-    if sudo mv /etc/fstab /etc/fstab.orig.calamares; then
+    if [ "$(id -u)" -eq 0 ]; then
+        if mv /etc/fstab /etc/fstab.orig.calamares; then
+            FSTAB_MOVED=1
+        fi
+    elif sudo mv /etc/fstab /etc/fstab.orig.calamares; then
         FSTAB_MOVED=1
     fi
 fi
@@ -32,12 +40,16 @@ if [ -n "${DISPLAY:-}" ] && command -v xhost >/dev/null 2>&1; then
 fi
 
 exec_rc=0
-pkexec env \
-    DISPLAY="${DISPLAY:-:0}" \
-    XAUTHORITY="${XAUTHORITY:-}" \
-    WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
-    XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" \
-    QT_AUTO_SCREEN_SCALE_FACTOR=1 \
-    calamares || exec_rc=$?
+if [ "$(id -u)" -eq 0 ]; then
+    QT_AUTO_SCREEN_SCALE_FACTOR=1 calamares || exec_rc=$?
+else
+    pkexec env \
+        DISPLAY="${DISPLAY:-:0}" \
+        XAUTHORITY="${XAUTHORITY:-}" \
+        WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
+        XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" \
+        QT_AUTO_SCREEN_SCALE_FACTOR=1 \
+        calamares || exec_rc=$?
+fi
 
 exit "$exec_rc"

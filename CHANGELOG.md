@@ -3,6 +3,22 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-24
+
+True pre-desktop First-Boot OOBE kiosk & seamless owner-account handoff (Windows 11 / Ubuntu OEM architecture).
+
+### Added
+- **Isolated Pre-Desktop OOBE Kiosk Session:**
+  - Dedicated hidden system user `bd-oobe` (`UID < 1000`, invisible in `slick-greeter`) running `/usr/share/xsessions/black-devin-oobe.desktop` + `black-devin-oobe-session` (`xfwm4 --compositor=off` + fullscreen `black-devin-oobe --first-boot` — zero default Debian desktop/panel/dock behind the wizard).
+  - Live-config hook (`9992-black-devin-oobe`) arms the kiosk session on fresh live boots (stripping `0100-lightdm` overrides in `/etc/lightdm/lightdm.conf`) and scopes temporary Wi-Fi/OOBE-apply/Calamares/GParted/power permissions strictly to `bd-oobe`.
+  - Required **Create Your Account** step (Full Name with live username suggestion, Username, Hostname, Password enforcing `pwquality` `minlen=12, minclass=3`, and RBAC Privilege Tier defaulting to Tier 1 Admin).
+  - Clean **Power Controls** (`Restart` / `Shut Down`) in the kiosk header bar and close-guard loop so users cannot accidentally exit to a blank screen.
+- **Seamless One-Shot Handoff & Account Cleanup:**
+  - `black-devin-oobe-apply` provisions the owner's personal account & hostname, removes the default live Debian `user` and passwordless `/etc/sudoers.d/live`, stages one-shot first-login theme/dock/compositor/`black-devin-setup` preferences, permanently locks/expires `bd-oobe` (`/usr/sbin/nologin`), deletes temporary first-boot sudoers/Polkit rules, and restarts LightDM straight into the owner's new desktop.
+  - `black-devin-oobe-handoff-cleanup` (`session-setup-script`) immediately removes the one-shot autologin drop-in so every subsequent boot/logout shows `slick-greeter` with **only the owner's account**.
+- **Calamares OEM Disk Installer Flow:**
+  - Calamares now runs purely as a disk/LUKS/Btrfs partitioner & OS installer (`welcome` → `partition` → `summary` → `finished`); `black-devin-postinstall` arms the pre-desktop OOBE kiosk so freshly installed disks launch straight into the 9-step onboarding wizard on first boot.
+
 ## [1.2.0] - 2026-12-24
 
 Ubuntu 24.04 + Windows-11-grade First-Boot Out-Of-Box Experience (OOBE) onboarding wizard.

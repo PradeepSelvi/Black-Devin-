@@ -57,8 +57,11 @@ jobs:
           done
           for s in \
             config/includes.chroot/usr/local/bin/install-black-devin \
+            config/includes.chroot/usr/local/bin/black-devin-oobe-session \
             config/includes.chroot/usr/local/bin/firefox-lab \
-            config/includes.chroot/lib/live/config/9991-black-devin-groups; do
+            config/includes.chroot/usr/local/sbin/black-devin-oobe-handoff-cleanup \
+            config/includes.chroot/lib/live/config/9991-black-devin-groups \
+            config/includes.chroot/lib/live/config/9992-black-devin-oobe; do
             sh -n "$s"
           done
 
@@ -70,11 +73,14 @@ jobs:
             config/includes.chroot/usr/local/bin/black-devin-ctl \
             config/includes.chroot/usr/local/bin/black-devin-setup \
             config/includes.chroot/usr/local/bin/black-devin-panel-status \
+            config/includes.chroot/usr/local/bin/black-devin-oobe-session \
             config/includes.chroot/usr/local/bin/install-black-devin \
             config/includes.chroot/usr/local/bin/firefox-lab \
             config/includes.chroot/usr/local/sbin/black-devin-bootloader-config \
             config/includes.chroot/usr/local/sbin/black-devin-postinstall \
-            config/includes.chroot/lib/live/config/9991-black-devin-groups
+            config/includes.chroot/usr/local/sbin/black-devin-oobe-handoff-cleanup \
+            config/includes.chroot/lib/live/config/9991-black-devin-groups \
+            config/includes.chroot/lib/live/config/9992-black-devin-oobe
 
       - name: Validate JSON, XML, and YAML configs
         run: |

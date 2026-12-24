@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
-"""Privileged Polkit-authorized apply helper for Black Devin OOBE.
+"""Privileged Polkit/sudo-authorized apply helper for Black Devin OOBE.
 
 Accepts a single JSON payload path and strictly validates every field against
 allowlists/regexes before invoking system tools without shell=True.
+Supports both existing-user reconfiguration and isolated --first-boot
+owner-account provisioning with seamless one-shot LightDM handoff.
 """
 
 from __future__ import annotations
 
+import datetime
+import grp
 import json
 import os
 import pathlib
 import pwd
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -21,17 +26,67 @@ LOCALE_RE = re.compile(r"^[a-z]{2}_[A-Z]{2}\.UTF-8$")
 KEYMAP_RE = re.compile(r"^[a-z0-9_-]{2,20}$")
 TZ_RE = re.compile(r"^[A-Za-z0-9_/+.-]{2,64}$")
 USERNAME_RE = re.compile(r"^[a-z_][a-z0-9_-]{1,31}$")
+HOSTNAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 
 ALLOWED_DOT = {"opportunistic", "yes", "no"}
 ALLOWED_MODES = {"daily", "lab", "tor"}
 ALLOWED_SHELLS = {"/bin/bash", "/usr/bin/zsh"}
 ALLOWED_TIERS = {"standard", "operator", "admin"}
+ALLOWED_THEMES = {"Orchis-Dark-Compact", "Orchis-Dark", "Arc-Dark"}
+ALLOWED_MODULES = {
+    "flathub", "vscodium", "vscode", "rust", "go", "node",
+    "docker", "mitmproxy", "ghidra", "burp", "zaproxy", "seclists",
+}
+RESERVED_USERS = {
+    "root", "bd-oobe", "nobody", "daemon", "bin", "sys", "sync",
+    "games", "man", "lp", "mail", "news", "uucp", "proxy", "www-data",
+    "backup", "list", "irc", "gnats",
+}
+
+
+def _check_password(pw: Any, label: str, errors: list[str]) -> None:
+    if not isinstance(pw, str) or len(pw) < 12:
+        errors.append(f"{label} password must be at least 12 characters.")
+        return
+    classes = sum([
+        any(c.islower() for c in pw),
+        any(c.isupper() for c in pw),
+        any(c.isdigit() for c in pw),
+        any(not c.isalnum() for c in pw),
+    ])
+    if classes < 3:
+        errors.append(f"{label} password must contain at least 3 character classes.")
+
+
+def _validate_user_obj(obj: Any, label: str, errors: list[str]) -> None:
+    if not isinstance(obj, dict):
+        errors.append(f"{label} must be an object.")
+        return
+    u = obj.get("username", "")
+    tier = obj.get("tier", "standard")
+    if not isinstance(u, str) or not USERNAME_RE.match(u) or u in RESERVED_USERS:
+        errors.append(f"Invalid {label} username: {u!r}")
+    _check_password(obj.get("password", ""), label, errors)
+    if tier not in ALLOWED_TIERS:
+        errors.append(f"Invalid privilege tier: {tier!r}")
+    if "full_name" in obj and obj["full_name"] is not None:
+        fn = obj["full_name"]
+        if not isinstance(fn, str) or ":" in fn or "\n" in fn or "\r" in fn or len(fn) > 80:
+            errors.append(f"Invalid {label} full_name.")
 
 
 def validate_payload(data: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     if not isinstance(data, dict):
         return ["Payload must be a JSON object."]
+
+    fb = data.get("first_boot")
+    if fb is not None and not isinstance(fb, bool):
+        errors.append("first_boot must be a boolean.")
+
+    hn = data.get("hostname")
+    if hn is not None and (not isinstance(hn, str) or not HOSTNAME_RE.match(hn)):
+        errors.append(f"Invalid hostname: {hn!r}")
 
     loc = data.get("locale")
     if loc is not None and (not isinstance(loc, str) or not LOCALE_RE.match(loc)):
@@ -66,29 +121,33 @@ def validate_payload(data: dict[str, Any]) -> list[str]:
     if su is not None and (not isinstance(su, str) or not USERNAME_RE.match(su)):
         errors.append(f"Invalid shell_user: {su!r}")
 
-    nu = data.get("new_user")
-    if nu is not None:
-        if not isinstance(nu, dict):
-            errors.append("new_user must be an object.")
+    if data.get("new_user") is not None:
+        _validate_user_obj(data["new_user"], "new_user", errors)
+
+    if data.get("primary_user") is not None:
+        _validate_user_obj(data["primary_user"], "primary_user", errors)
+    elif data.get("first_boot") is True:
+        errors.append("primary_user is required when first_boot=true.")
+
+    up = data.get("user_prefs")
+    if up is not None:
+        if not isinstance(up, dict):
+            errors.append("user_prefs must be an object.")
         else:
-            u = nu.get("username", "")
-            pw = nu.get("password", "")
-            tier = nu.get("tier", "standard")
-            if not isinstance(u, str) or not USERNAME_RE.match(u):
-                errors.append(f"Invalid new username: {u!r}")
-            if not isinstance(pw, str) or len(pw) < 12:
-                errors.append("New user password must be at least 12 characters.")
-            else:
-                classes = sum([
-                    any(c.islower() for c in pw),
-                    any(c.isupper() for c in pw),
-                    any(c.isdigit() for c in pw),
-                    any(not c.isalnum() for c in pw),
-                ])
-                if classes < 3:
-                    errors.append("New user password must contain at least 3 character classes.")
-            if tier not in ALLOWED_TIERS:
-                errors.append(f"Invalid privilege tier: {tier!r}")
+            if "theme" in up and up["theme"] not in ALLOWED_THEMES:
+                errors.append(f"Invalid theme: {up['theme']!r}")
+            if "dock_autohide" in up and up["dock_autohide"] not in {0, 1, 2}:
+                errors.append(f"Invalid dock_autohide: {up['dock_autohide']!r}")
+            if "picom_enabled" in up and not isinstance(up["picom_enabled"], bool):
+                errors.append("picom_enabled must be a boolean.")
+            if "keymap" in up and (not isinstance(up["keymap"], str) or not KEYMAP_RE.match(up["keymap"])):
+                errors.append(f"Invalid user_prefs.keymap: {up['keymap']!r}")
+
+    mods = data.get("selected_modules")
+    if mods is not None:
+        if not isinstance(mods, list) or not all(isinstance(m, str) and m in ALLOWED_MODULES for m in mods):
+            errors.append("selected_modules contains invalid module IDs.")
+
     return errors
 
 
@@ -102,10 +161,27 @@ def _run(args: list[str], input_text: str | None = None, timeout: int = 30) -> t
             timeout=timeout,
             check=False,
         )
-        out = (proc.stderr.strip() or proc.stdout.strip())
+        out = proc.stderr.strip() or proc.stdout.strip()
         return proc.returncode, out
     except (FileNotFoundError, subprocess.TimeoutExpired, OSError) as exc:
         return 1, str(exc)
+
+
+def _tier_groups(tier: str) -> list[str]:
+    if tier == "standard":
+        want = ["bd-standard"]
+    elif tier == "operator":
+        want = ["bd-operator", "kvm", "libvirt", "wireshark"]
+    else:
+        want = ["bd-admin", "sudo", "kvm", "libvirt", "wireshark", "plugdev", "netdev", "video", "audio"]
+    existing = []
+    for g in want:
+        try:
+            grp.getgrnam(g)
+            existing.append(g)
+        except KeyError:
+            pass
+    return existing
 
 
 def _ensure_locale_generated(locale: str) -> None:
@@ -123,8 +199,108 @@ def _ensure_locale_generated(locale: str) -> None:
         _run(["locale-gen", locale], timeout=90)
 
 
+def _strip_lightdm_main_autologin() -> None:
+    main_cfg = pathlib.Path("/etc/lightdm/lightdm.conf")
+    if not main_cfg.is_file():
+        return
+    text = main_cfg.read_text(encoding="utf-8", errors="replace")
+    text = re.sub(r"^autologin-user=.*$", "#autologin-user=", text, flags=re.MULTILINE)
+    text = re.sub(r"^autologin-user-timeout=.*$", "#autologin-user-timeout=0", text, flags=re.MULTILINE)
+    text = re.sub(r"^autologin-session=.*$", "#autologin-session=", text, flags=re.MULTILINE)
+    main_cfg.write_text(text, encoding="utf-8")
+
+
+def _write_first_login_prefs(uname: str, user_prefs: dict[str, Any], selected_mods: list[str], version: str) -> None:
+    pw = pwd.getpwnam(uname)
+    home = pathlib.Path(pw.pw_dir)
+    bd_dir = home / ".config" / "black-devin"
+    autostart_dir = home / ".config" / "autostart"
+    bd_dir.mkdir(parents=True, exist_ok=True)
+    autostart_dir.mkdir(parents=True, exist_ok=True)
+
+    # Mark per-user OOBE done so the desktop autostart never re-opens it
+    (bd_dir / "oobe-done").write_text(
+        json.dumps(
+            {
+                "completed": True,
+                "version": version,
+                "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    lines = [
+        "#!/bin/sh",
+        "# One-shot first-login preferences applied after Black Devin First-Boot OOBE",
+        "sleep 1.2",
+    ]
+    keymap = user_prefs.get("keymap")
+    if keymap:
+        lines.append(f"command -v setxkbmap >/dev/null 2>&1 && setxkbmap {shlex.quote(keymap)} || true")
+    theme = user_prefs.get("theme")
+    if theme:
+        lines.append(f"command -v xfconf-query >/dev/null 2>&1 && xfconf-query -c xsettings -p /Net/ThemeName -s {shlex.quote(theme)} || true")
+        lines.append(f"command -v xfconf-query >/dev/null 2>&1 && xfconf-query -c xfwm4 -p /general/theme -s {shlex.quote(theme)} || true")
+    if "dock_autohide" in user_prefs:
+        dock = int(user_prefs["dock_autohide"])
+        lines.append(
+            f"command -v xfconf-query >/dev/null 2>&1 && xfconf-query -c xfce4-panel -p /panels/panel-2/autohide-behavior -n -t uint -s {dock} || true"
+        )
+    if user_prefs.get("picom_enabled") is False:
+        lines.append("pkill -x picom >/dev/null 2>&1 || true")
+        (autostart_dir / "black-devin-picom.desktop").write_text(
+            "[Desktop Entry]\nType=Application\nHidden=true\n",
+            encoding="utf-8",
+        )
+    if selected_mods:
+        mod_str = " ".join(shlex.quote(m) for m in selected_mods)
+        cmd_str = f"sudo black-devin-setup {mod_str}"
+        lines.append(
+            f"if command -v xfce4-terminal >/dev/null 2>&1; then "
+            f"xfce4-terminal --hold -T 'Black Devin Toolchain Setup' -e \"bash -c {shlex.quote(cmd_str)}\" & "
+            f"fi"
+        )
+    lines.append('rm -f "$HOME/.config/autostart/black-devin-first-login.desktop" "$HOME/.config/black-devin/apply-first-login.sh"')
+
+    script_path = bd_dir / "apply-first-login.sh"
+    script_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    script_path.chmod(0o755)
+
+    (autostart_dir / "black-devin-first-login.desktop").write_text(
+        "[Desktop Entry]\n"
+        "Type=Application\n"
+        "Name=Black Devin First-Login Preferences\n"
+        f"Exec=/bin/sh {shlex.quote(str(script_path))}\n"
+        "OnlyShowIn=XFCE;\n"
+        "Terminal=false\n"
+        "NoDisplay=true\n",
+        encoding="utf-8",
+    )
+
+    for root, dirs, files in os.walk(home / ".config"):
+        os.chown(root, pw.pw_uid, pw.pw_gid)
+        for d in dirs:
+            os.chown(os.path.join(root, d), pw.pw_uid, pw.pw_gid)
+        for f in files:
+            os.chown(os.path.join(root, f), pw.pw_uid, pw.pw_gid)
+
+
+def _read_os_version() -> str:
+    rel = pathlib.Path("/etc/black-devin-release")
+    if rel.is_file():
+        for line in rel.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.startswith("OS_VERSION="):
+                return line.split("=", 1)[1].strip().strip('"').strip("'")
+    return "1.3.0"
+
+
 def apply_payload(data: dict[str, Any]) -> int:
     warnings = 0
+    is_first_boot = data.get("first_boot") is True
+    is_live = pathlib.Path("/run/live/medium").exists()
 
     def ok(msg: str) -> None:
         print(f"[OK] {msg}")
@@ -134,7 +310,23 @@ def apply_payload(data: dict[str, Any]) -> int:
         warnings += 1
         print(f"[WARN] {msg}")
 
-    # 1. Locale & Keymap
+    # 1. Hostname
+    hn = data.get("hostname")
+    if hn:
+        pathlib.Path("/etc/hostname").write_text(f"{hn}\n", encoding="utf-8")
+        hosts_p = pathlib.Path("/etc/hosts")
+        if hosts_p.is_file():
+            htxt = hosts_p.read_text(encoding="utf-8", errors="replace")
+            if re.search(r"^127\.0\.1\.1\s+", htxt, flags=re.MULTILINE):
+                htxt = re.sub(r"^127\.0\.1\.1\s+.*$", f"127.0.1.1\t{hn}", htxt, flags=re.MULTILINE)
+            else:
+                htxt += f"\n127.0.1.1\t{hn}\n"
+            hosts_p.write_text(htxt, encoding="utf-8")
+        if shutil.which("hostnamectl"):
+            _run(["hostnamectl", "set-hostname", hn])
+        ok(f"Hostname set to {hn}")
+
+    # 2. Locale & Keymap
     loc = data.get("locale")
     if loc and shutil.which("localectl"):
         _ensure_locale_generated(loc)
@@ -146,7 +338,7 @@ def apply_payload(data: dict[str, Any]) -> int:
         rc, out = _run(["localectl", "set-x11-keymap", km])
         ok(f"Keymap set to {km}") if rc == 0 else warn(f"Keymap failed: {out}")
 
-    # 2. Timezone & NTP
+    # 3. Timezone & NTP
     tz = data.get("timezone")
     if tz and shutil.which("timedatectl"):
         rc, out = _run(["timedatectl", "set-timezone", tz])
@@ -157,7 +349,7 @@ def apply_payload(data: dict[str, Any]) -> int:
         rc, out = _run(["timedatectl", "set-ntp", flag])
         ok(f"NTP set to {flag}") if rc == 0 else warn(f"NTP failed: {out}")
 
-    # 3. MAC Randomization
+    # 4. MAC Randomization
     if isinstance(data.get("mac_random"), bool):
         val = "random" if data["mac_random"] else "preserve"
         scan = "yes" if data["mac_random"] else "no"
@@ -178,7 +370,7 @@ def apply_payload(data: dict[str, Any]) -> int:
             _run(["nmcli", "general", "reload", "conf"])
         ok(f"MAC randomization set to {val}")
 
-    # 4. DNS-over-TLS
+    # 5. DNS-over-TLS
     dot = data.get("dot_mode")
     if dot:
         res_cfg = pathlib.Path("/etc/systemd/resolved.conf.d/10-black-devin-privacy.conf")
@@ -208,13 +400,13 @@ def apply_payload(data: dict[str, Any]) -> int:
         _run(["systemctl", "restart", "systemd-resolved.service"])
         ok(f"DNSOverTLS set to {dot}")
 
-    # 5. Operational Mode
+    # 6. Operational Mode
     mode = data.get("mode")
     if mode and os.access("/usr/local/bin/black-devin-ctl", os.X_OK):
         rc, out = _run(["/usr/local/bin/black-devin-ctl", "mode", mode], timeout=40)
         ok(f"Operational mode set to {mode}") if rc == 0 else warn(f"Mode change failed: {out}")
 
-    # 6. Automatic Security Updates
+    # 7. Automatic Security Updates
     if isinstance(data.get("auto_updates"), bool):
         au = pathlib.Path("/etc/apt/apt.conf.d/20auto-upgrades")
         au.parent.mkdir(parents=True, exist_ok=True)
@@ -227,13 +419,13 @@ def apply_payload(data: dict[str, Any]) -> int:
         au.chmod(0o644)
         ok(f"Automatic security updates={'enabled' if data['auto_updates'] else 'disabled'}")
 
-    # 7. Avahi mDNS
+    # 8. Avahi mDNS
     if isinstance(data.get("avahi"), bool):
         action = "enable" if data["avahi"] else "disable"
         _run(["systemctl", action, "--now", "avahi-daemon.socket", "avahi-daemon.service"])
         ok(f"Avahi mDNS {action}d")
 
-    # 8. KVM lab-isolated autostart
+    # 9. KVM lab-isolated autostart
     if isinstance(data.get("lab_net_autostart"), bool) and shutil.which("virsh"):
         args = ["virsh", "net-autostart", "lab-isolated"]
         if not data["lab_net_autostart"]:
@@ -241,10 +433,12 @@ def apply_payload(data: dict[str, Any]) -> int:
         rc, out = _run(args)
         ok(f"KVM lab-isolated autostart={'on' if data['lab_net_autostart'] else 'off'}") if rc == 0 else warn(f"virsh skipped: {out}")
 
-    # 9. Default Shell
-    sh = data.get("shell")
+    sh = data.get("shell") or "/bin/bash"
+    user_shell = sh if os.access(sh, os.X_OK) else "/bin/bash"
+
+    # 10. Existing-user shell update
     su = data.get("shell_user")
-    if sh and su and os.access(sh, os.X_OK):
+    if not is_first_boot and sh and su and os.access(sh, os.X_OK):
         try:
             pw = pwd.getpwnam(su)
             if pw.pw_uid >= 1000:
@@ -253,34 +447,19 @@ def apply_payload(data: dict[str, Any]) -> int:
         except KeyError:
             warn(f"User {su} not found for shell change")
 
-    # 10. Optional new user creation with RBAC privilege tier
+    # 11. Existing-user mode: optional additional user
     nu = data.get("new_user")
-    if isinstance(nu, dict):
+    if not is_first_boot and isinstance(nu, dict):
         uname = nu["username"]
         tier = nu.get("tier", "standard")
         try:
             pwd.getpwnam(uname)
             warn(f"User '{uname}' already exists; skipped creation.")
         except KeyError:
-            if tier == "standard":
-                want_groups = ["bd-standard"]
-            elif tier == "operator":
-                want_groups = ["bd-operator", "kvm", "libvirt", "wireshark"]
-            else:
-                want_groups = ["bd-admin", "sudo", "kvm", "libvirt", "wireshark", "plugdev", "netdev", "video", "audio"]
-            import grp
-
-            existing_groups = []
-            for g in want_groups:
-                try:
-                    grp.getgrnam(g)
-                    existing_groups.append(g)
-                except KeyError:
-                    pass
-            user_shell = sh if (sh and os.access(sh, os.X_OK)) else "/bin/bash"
+            groups = _tier_groups(tier)
             cmd = ["useradd", "-m", "-s", user_shell]
-            if existing_groups:
-                cmd.extend(["-G", ",".join(existing_groups)])
+            if groups:
+                cmd.extend(["-G", ",".join(groups)])
             cmd.append(uname)
             rc, out = _run(cmd)
             if rc != 0:
@@ -288,21 +467,138 @@ def apply_payload(data: dict[str, Any]) -> int:
             else:
                 os.chmod(f"/home/{uname}", 0o750)
                 rc_pw, out_pw = _run(["chpasswd"], input_text=f"{uname}:{nu['password']}\n")
-                if rc_pw == 0:
-                    ok(f"Created user '{uname}' (tier={tier}, home=0750)")
-                else:
-                    warn(f"Created user '{uname}' but chpasswd failed: {out_pw}")
+                ok(f"Created user '{uname}' (tier={tier}, home=0750)") if rc_pw == 0 else warn(f"chpasswd failed: {out_pw}")
 
-    # 11. Initial Timeshift Baseline Snapshot
-    if data.get("create_snapshot") is True and shutil.which("timeshift") and not pathlib.Path("/run/live/medium").exists():
+    # 12. Initial Timeshift Baseline Snapshot
+    if data.get("create_snapshot") is True and shutil.which("timeshift") and not is_live:
         rc, out = _run(["timeshift", "--create", "--comments", "Black Devin initial baseline"], timeout=120)
         ok("Created initial Timeshift baseline snapshot") if rc == 0 else warn(f"Timeshift snapshot failed: {out}")
+
+    # 13. First-Boot Owner Provisioning & One-Shot LightDM Handoff
+    pu = data.get("primary_user")
+    if is_first_boot and isinstance(pu, dict):
+        uname = pu["username"]
+        full_name = (pu.get("full_name") or uname).strip()
+        tier = pu.get("tier", "admin")
+        groups = _tier_groups(tier)
+
+        user_exists = False
+        try:
+            pwd.getpwnam(uname)
+            user_exists = True
+        except KeyError:
+            pass
+
+        if user_exists and is_live and uname == "user":
+            cmd = ["usermod", "-c", full_name, "-s", user_shell]
+            if groups:
+                cmd.extend(["-G", ",".join(groups)])
+            cmd.append(uname)
+            rc, out = _run(cmd)
+            if rc != 0:
+                print(f"ERROR: Failed to configure owner account '{uname}': {out}", file=sys.stderr)
+                return 1
+        elif user_exists:
+            print(f"ERROR: User '{uname}' already exists.", file=sys.stderr)
+            return 1
+        else:
+            cmd = ["useradd", "-m", "-c", full_name, "-s", user_shell]
+            if groups:
+                cmd.extend(["-G", ",".join(groups)])
+            cmd.append(uname)
+            rc, out = _run(cmd)
+            if rc != 0:
+                print(f"ERROR: useradd failed for '{uname}': {out}", file=sys.stderr)
+                return 1
+
+        os.chmod(f"/home/{uname}", 0o750)
+        rc_pw, out_pw = _run(["chpasswd"], input_text=f"{uname}:{pu['password']}\n")
+        if rc_pw != 0:
+            print(f"ERROR: chpasswd failed for '{uname}': {out_pw}", file=sys.stderr)
+            return 1
+        ok(f"Owner account '{uname}' ready (tier={tier}, home=0750)")
+
+        # Remove default live Debian user & passwordless sudo grant
+        for live_sudo in ("/etc/sudoers.d/live", "/etc/sudoers.d/10-black-devin-sudo"):
+            p = pathlib.Path(live_sudo)
+            if p.exists():
+                p.unlink()
+        if uname != "user":
+            try:
+                pwd.getpwnam("user")
+                _run(["userdel", "-r", "user"], timeout=20)
+                ok("Removed default live 'user' account")
+            except KeyError:
+                pass
+
+        # Write owner's one-shot first-login preferences & mark user OOBE done
+        _write_first_login_prefs(
+            uname,
+            data.get("user_prefs") or {},
+            data.get("selected_modules") or [],
+            _read_os_version(),
+        )
+        ok(f"Staged first-login desktop preferences for '{uname}'")
+
+        # Mark system OOBE complete & permanently lock/disable bd-oobe
+        sys_done = pathlib.Path("/var/lib/black-devin/oobe-complete")
+        sys_done.parent.mkdir(parents=True, exist_ok=True)
+        sys_done.write_text(
+            json.dumps(
+                {
+                    "completed": True,
+                    "owner": uname,
+                    "version": _read_os_version(),
+                    "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        sys_done.chmod(0o644)
+
+        _run(["usermod", "-s", "/usr/sbin/nologin", "-L", "-e", "1", "bd-oobe"])
+        for tmp_file in (
+            "/etc/sudoers.d/99-black-devin-oobe-firstboot",
+            "/etc/polkit-1/rules.d/49-black-devin-oobe.rules",
+        ):
+            tp = pathlib.Path(tmp_file)
+            if tp.exists():
+                tp.unlink()
+        ok("Locked bd-oobe and removed temporary first-boot privileges")
+
+        # Arm one-shot LightDM autologin handoff into owner's desktop
+        _strip_lightdm_main_autologin()
+        dropin = pathlib.Path("/etc/lightdm/lightdm.conf.d/99-black-devin-oobe.conf")
+        dropin.parent.mkdir(parents=True, exist_ok=True)
+        dropin.write_text(
+            "[Seat:*]\n"
+            f"autologin-user={uname}\n"
+            "autologin-user-timeout=0\n"
+            "user-session=xfce\n"
+            "autologin-session=xfce\n"
+            "session-setup-script=/usr/local/sbin/black-devin-oobe-handoff-cleanup\n",
+            encoding="utf-8",
+        )
+        dropin.chmod(0o644)
+        ok(f"Armed one-shot LightDM handoff to '{uname}'")
+
+        # Schedule detached LightDM restart so this helper exits cleanly first
+        subprocess.Popen(
+            ["sh", "-c", "sleep 1; systemctl restart lightdm.service"],
+            start_new_session=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
 
     return 2 if warnings else 0
 
 
 def _self_test() -> int:
     good = {
+        "first_boot": True,
+        "hostname": "devin-box-01",
         "locale": "en_IN.UTF-8",
         "keymap": "us",
         "timezone": "UTC",
@@ -313,21 +609,38 @@ def _self_test() -> int:
         "auto_updates": True,
         "avahi": False,
         "shell": "/bin/bash",
-        "shell_user": "alice",
-        "new_user": {"username": "bob_lab", "password": "Strong!Password2026", "tier": "operator"},
+        "primary_user": {
+            "full_name": "Pradeep Kumar",
+            "username": "pradeep",
+            "password": "Strong!Password2026",
+            "tier": "admin",
+        },
+        "user_prefs": {
+            "theme": "Orchis-Dark-Compact",
+            "dock_autohide": 1,
+            "picom_enabled": True,
+            "keymap": "us",
+        },
+        "selected_modules": ["flathub", "vscodium", "docker"],
     }
     assert validate_payload(good) == [], f"Unexpected errors: {validate_payload(good)}"
 
     bad = {
+        "first_boot": True,
+        "hostname": "-BAD_HOST!",
         "locale": "en_US; rm -rf /",
         "timezone": "../../etc/passwd",
         "dot_mode": "hacked",
         "mode": "rootkit",
         "shell": "/bin/sh",
-        "new_user": {"username": "BadUser!", "password": "123", "tier": "god"},
+        "user_prefs": {"theme": "evil", "dock_autohide": 9, "picom_enabled": "yes"},
+        "selected_modules": ["rm-rf-root"],
     }
     errs = validate_payload(bad)
-    assert len(errs) >= 6, f"Expected >=6 validation errors, got {errs}"
+    assert len(errs) >= 9, f"Expected >=9 validation errors, got {errs}"
+
+    bad_u = {"first_boot": True, "primary_user": {"username": "bd-oobe", "password": "123", "tier": "god"}}
+    assert len(validate_payload(bad_u)) >= 3
     print("OK: black-devin-oobe-apply self-test passed.")
     return 0
 

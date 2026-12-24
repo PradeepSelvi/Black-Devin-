@@ -144,13 +144,18 @@ class WifiPasswordDialog(Adw.Window):
 
 
 class BlackDevinOobeWindow(Adw.ApplicationWindow):
-    def __init__(self, app: Adw.Application) -> None:
+    def __init__(self, app: Adw.Application, first_boot: bool = False) -> None:
         super().__init__(application=app, title="Black Devin Setup Wizard")
+        self.first_boot = first_boot
         self.set_default_size(1020, 680)
         self.set_size_request(860, 560)
         self.add_css_class("bd-oobe-window")
         if os.path.isfile(LOGO_PATH):
             self.set_icon_name("black-devin-logo")
+        if self.first_boot:
+            self.set_deletable(False)
+            self.connect("close-request", self._on_first_boot_close_request)
+            self.fullscreen()
 
         # Gather system snapshot once (fast stdlib + short timeouts)
         self.release = backend.get_release_info()
@@ -168,6 +173,7 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
         self.step_idx = 0
         self.visited_max = 0
         self.busy = False
+        self._username_edited = False
         self.selected_mode = self.sec_state["mode"]
         self.filtered_timezones = list(self.all_timezones)
         self.module_switches: dict[str, Adw.SwitchRow] = {}
@@ -177,6 +183,11 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
 
         self._build_layout()
         self._go_to_step(0)
+
+    def _on_first_boot_close_request(self, *_args: Any) -> bool:
+        if self.first_boot and not backend.SYSTEM_SENTINEL_PATH.is_file():
+            return True
+        return False
 
     def _toast(self, message: str, timeout: int = 4) -> None:
         t = Adw.Toast(title=message, timeout=timeout)
@@ -244,6 +255,19 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
 
         header = Adw.HeaderBar()
         header.set_show_title(True)
+        if self.first_boot:
+            header.set_show_end_title_buttons(False)
+            header.set_show_start_title_buttons(False)
+            pwr_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            reb_btn = Gtk.Button(label="Restart")
+            reb_btn.add_css_class("bd-ghost-btn")
+            reb_btn.connect("clicked", lambda *_: _launch_detached(["sudo", "-n", "/usr/bin/systemctl", "reboot"]))
+            off_btn = Gtk.Button(label="Shut Down")
+            off_btn.add_css_class("bd-ghost-btn")
+            off_btn.connect("clicked", lambda *_: _launch_detached(["sudo", "-n", "/usr/bin/systemctl", "poweroff"]))
+            pwr_box.append(reb_btn)
+            pwr_box.append(off_btn)
+            header.pack_end(pwr_box)
         self.header_title = Adw.WindowTitle(title="Welcome", subtitle="Step 1 of 9")
         header.set_title_widget(self.header_title)
         main_col.append(header)
@@ -293,6 +317,7 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
         self.skip_btn = Gtk.Button(label="Skip Setup")
         self.skip_btn.add_css_class("bd-ghost-btn")
         self.skip_btn.connect("clicked", self._on_skip_clicked)
+        self.skip_btn.set_visible(not self.first_boot)
         nav.append(self.skip_btn)
 
         nav_spacer = Gtk.Box()
@@ -327,7 +352,10 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
         self.header_title.set_subtitle(f"Step {idx + 1} of {len(STEPS)}")
         self.progress.set_fraction((idx + 1) / len(STEPS))
         self.back_btn.set_sensitive(idx > 0)
-        self.next_btn.set_label("Apply & Finish Setup" if idx == len(STEPS) - 1 else "Continue")
+        if idx == len(STEPS) - 1:
+            self.next_btn.set_label("Create Account & Launch Desktop" if self.first_boot else "Apply & Finish Setup")
+        else:
+            self.next_btn.set_label("Continue")
 
         for i, (btn, glyph) in enumerate(self.step_buttons):
             btn.remove_css_class("active")
@@ -436,7 +464,10 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
 
     def _launch_installer(self) -> None:
         if os.access("/usr/local/bin/install-black-devin", os.X_OK):
-            _launch_detached(["/usr/local/bin/install-black-devin"])
+            if self.first_boot and os.geteuid() != 0:
+                _launch_detached(["sudo", "-n", "-E", "/usr/local/bin/install-black-devin"])
+            else:
+                _launch_detached(["/usr/local/bin/install-black-devin"])
             self._toast("Launching Black Devin Calamares installer…")
         elif shutil.which("calamares"):
             _launch_detached(["pkexec", "calamares"])
@@ -699,7 +730,8 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
         if shutil.which("gparted"):
             gp_btn = Gtk.Button(label="Open GParted")
             gp_btn.add_css_class("bd-secondary-btn")
-            gp_btn.connect("clicked", lambda *_: _launch_detached(["pkexec", "gparted"]))
+            gp_cmd = ["sudo", "-n", "-E", "gparted"] if (self.first_boot and os.geteuid() != 0) else ["pkexec", "gparted"]
+            gp_btn.connect("clicked", lambda *_: _launch_detached(gp_cmd))
             disk_grp.set_header_suffix(gp_btn)
         if self.storage_state["disks"]:
             for d in self.storage_state["disks"]:
@@ -833,6 +865,53 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
     # ------------------------------------------------------------------
     def _build_account_page(self) -> Gtk.Widget:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        if self.first_boot:
+            box.append(_make_page_header(
+                "Create Your Account",
+                "Set up your personal user account, computer name, password, and privilege tier.",
+            ))
+
+            owner_grp = Adw.PreferencesGroup(
+                title="Your Personal Account (Required)",
+                description="This replaces any temporary setup account. All future logins use only your account.",
+            )
+            self.pu_fullname = Adw.EntryRow(title="Full Name (e.g. Pradeep Kumar)")
+            self.pu_name = Adw.EntryRow(title="Username (lowercase, no spaces)")
+            self.pu_host = Adw.EntryRow(title="Computer Name (Hostname)")
+            self.pu_host.set_text(self.sysinfo["hostname"] or "black-devin")
+            self.pu_tier = Adw.ComboRow(title="Privilege Tier")
+            self.pu_tier.set_model(Gtk.StringList.new([lbl for _, lbl in TIER_OPTIONS]))
+            self.pu_tier.set_selected(2)  # Default to Tier 1 Admin (primary owner)
+            self.pu_pw = Adw.PasswordEntryRow(title="Password (min 12 chars, 3 classes)")
+            self.pu_pw2 = Adw.PasswordEntryRow(title="Confirm Password")
+            self.pu_hint = Adw.ActionRow(
+                title="Account Validation",
+                subtitle="Enter your name, username, hostname, and a strong password to continue.",
+            )
+
+            self.pu_fullname.connect("changed", self._on_fullname_changed)
+            self.pu_name.connect("changed", self._on_username_changed)
+            for entry in (self.pu_host, self.pu_pw, self.pu_pw2):
+                entry.connect("changed", lambda *_: self._update_primary_user_hint())
+
+            for w in (self.pu_fullname, self.pu_name, self.pu_host, self.pu_tier, self.pu_pw, self.pu_pw2, self.pu_hint):
+                owner_grp.add(w)
+            box.append(owner_grp)
+
+            mfa_note = Adw.PreferencesGroup(title="Security Policy & Post-Setup MFA")
+            mfa_note.add(Adw.ActionRow(
+                title="Hardened Authentication Enabled",
+                subtitle="pwquality (minlen=12, minclass=3) • pam_faillock lockout • sudo UAC 5m timeout & I/O logging",
+            ))
+            mfa_note.add(Adw.ActionRow(
+                title="TOTP 2FA & FIDO2 / YubiKey Ready",
+                subtitle="Enroll anytime after desktop launch via: black-devin-ctl auth enable-totp <you>",
+            ))
+            box.append(mfa_note)
+            # Keep dummy reference for shared code paths
+            self.create_user_switch = None
+            return box
+
         box.append(_make_page_header(
             "Account, Privilege Tiers & MFA",
             "Review your RBAC privilege tier, enroll TOTP/FIDO2 multi-factor auth, or add another user.",
@@ -910,6 +989,38 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
             entry.connect("changed", lambda *_: self._update_new_user_hint())
         box.append(new_grp)
         return box
+
+    def _on_fullname_changed(self, entry: Adw.EntryRow) -> None:
+        if not self._username_edited:
+            suggested = backend.suggest_username(entry.get_text())
+            self.pu_name.set_text(suggested)
+        self._update_primary_user_hint()
+
+    def _on_username_changed(self, entry: Adw.EntryRow) -> None:
+        txt = entry.get_text()
+        suggested = backend.suggest_username(self.pu_fullname.get_text())
+        if txt and txt != suggested:
+            self._username_edited = True
+        self._update_primary_user_hint()
+
+    def _update_primary_user_hint(self) -> None:
+        if not self.first_boot:
+            return
+        uname = self.pu_name.get_text().strip()
+        ok_u, msg_u = backend.validate_username(uname, first_boot=True)
+        if not ok_u:
+            self.pu_hint.set_subtitle(f"Username: {msg_u}")
+            return
+        ok_h, msg_h = backend.validate_hostname(self.pu_host.get_text().strip())
+        if not ok_h:
+            self.pu_hint.set_subtitle(f"Hostname: {msg_h}")
+            return
+        ok_p, msg_p = backend.validate_password_policy(self.pu_pw.get_text(), self.pu_pw2.get_text())
+        self.pu_hint.set_subtitle(f"Ready — {msg_p}" if ok_p else f"Password: {msg_p}")
+
+    def _selected_primary_tier(self) -> str:
+        idx = self.pu_tier.get_selected()
+        return TIER_OPTIONS[idx][0] if 0 <= idx < len(TIER_OPTIONS) else "admin"
 
     def _on_toggle_new_user(self, sw: Adw.SwitchRow, _pspec: Any) -> None:
         show = sw.get_active()
@@ -1073,16 +1184,25 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
         self.summary_rows.clear()
 
         mods = self._selected_modules()
-        new_user_txt = "None"
-        if self.create_user_switch.get_active():
-            new_user_txt = f"{self.nu_name.get_text().strip() or '<unset>'} ({self._selected_new_user_tier()})"
+        if self.first_boot:
+            account_label = "Your Account (Owner)"
+            account_txt = (
+                f"{self.pu_fullname.get_text().strip() or '<unset>'} "
+                f"({self.pu_name.get_text().strip() or '<unset>'} @ "
+                f"{self.pu_host.get_text().strip() or 'black-devin'}, {self._selected_primary_tier()})"
+            )
+        else:
+            account_label = "Additional User Account"
+            account_txt = "None"
+            if self.create_user_switch is not None and self.create_user_switch.get_active():
+                account_txt = f"{self.nu_name.get_text().strip() or '<unset>'} ({self._selected_new_user_tier()})"
 
         items = [
             ("Locale / Keyboard / Timezone", f"{self._selected_locale()} • {self._selected_keymap()} • {self._selected_timezone()} (NTP={'on' if self.ntp_switch.get_active() else 'off'})"),
             ("Network Privacy", f"MAC random={'on' if self.mac_switch.get_active() else 'off'} • DNS-over-TLS={self._selected_dot()}"),
             ("Security Mode & Services", f"Mode={self.selected_mode} • Auto-updates={'on' if self.updates_switch.get_active() else 'off'} • Avahi={'on' if self.avahi_switch.get_active() else 'off'}"),
             ("Initial Timeshift Snapshot", "Yes" if self.snapshot_switch.get_active() else "No"),
-            ("Additional User Account", new_user_txt),
+            (account_label, account_txt),
             ("Appearance & Shell", f"{self._selected_theme()} • Picom={'on' if self.picom_switch.get_active() else 'off'} • {self._selected_shell()}"),
             ("Optional Toolchains", ", ".join(mods) if mods else "None selected"),
         ]
@@ -1095,8 +1215,37 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
         if self.busy:
             return
 
+        primary_user_payload = None
+        hostname_val = None
         new_user_payload = None
-        if self.create_user_switch.get_active():
+
+        if self.first_boot:
+            full_name = self.pu_fullname.get_text().strip()
+            uname = self.pu_name.get_text().strip()
+            hostname_val = self.pu_host.get_text().strip()
+            ok_u, msg_u = backend.validate_username(uname, first_boot=True)
+            if not ok_u:
+                self._toast(f"Account error: {msg_u}")
+                self._go_to_step(5)
+                return
+            ok_h, msg_h = backend.validate_hostname(hostname_val)
+            if not ok_h:
+                self._toast(f"Hostname error: {msg_h}")
+                self._go_to_step(5)
+                return
+            pw1, pw2 = self.pu_pw.get_text(), self.pu_pw2.get_text()
+            ok_p, msg_p = backend.validate_password_policy(pw1, pw2)
+            if not ok_p:
+                self._toast(f"Password error: {msg_p}")
+                self._go_to_step(5)
+                return
+            primary_user_payload = {
+                "full_name": full_name or uname,
+                "username": uname,
+                "password": pw1,
+                "tier": self._selected_primary_tier(),
+            }
+        elif self.create_user_switch is not None and self.create_user_switch.get_active():
             uname = self.nu_name.get_text().strip()
             ok_u, msg_u = backend.validate_username(uname)
             if not ok_u:
@@ -1121,7 +1270,9 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
             "dock_autohide": self._selected_dock(),
             "picom_enabled": self.picom_switch.get_active(),
         }
+        selected_mods = self._selected_modules()
         sys_payload: dict[str, Any] = {
+            "first_boot": self.first_boot,
             "locale": self._selected_locale(),
             "keymap": self._selected_keymap(),
             "timezone": self._selected_timezone(),
@@ -1132,32 +1283,46 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
             "auto_updates": self.updates_switch.get_active(),
             "avahi": self.avahi_switch.get_active(),
             "lab_net_autostart": self.lab_net_switch.get_active() if self.sec_state["virsh_available"] else None,
-            "shell_user": self.user_info["username"],
             "shell": self._selected_shell(),
             "create_snapshot": self.snapshot_switch.get_active(),
         }
-        if new_user_payload:
-            sys_payload["new_user"] = new_user_payload
-
-        selected_mods = self._selected_modules()
+        if self.first_boot:
+            sys_payload["hostname"] = hostname_val
+            sys_payload["primary_user"] = primary_user_payload
+            sys_payload["user_prefs"] = user_prefs
+            sys_payload["selected_modules"] = selected_mods
+        else:
+            sys_payload["shell_user"] = self.user_info["username"]
+            if new_user_payload:
+                sys_payload["new_user"] = new_user_payload
 
         self.busy = True
         self.next_btn.set_sensitive(False)
         self.back_btn.set_sensitive(False)
         self.skip_btn.set_sensitive(False)
-        self.next_btn.set_label("Applying…")
-        self._toast("Applying system configuration…", timeout=8)
+        self.next_btn.set_label("Provisioning…" if self.first_boot else "Applying…")
+        self._toast(
+            "Provisioning your account & launching desktop…" if self.first_boot else "Applying system configuration…",
+            timeout=10,
+        )
 
         def worker() -> None:
-            backend.apply_user_preferences(user_prefs)
-            ok, output = backend.invoke_privileged_apply(sys_payload)
+            if not self.first_boot:
+                backend.apply_user_preferences(user_prefs)
+            ok, output = backend.invoke_privileged_apply(sys_payload, first_boot=self.first_boot)
 
             def finish() -> bool:
+                if self.first_boot and ok:
+                    self.next_btn.set_label("Launching Your Desktop…")
+                    self._toast("Account ready! Switching to your new desktop…", timeout=10)
+                    GLib.timeout_add(1500, lambda: (self.close(), False)[1])
+                    return False
+
                 self.busy = False
                 self.next_btn.set_sensitive(True)
                 self.back_btn.set_sensitive(True)
-                self.skip_btn.set_sensitive(True)
-                self.next_btn.set_label("Apply & Finish Setup")
+                self.skip_btn.set_sensitive(not self.first_boot)
+                self.next_btn.set_label("Create Account & Launch Desktop" if self.first_boot else "Apply & Finish Setup")
                 if ok:
                     backend.mark_oobe_completed(self.release["version"])
                     if selected_mods:
@@ -1182,17 +1347,18 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
 
                     dlg.choose(self, None, on_done_choice)
                 else:
+                    buttons = ["Stay & Retry"] if self.first_boot else ["Stay & Retry", "Finish Anyway"]
                     dlg = Gtk.AlertDialog(
                         message="Some Settings Could Not Be Applied",
                         detail=(output[:900] or "Authentication was cancelled or a system command failed."),
-                        buttons=["Stay & Retry", "Finish Anyway"],
+                        buttons=buttons,
                         cancel_button=0,
                         default_button=0,
                     )
 
                     def on_err_choice(d: Gtk.AlertDialog, r: Any) -> None:
                         try:
-                            if d.choose_finish(r) == 1:
+                            if not self.first_boot and d.choose_finish(r) == 1:
                                 backend.mark_oobe_completed(self.release["version"])
                                 self.close()
                         except GLib.Error:
@@ -1207,8 +1373,9 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
 
 
 class BlackDevinOobeApp(Adw.Application):
-    def __init__(self) -> None:
+    def __init__(self, first_boot: bool = False) -> None:
         super().__init__(application_id="org.blackdevin.Oobe")
+        self.first_boot = first_boot
 
     def do_activate(self) -> None:
         win = self.get_active_window()
@@ -1224,10 +1391,10 @@ class BlackDevinOobeApp(Adw.Application):
                     provider,
                     Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
                 )
-            win = BlackDevinOobeWindow(self)
+            win = BlackDevinOobeWindow(self, first_boot=self.first_boot)
         win.present()
 
 
-def run_gui() -> int:
-    app = BlackDevinOobeApp()
+def run_gui(first_boot: bool = False) -> int:
+    app = BlackDevinOobeApp(first_boot=first_boot)
     return int(app.run([]))

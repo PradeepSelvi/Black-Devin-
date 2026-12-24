@@ -107,6 +107,16 @@ for grp in bd-admin bd-operator bd-standard; do
     groupadd --system -f "$grp" || true
 done
 
+# Hidden system account for the pre-desktop First-Boot OOBE kiosk session (UID < 1000).
+# PAM lightdm-autologin rejects /usr/sbin/nologin, so it uses /bin/sh with a locked password
+# until OOBE finishes, at which point black-devin-oobe-apply locks/expires it permanently.
+if ! id bd-oobe >/dev/null 2>&1; then
+    useradd --system --create-home --home-dir /var/lib/black-devin-oobe \
+        --shell /bin/sh --comment "Black Devin First-Boot Setup" bd-oobe
+    passwd -l bd-oobe >/dev/null 2>&1 || true
+    usermod -aG netdev,video,audio bd-oobe 2>/dev/null || true
+fi
+
 # Restrict `su` to members of the `sudo` group (Tier 1 admins only)
 if [[ -f /etc/pam.d/su ]]; then
     if ! grep -qE '^auth\s+required\s+pam_wheel\.so\b' /etc/pam.d/su; then
@@ -202,6 +212,7 @@ chmod 644 /etc/skel/.gitconfig 2>/dev/null || true
 chmod 644 /etc/skel/.mozilla/firefox/profiles.ini 2>/dev/null || true
 chmod 644 /etc/skel/.mozilla/firefox/black-devin-lab/user.js 2>/dev/null || true
 chmod 644 /usr/share/applications/black-devin-firefox-lab.desktop /usr/share/applications/black-devin-rofi.desktop /usr/share/applications/black-devin-oobe.desktop 2>/dev/null || true
+chmod 644 /usr/share/xsessions/black-devin-oobe.desktop 2>/dev/null || true
 chmod 644 /usr/share/polkit-1/actions/org.blackdevin.oobe.policy 2>/dev/null || true
 chmod 644 /usr/local/lib/black-devin-oobe/*.py 2>/dev/null || true
 chmod 644 /etc/bash_completion.d/black-devin 2>/dev/null || true
@@ -229,7 +240,7 @@ chmod 644 /var/lib/black-devin/mode
 
 chmod 755 /usr/local/bin/* 2>/dev/null || true
 chmod 755 /usr/local/sbin/* 2>/dev/null || true
-chmod 755 /lib/live/config/9991-black-devin-groups 2>/dev/null || true
+chmod 755 /lib/live/config/9991-black-devin-groups /lib/live/config/9992-black-devin-oobe 2>/dev/null || true
 chmod 755 /etc/skel/Desktop/install-black-devin.desktop 2>/dev/null || true
 
 # 8b. systemd-resolved's postinst converts /etc/resolv.conf into a dangling symlink

@@ -26,7 +26,13 @@ def _run_self_check() -> int:
 
     ok_u, _ = backend.validate_username("alice_dev")
     bad_u, _ = backend.validate_username("1INVALID!")
-    assert ok_u and not bad_u
+    res_u, _ = backend.validate_username("bd-oobe", first_boot=True)
+    assert ok_u and not bad_u and not res_u
+
+    ok_h, _ = backend.validate_hostname("black-devin-01")
+    bad_h, _ = backend.validate_hostname("-Bad_Host")
+    assert ok_h and not bad_h
+    assert backend.suggest_username("Pradeep Kumar") == "pradeep"
 
     ok_p, _ = backend.validate_password_policy("Str0ng!Pass99", "Str0ng!Pass99")
     bad_p, _ = backend.validate_password_policy("short", "short")
@@ -46,6 +52,7 @@ def _run_self_check() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Black Devin First-Boot OOBE Setup Wizard")
     parser.add_argument("--autostart", action="store_true", help="Only launch if setup has not completed yet")
+    parser.add_argument("--first-boot", action="store_true", help="Run in fullscreen isolated first-boot kiosk mode")
     parser.add_argument("--force", action="store_true", help="Launch even if setup was previously completed")
     parser.add_argument("--reset", action="store_true", help="Clear the oobe-done sentinel for current user")
     parser.add_argument("--check", action="store_true", help="Run headless self-check and exit")
@@ -70,7 +77,7 @@ def main() -> int:
         print("Reset OOBE completion sentinel." if removed else "OOBE sentinel was not set.")
         return 0
 
-    if args.autostart and not args.force:
+    if args.autostart and not args.force and not args.first_boot:
         if backend.is_oobe_completed():
             return 0
         if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
@@ -95,7 +102,7 @@ def main() -> int:
         )
         return 1
 
-    return oobe_app.run_gui()
+    return oobe_app.run_gui(first_boot=args.first_boot)
 
 
 if __name__ == "__main__":

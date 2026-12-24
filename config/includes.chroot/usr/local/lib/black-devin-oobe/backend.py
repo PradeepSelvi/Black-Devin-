@@ -16,6 +16,7 @@ import tempfile
 from typing import Any
 
 SENTINEL_PATH = pathlib.Path.home() / ".config" / "black-devin" / "oobe-done"
+SYSTEM_SENTINEL_PATH = pathlib.Path("/var/lib/black-devin/oobe-complete")
 
 DEFAULT_LOCALES = [
     ("en_US.UTF-8", "English (United States)"),
@@ -130,6 +131,8 @@ SETUP_MODULES_META: list[dict[str, str]] = [
 ]
 
 _USERNAME_RE = re.compile(r"^[a-z_][a-z0-9_-]{1,31}$")
+_HOSTNAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
+_RESERVED_USERS = {"root", "bd-oobe", "nobody", "daemon", "bin", "sys", "sync", "games", "man", "lp", "mail", "news", "uucp", "proxy", "www-data", "backup", "list", "irc", "gnats"}
 
 
 def _run_cmd(args: list[str], timeout: int = 10) -> tuple[int, str, str]:
@@ -164,7 +167,7 @@ def _parse_kv_file(path: str) -> dict[str, str]:
 
 
 def is_oobe_completed() -> bool:
-    return SENTINEL_PATH.is_file()
+    return SENTINEL_PATH.is_file() or SYSTEM_SENTINEL_PATH.is_file()
 
 
 def mark_oobe_completed(version: str) -> None:
@@ -614,11 +617,33 @@ def get_current_user_info() -> dict[str, Any]:
     }
 
 
-def validate_username(name: str) -> tuple[bool, str]:
+def suggest_username(full_name: str) -> str:
+    tokens = re.findall(r"[a-zA-Z0-9]+", full_name.lower())
+    if not tokens:
+        return ""
+    candidate = re.sub(r"[^a-z0-9_-]", "", tokens[0])
+    if not candidate or candidate[0].isdigit():
+        candidate = f"u{candidate}"
+    return candidate[:24]
+
+
+def validate_hostname(name: str) -> tuple[bool, str]:
+    if not name:
+        return False, "Computer name (hostname) cannot be empty."
+    if not _HOSTNAME_RE.match(name):
+        return False, "Use lowercase letters, digits, or '-' (no leading/trailing '-', max 63 chars)."
+    return True, "Valid computer name."
+
+
+def validate_username(name: str, first_boot: bool = False) -> tuple[bool, str]:
     if not name:
         return False, "Username cannot be empty."
+    if name in _RESERVED_USERS:
+        return False, f"Username '{name}' is reserved by the system."
     if not _USERNAME_RE.match(name):
         return False, "Use 2-32 lowercase letters, digits, '_' or '-', starting with a letter or '_'."
+    if first_boot and is_live_session() and name == "user":
+        return True, "Valid username (will customize and secure default account)."
     try:
         pwd.getpwnam(name)
         return False, f"User '{name}' already exists."
@@ -773,7 +798,7 @@ def get_setup_modules_status() -> list[dict[str, Any]]:
     return result
 
 
-def invoke_privileged_apply(payload: dict[str, Any]) -> tuple[bool, str]:
+def invoke_privileged_apply(payload: dict[str, Any], first_boot: bool = False) -> tuple[bool, str]:
     helper = "/usr/local/sbin/black-devin-oobe-apply"
     if not os.access(helper, os.X_OK):
         return False, f"Privileged helper missing or not executable: {helper}"
@@ -784,7 +809,9 @@ def invoke_privileged_apply(payload: dict[str, Any]) -> tuple[bool, str]:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(payload, fh)
 
-        if is_live_session() and shutil.which("sudo"):
+        if first_boot and os.geteuid() != 0 and shutil.which("sudo"):
+            cmd = ["sudo", "-n", helper, tmp_path]
+        elif is_live_session() and shutil.which("sudo"):
             rc_sudo, _, _ = _run_cmd(["sudo", "-n", "true"], timeout=3)
             if rc_sudo == 0:
                 cmd = ["sudo", "-n", helper, tmp_path]
@@ -797,7 +824,7 @@ def invoke_privileged_apply(payload: dict[str, Any]) -> tuple[bool, str]:
         else:
             return False, "Neither pkexec nor passwordless sudo is available."
 
-        rc, out, err = _run_cmd(cmd, timeout=180)
+        rc, out, err = _run_cmd(cmd, timeout=240)
         combined = "\n".join(s.strip() for s in (out, err) if s.strip())
         return rc in {0, 2}, combined or ("Configuration applied." if rc == 0 else f"Helper exited with code {rc}.")
     finally:

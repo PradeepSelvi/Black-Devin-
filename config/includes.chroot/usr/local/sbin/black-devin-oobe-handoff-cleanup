@@ -1,0 +1,18 @@
+#!/bin/sh
+# One-shot LightDM session-setup-script executed as root when the newly created
+# owner's desktop session starts after First-Boot OOBE completes.
+# Removes the one-shot autologin drop-in so all subsequent boots/logouts show
+# the normal frosted slick-greeter login screen with only the owner's account.
+set -eu
+
+rm -f /etc/lightdm/lightdm.conf.d/99-black-devin-oobe.conf
+
+if [ -f /etc/lightdm/lightdm.conf ]; then
+    sed -i -r \
+        -e 's|^autologin-user=.*$|#autologin-user=|' \
+        -e 's|^autologin-user-timeout=.*$|#autologin-user-timeout=0|' \
+        -e 's|^autologin-session=.*$|#autologin-session=|' \
+        /etc/lightdm/lightdm.conf || true
+fi
+
+exit 0

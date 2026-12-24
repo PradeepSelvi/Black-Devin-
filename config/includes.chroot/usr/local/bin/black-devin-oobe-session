@@ -1,0 +1,33 @@
+#!/bin/sh
+# Isolated pre-desktop kiosk Xsession wrapper for Black Devin First-Boot OOBE.
+# Runs only a lightweight window manager and the fullscreen 9-step setup wizard
+# (no XFCE panel, dock, desktop icons, or default human user session).
+set -u
+
+SENTINEL="/var/lib/black-devin/oobe-complete"
+
+if command -v xsetroot >/dev/null 2>&1; then
+    xsetroot -solid '#0b1120' 2>/dev/null || true
+    xsetroot -cursor_name left_ptr 2>/dev/null || true
+fi
+
+if command -v xhost >/dev/null 2>&1; then
+    xhost +si:localuser:root >/dev/null 2>&1 || true
+fi
+
+if command -v xfwm4 >/dev/null 2>&1; then
+    xfwm4 --compositor=off --daemon 2>/dev/null || true
+fi
+
+export GSK_RENDERER="${GSK_RENDERER:-cairo}"
+
+while [ ! -f "$SENTINEL" ]; do
+    /usr/local/bin/black-devin-oobe --first-boot || true
+    [ -f "$SENTINEL" ] && break
+    sleep 0.5
+done
+
+# Give the detached LightDM restart triggered by black-devin-oobe-apply a moment
+# to tear down this kiosk session cleanly and hand off to the owner's desktop.
+sleep 3
+exit 0

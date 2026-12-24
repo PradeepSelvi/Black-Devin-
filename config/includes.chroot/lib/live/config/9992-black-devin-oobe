@@ -1,0 +1,65 @@
+#!/bin/sh
+# Black Devin live-config hook: arm the isolated pre-desktop First-Boot OOBE
+# kiosk session on fresh live boots (runs after 0100-lightdm and 0030-user-setup).
+set -eu
+
+OOBE_DONE="/var/lib/black-devin/oobe-complete"
+LIGHTDM_MAIN="/etc/lightdm/lightdm.conf"
+LIGHTDM_DROPIN="/etc/lightdm/lightdm.conf.d/99-black-devin-oobe.conf"
+SUDOERS_DROPIN="/etc/sudoers.d/99-black-devin-oobe-firstboot"
+POLKIT_DROPIN="/etc/polkit-1/rules.d/49-black-devin-oobe.rules"
+
+# Strip any autologin entries written into /etc/lightdm/lightdm.conf by
+# live-config's 0100-lightdm so lightdm.conf.d/ remains authoritative.
+if [ -f "$LIGHTDM_MAIN" ]; then
+    sed -i -r \
+        -e 's|^autologin-user=.*$|#autologin-user=|' \
+        -e 's|^autologin-user-timeout=.*$|#autologin-user-timeout=0|' \
+        -e 's|^autologin-session=.*$|#autologin-session=|' \
+        "$LIGHTDM_MAIN" || true
+fi
+
+if [ -f "$OOBE_DONE" ]; then
+    rm -f "$LIGHTDM_DROPIN" "$SUDOERS_DROPIN" "$POLKIT_DROPIN"
+    exit 0
+fi
+
+# Ensure hidden OOBE system account has /bin/sh for lightdm-autologin PAM check
+if id bd-oobe >/dev/null 2>&1; then
+    usermod -s /bin/sh -e "" bd-oobe 2>/dev/null || true
+fi
+
+mkdir -p /etc/lightdm/lightdm.conf.d /etc/sudoers.d /etc/polkit-1/rules.d
+
+cat > "$LIGHTDM_DROPIN" <<'EOF'
+[Seat:*]
+autologin-user=bd-oobe
+autologin-user-timeout=0
+autologin-session=black-devin-oobe
+EOF
+chmod 0644 "$LIGHTDM_DROPIN"
+
+cat > "$SUDOERS_DROPIN" <<'EOF'
+# Temporary first-boot permissions for hidden bd-oobe kiosk account.
+# Automatically deleted when First-Boot OOBE completes.
+Defaults:bd-oobe !requiretty
+bd-oobe ALL=(root) NOPASSWD: /usr/local/sbin/black-devin-oobe-apply /tmp/bd-oobe-*.json
+bd-oobe ALL=(root) NOPASSWD:SETENV: /usr/local/bin/install-black-devin
+bd-oobe ALL=(root) NOPASSWD: /usr/sbin/gparted, /usr/bin/gparted
+bd-oobe ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot
+EOF
+chmod 0440 "$SUDOERS_DROPIN"
+
+cat > "$POLKIT_DROPIN" <<'EOF'
+// Temporary first-boot NetworkManager permission for the isolated bd-oobe session.
+// Automatically deleted when First-Boot OOBE completes.
+polkit.addRule(function(action, subject) {
+    if (subject.user === "bd-oobe" &&
+        action.id.indexOf("org.freedesktop.NetworkManager.") === 0) {
+        return polkit.Result.YES;
+    }
+});
+EOF
+chmod 0644 "$POLKIT_DROPIN"
+
+exit 0

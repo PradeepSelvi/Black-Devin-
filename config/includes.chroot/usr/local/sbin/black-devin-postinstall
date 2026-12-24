@@ -43,5 +43,57 @@ rm -f "${ROOT}/home/"*/Desktop/install-black-devin.desktop
 rm -f "${ROOT}/etc/sudoers.d/live"
 rm -f "${ROOT}/etc/sudoers.d/10-black-devin-sudo"
 rm -f "${ROOT}/etc/skel/.config/black-devin/oobe-done"
+rm -f "${ROOT}/var/lib/black-devin/oobe-complete"
+
+echo "==> [black-devin-postinstall] Arming pre-desktop First-Boot OOBE kiosk on installed disk..."
+if [[ -f "${ROOT}/etc/lightdm/lightdm.conf" ]]; then
+    sed -i -r \
+        -e 's|^autologin-user=.*$|#autologin-user=|' \
+        -e 's|^autologin-user-timeout=.*$|#autologin-user-timeout=0|' \
+        -e 's|^autologin-session=.*$|#autologin-session=|' \
+        "${ROOT}/etc/lightdm/lightdm.conf" || true
+fi
+
+if chroot "${ROOT}" id bd-oobe >/dev/null 2>&1; then
+    chroot "${ROOT}" usermod -s /bin/sh -e "" bd-oobe 2>/dev/null || true
+else
+    chroot "${ROOT}" useradd --system --create-home --home-dir /var/lib/black-devin-oobe \
+        --shell /bin/sh --comment "Black Devin First-Boot Setup" bd-oobe || true
+    chroot "${ROOT}" passwd -l bd-oobe >/dev/null 2>&1 || true
+    chroot "${ROOT}" usermod -aG netdev,video,audio bd-oobe 2>/dev/null || true
+fi
+
+mkdir -p "${ROOT}/etc/lightdm/lightdm.conf.d" "${ROOT}/etc/sudoers.d" "${ROOT}/etc/polkit-1/rules.d"
+
+cat > "${ROOT}/etc/lightdm/lightdm.conf.d/99-black-devin-oobe.conf" <<'EOF'
+[Seat:*]
+autologin-user=bd-oobe
+autologin-user-timeout=0
+autologin-session=black-devin-oobe
+EOF
+chmod 0644 "${ROOT}/etc/lightdm/lightdm.conf.d/99-black-devin-oobe.conf"
+
+cat > "${ROOT}/etc/sudoers.d/99-black-devin-oobe-firstboot" <<'EOF'
+# Temporary first-boot permissions for hidden bd-oobe kiosk account.
+# Automatically deleted when First-Boot OOBE completes.
+Defaults:bd-oobe !requiretty
+bd-oobe ALL=(root) NOPASSWD: /usr/local/sbin/black-devin-oobe-apply /tmp/bd-oobe-*.json
+bd-oobe ALL=(root) NOPASSWD:SETENV: /usr/local/bin/install-black-devin
+bd-oobe ALL=(root) NOPASSWD: /usr/sbin/gparted, /usr/bin/gparted
+bd-oobe ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot
+EOF
+chmod 0440 "${ROOT}/etc/sudoers.d/99-black-devin-oobe-firstboot"
+
+cat > "${ROOT}/etc/polkit-1/rules.d/49-black-devin-oobe.rules" <<'EOF'
+// Temporary first-boot NetworkManager permission for the isolated bd-oobe session.
+// Automatically deleted when First-Boot OOBE completes.
+polkit.addRule(function(action, subject) {
+    if (subject.user === "bd-oobe" &&
+        action.id.indexOf("org.freedesktop.NetworkManager.") === 0) {
+        return polkit.Result.YES;
+    }
+});
+EOF
+chmod 0644 "${ROOT}/etc/polkit-1/rules.d/49-black-devin-oobe.rules"
 
 echo "==> [black-devin-postinstall] Done."

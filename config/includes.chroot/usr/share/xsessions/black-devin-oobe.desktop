@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Black Devin First-Boot Setup
+Comment=Isolated first-boot onboarding kiosk session
+Exec=/usr/local/bin/black-devin-oobe-session
+Type=Application
+NoDisplay=true
