@@ -110,6 +110,7 @@ jobs:
               'config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml',
               'config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml',
               'config/includes.chroot/etc/xdg/xfce4/panel/default.xml',
+              'config/includes.chroot/etc/xdg/menus/applications-merged/black-devin.menu',
               'config/includes.chroot/etc/libvirt/qemu/networks/lab-isolated.xml',
               'config/includes.chroot/usr/share/polkit-1/actions/org.blackdevin.oobe.policy',
           ]:
@@ -126,6 +127,7 @@ jobs:
               'config/includes.chroot/etc/calamares/modules/packages.conf',
               'config/includes.chroot/etc/calamares/modules/users.conf',
               'config/includes.chroot/etc/calamares/modules/mount.conf',
+              'config/includes.chroot/etc/calamares/modules/welcome.conf',
               'config/includes.chroot/opt/adlab/demo-target/compose.yml',
           ]:
               yaml.safe_load(open(yf, encoding='utf-8'))

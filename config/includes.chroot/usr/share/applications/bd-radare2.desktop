@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Radare2
+Comment=Reverse engineering framework and command-line disassembler
+Exec=xfce4-terminal -T 'Radare2' -e "bash -lc 'r2 -v; echo; echo \"Usage: r2 -A <binary>\"; exec bash'"
+Icon=utilities-terminal
+Terminal=false
+Categories=X-BlackDevin-RE;Development;Security;

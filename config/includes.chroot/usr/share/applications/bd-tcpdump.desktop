@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=tcpdump
+Comment=Command-line packet analyzer
+Exec=xfce4-terminal -T 'tcpdump' -e "bash -lc 'tcpdump --help; exec bash'"
+Icon=network-wired
+Terminal=false
+Categories=X-BlackDevin-Net;Network;

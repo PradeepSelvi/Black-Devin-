@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Lynis System Audit
+Comment=Run a quick host security hardening audit
+Exec=xfce4-terminal -T 'Lynis Audit' -e "bash -lc 'sudo lynis audit system --quick; exec bash'"
+Icon=security-high
+Terminal=false
+Categories=X-BlackDevin-Sec;Security;System;

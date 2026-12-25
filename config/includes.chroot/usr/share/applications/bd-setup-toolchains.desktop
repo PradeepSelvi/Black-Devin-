@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Toolchain Setup Manager
+Comment=Install or update optional developer and cybersecurity modules
+Exec=xfce4-terminal -T 'Black Devin Setup' -e "bash -lc 'black-devin-setup list; echo; echo \"Usage: sudo black-devin-setup <module>\"; exec bash'"
+Icon=system-software-install
+Terminal=false
+Categories=X-BlackDevin-Control;System;

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Version=1.0
+Type=Directory
+Name=07 - Black Devin Control & Auth
+Comment=System status, diagnostics, firewall modes, RBAC/MFA, and setup
+Icon=preferences-system

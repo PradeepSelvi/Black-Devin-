@@ -37,7 +37,10 @@ mkdir -p \
     "${PKG_ROOT}/usr/local/lib/black-devin-oobe" \
     "${PKG_ROOT}/usr/share/polkit-1/actions" \
     "${PKG_ROOT}/usr/share/applications" \
+    "${PKG_ROOT}/usr/share/desktop-directories" \
     "${PKG_ROOT}/usr/share/xsessions" \
+    "${PKG_ROOT}/etc/apparmor.d" \
+    "${PKG_ROOT}/etc/xdg/menus/applications-merged" \
     "${PKG_ROOT}/etc/xdg/autostart" \
     "${PKG_ROOT}/etc/sysctl.d" \
     "${PKG_ROOT}/etc/nftables.d" \
@@ -77,6 +80,16 @@ install -m 0644 "${SRC_CHROOT}/usr/share/polkit-1/actions/org.blackdevin.oobe.po
     "${PKG_ROOT}/usr/share/polkit-1/actions/org.blackdevin.oobe.policy"
 install -m 0644 "${SRC_CHROOT}/usr/share/applications/black-devin-oobe.desktop" \
     "${PKG_ROOT}/usr/share/applications/black-devin-oobe.desktop"
+for f in "${SRC_CHROOT}/usr/share/applications/"bd-*.desktop; do
+    install -m 0644 "${f}" "${PKG_ROOT}/usr/share/applications/$(basename "${f}")"
+done
+for f in "${SRC_CHROOT}/usr/share/desktop-directories/"black-devin-*.directory; do
+    install -m 0644 "${f}" "${PKG_ROOT}/usr/share/desktop-directories/$(basename "${f}")"
+done
+install -m 0644 "${SRC_CHROOT}/etc/xdg/menus/applications-merged/black-devin.menu" \
+    "${PKG_ROOT}/etc/xdg/menus/applications-merged/black-devin.menu"
+install -m 0644 "${SRC_CHROOT}/etc/apparmor.d/code-insiders" \
+    "${PKG_ROOT}/etc/apparmor.d/code-insiders"
 install -m 0644 "${SRC_CHROOT}/usr/share/xsessions/black-devin-oobe.desktop" \
     "${PKG_ROOT}/usr/share/xsessions/black-devin-oobe.desktop"
 install -m 0644 "${SRC_CHROOT}/etc/xdg/autostart/black-devin-oobe.desktop" \

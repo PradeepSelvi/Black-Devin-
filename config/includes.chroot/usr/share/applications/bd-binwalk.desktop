@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Binwalk
+Comment=Firmware image analysis and extraction tool
+Exec=xfce4-terminal -T 'Binwalk' -e "bash -lc 'binwalk --help; exec bash'"
+Icon=utilities-terminal
+Terminal=false
+Categories=X-BlackDevin-RE;Security;

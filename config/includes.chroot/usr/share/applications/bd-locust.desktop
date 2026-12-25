@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Locust Load Testing
+Comment=Python-based HTTP load testing and benchmarking framework
+Exec=xfce4-terminal -T 'Locust' -e "bash -lc 'locust --help; exec bash'"
+Icon=utilities-system-monitor
+Terminal=false
+Categories=X-BlackDevin-Sec;Development;

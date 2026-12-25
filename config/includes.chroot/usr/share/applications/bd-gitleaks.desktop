@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Gitleaks Secret Scanner
+Comment=Detect hardcoded secrets in git repos and directories
+Exec=xfce4-terminal -T 'Gitleaks' -e "bash -lc 'gitleaks --help; exec bash'"
+Icon=security-high
+Terminal=false
+Categories=X-BlackDevin-Sec;Security;

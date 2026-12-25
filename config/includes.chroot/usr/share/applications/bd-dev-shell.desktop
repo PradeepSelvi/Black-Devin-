@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Dev Toolchain Shell
+Comment=Open a terminal showing installed Rust, Go, .NET, Java, Python, and C/C++ versions
+Exec=xfce4-terminal -T 'Black Devin Dev Shell' -e "bash -lc 'echo \"=== Black Devin Dev Toolchains ===\"; rustc --version 2>/dev/null; go version 2>/dev/null; dotnet --version 2>/dev/null | sed \"s/^/.NET /\"; java -version 2>&1 | head -n1; python3 --version; gcc --version | head -n1; exec bash'"
+Icon=utilities-terminal
+Terminal=false
+Categories=X-BlackDevin-Dev;Development;

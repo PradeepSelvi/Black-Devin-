@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=JADX GUI
+Comment=Dex to Java decompiler GUI for Android APKs
+Exec=/usr/local/bin/jadx-gui
+Icon=applications-engineering
+Terminal=false
+Categories=X-BlackDevin-RE;Development;Security;

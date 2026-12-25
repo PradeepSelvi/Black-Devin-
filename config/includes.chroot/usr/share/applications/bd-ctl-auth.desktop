@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Auth & RBAC Tiers
+Comment=View enterprise authentication tiers, PAM lockout, and MFA controls
+Exec=xfce4-terminal -T 'Black Devin Auth' -e "bash -lc 'black-devin-ctl auth status; exec bash'"
+Icon=dialog-password
+Terminal=false
+Categories=X-BlackDevin-Control;Security;

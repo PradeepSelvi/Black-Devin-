@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Launch Isolated Demo Target
+Comment=Start the Plane 2 local Flask QA target on adlab-net
+Exec=xfce4-terminal -T 'Adlab Demo Target' -e "bash -lc 'adlab demo-up; exec bash'"
+Icon=computer
+Terminal=false
+Categories=X-BlackDevin-Virt;X-BlackDevin-Sec;

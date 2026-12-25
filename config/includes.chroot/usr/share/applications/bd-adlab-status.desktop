@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Adlab Status
+Comment=Check defensive lab isolation, Podman/KVM readiness, and toolchain versions
+Exec=xfce4-terminal -T 'Adlab Status' -e "bash -lc 'adlab status; exec bash'"
+Icon=security-high
+Terminal=false
+Categories=X-BlackDevin-Sec;Security;

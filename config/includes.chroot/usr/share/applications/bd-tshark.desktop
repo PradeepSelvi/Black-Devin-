@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=TShark
+Comment=Terminal-based Wireshark network protocol analyzer
+Exec=xfce4-terminal -T 'TShark' -e "bash -lc 'tshark -D; echo; echo \"Usage: tshark -i <iface>\"; exec bash'"
+Icon=network-wired
+Terminal=false
+Categories=X-BlackDevin-Net;Network;

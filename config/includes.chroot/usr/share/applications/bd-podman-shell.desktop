@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Podman & Distrobox Shell
+Comment=Rootless container and distrobox runtime environment
+Exec=xfce4-terminal -T 'Podman & Distrobox' -e "bash -lc 'podman --version; distrobox --version; exec bash'"
+Icon=computer
+Terminal=false
+Categories=X-BlackDevin-Virt;System;

@@ -1,0 +1,8 @@
+abi <abi/4.0>,
+include <tunables/global>
+
+profile vscode-insiders /usr/share/code-insiders{/bin,}/code-insiders flags=(unconfined) {
+  userns,
+
+  include if exists <local/code-insiders>
+}

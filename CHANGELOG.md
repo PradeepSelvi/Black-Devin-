@@ -3,6 +3,21 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.3] - 2026-12-25
+
+Disk-full/GRUB black-screen prevention, VMware/QEMU display integration, VS Code Insiders AppArmor profile, Firefox ESR skel cleanup, low-disk alert, and Kali-style categorized Applications Menu.
+
+### Fixed
+- **Disk-full (`ENOSPC`) / post-GRUB black screen & Firefox `Profile Missing`:** Added `config/includes.chroot/etc/calamares/modules/welcome.conf` enforcing `requiredStorage: 32` GiB and `requiredRam: 2.0` GiB so Calamares blocks undersized 20 GiB disks (uncompressed OS is ~15 GiB). *(Expand VMware virtual disks to 40–50 GiB before installing.)*
+- **GRUB-to-KMS black screen handoff:** Removed `GRUB_GFXPAYLOAD_LINUX="keep"` from `99-black-devin.cfg` so `vmwgfx`/Intel/AMD KMS drivers take over cleanly after GRUB on VMware BIOS/UEFI and bare metal.
+- **VS Code Insiders AppArmor `userns` profile:** Added `/etc/apparmor.d/code-insiders` mirroring Debian 13's `/etc/apparmor.d/code` unconfined `userns` grant.
+- **Firefox ESR default profile cleanup:** Replaced empty `/etc/skel/.mozilla/firefox/default-esr/.keep` with a valid `prefs.js` (`0644`).
+
+### Added
+- **Kali-style Categorized Applications Menu:** Merged `black-devin.menu` into XFCE Whisker Menu with 7 numbered top-level categories (`01 - Development & IDEs` through `07 - Black Devin Control & Auth`), 7 `.directory` descriptors, 31 `bd-*.desktop` launchers, and improved Whisker Menu dimensions (`600x620`, unsorted numbered order).
+- **VM Guest Display & Integration:** Installed `open-vm-tools-desktop`, `spice-vdagent`, and `qemu-guest-agent`.
+- **Proactive Low-Disk Warning:** Added a red `⚠ DISK XX%` alert in `black-devin-panel-status` whenever root `/` reaches ≥90% usage, plus free-space readout in the tooltip and click dialog.
+
 ## [1.6.2] - 2026-12-24
 
 Calamares `libpam-tmpdir` (`TMPDIR=/tmp/user/0`) chroot isolation fix and end-to-end installer hardening.

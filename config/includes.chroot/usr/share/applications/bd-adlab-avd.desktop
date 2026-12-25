@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Android AVD Lab (adlab-avd)
+Comment=Manage isolated KVM Android emulator instances
+Exec=xfce4-terminal -T 'Black Devin AVD Lab' -e "bash -lc 'adlab-avd status; echo; echo \"Commands: adlab-avd init | start | frida-setup\"; exec bash'"
+Icon=phone
+Terminal=false
+Categories=X-BlackDevin-Mobile;Development;

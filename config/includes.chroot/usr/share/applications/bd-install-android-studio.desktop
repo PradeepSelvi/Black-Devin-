@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Install / Update Android Studio
+Comment=Download and install the latest official Android Studio IDE into /opt/android-studio
+Exec=xfce4-terminal -T 'Install Android Studio' -e "bash -lc 'sudo install-android-studio --download; echo; read -r -p \"Press Enter to close...\"'"
+Icon=applications-development
+Terminal=false
+Categories=X-BlackDevin-Mobile;X-BlackDevin-Dev;

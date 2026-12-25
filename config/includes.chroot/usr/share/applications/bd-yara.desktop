@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=YARA
+Comment=Pattern-matching Swiss knife for malware and binary research
+Exec=xfce4-terminal -T 'YARA' -e "bash -lc 'yara --help; exec bash'"
+Icon=utilities-terminal
+Terminal=false
+Categories=X-BlackDevin-RE;Security;

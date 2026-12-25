@@ -252,8 +252,10 @@ chmod 644 /usr/share/pixmaps/black-devin-logo.png 2>/dev/null || true
 chmod 644 /boot/grub/themes/black-devin/* 2>/dev/null || true
 chmod 644 /etc/audit/rules.d/* 2>/dev/null || true
 chmod 644 /etc/skel/.gitconfig 2>/dev/null || true
-chmod 644 /etc/skel/.mozilla/firefox/profiles.ini 2>/dev/null || true
+chmod 644 /etc/skel/.mozilla/firefox/profiles.ini /etc/skel/.mozilla/firefox/default-esr/prefs.js 2>/dev/null || true
 chmod 644 /etc/skel/.mozilla/firefox/black-devin-lab/user.js 2>/dev/null || true
+chmod 644 /etc/apparmor.d/code-insiders 2>/dev/null || true
+chmod 644 /etc/xdg/menus/applications-merged/black-devin.menu /usr/share/desktop-directories/black-devin-*.directory /usr/share/applications/bd-*.desktop 2>/dev/null || true
 chmod 644 /usr/share/applications/black-devin-firefox-lab.desktop /usr/share/applications/black-devin-rofi.desktop /usr/share/applications/black-devin-oobe.desktop 2>/dev/null || true
 chmod 644 /usr/share/xsessions/black-devin-oobe.desktop 2>/dev/null || true
 chmod 644 /usr/share/polkit-1/actions/org.blackdevin.oobe.policy 2>/dev/null || true

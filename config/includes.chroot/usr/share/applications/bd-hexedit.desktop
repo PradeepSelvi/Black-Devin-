@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Hexedit
+Comment=Terminal hexadecimal binary editor
+Exec=xfce4-terminal -T 'Hexedit' -e "bash -lc 'hexedit --help; exec bash'"
+Icon=utilities-terminal
+Terminal=false
+Categories=X-BlackDevin-RE;Utility;

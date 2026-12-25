@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Black Devin Status
+Comment=Display OS release, active mode, firewall, AppArmor, and health summary
+Exec=xfce4-terminal -T 'Black Devin Status' -e "bash -lc 'black-devin-ctl status; exec bash'"
+Icon=preferences-system
+Terminal=false
+Categories=X-BlackDevin-Control;System;

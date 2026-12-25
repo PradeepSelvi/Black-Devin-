@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Bandit (Python SAST)
+Comment=Find common security issues in Python code
+Exec=xfce4-terminal -T 'Bandit' -e "bash -lc 'bandit --help; exec bash'"
+Icon=security-high
+Terminal=false
+Categories=X-BlackDevin-Sec;Security;Development;

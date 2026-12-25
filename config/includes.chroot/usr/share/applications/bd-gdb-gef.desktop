@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=GDB + GEF
+Comment=GNU Debugger enhanced with GEF for binary analysis
+Exec=xfce4-terminal -T 'GDB + GEF' -e "bash -lc 'gdb --version | head -n1; echo \"GEF config: /opt/gef/gef.py\"; echo \"Usage: gdb <binary>\"; exec bash'"
+Icon=utilities-terminal
+Terminal=false
+Categories=X-BlackDevin-RE;Development;Security;

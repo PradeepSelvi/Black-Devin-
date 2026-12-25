@@ -1,0 +1,86 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+  "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+
+<Menu>
+    <Name>Xfce</Name>
+
+    <Menu>
+        <Name>BlackDevin-01-Dev</Name>
+        <Directory>black-devin-01-dev.directory</Directory>
+        <Include>
+            <Category>X-BlackDevin-Dev</Category>
+            <Filename>com.microsoft.VSCode.desktop</Filename>
+            <Filename>com.microsoft.VSCodeInsiders.desktop</Filename>
+            <Filename>android-studio.desktop</Filename>
+        </Include>
+    </Menu>
+
+    <Menu>
+        <Name>BlackDevin-02-RE</Name>
+        <Directory>black-devin-02-re.directory</Directory>
+        <Include>
+            <Category>X-BlackDevin-RE</Category>
+            <Filename>ghidra.desktop</Filename>
+        </Include>
+    </Menu>
+
+    <Menu>
+        <Name>BlackDevin-03-Mobile</Name>
+        <Directory>black-devin-03-mobile.directory</Directory>
+        <Include>
+            <Category>X-BlackDevin-Mobile</Category>
+        </Include>
+    </Menu>
+
+    <Menu>
+        <Name>BlackDevin-04-Sec</Name>
+        <Directory>black-devin-04-sec.directory</Directory>
+        <Include>
+            <Category>X-BlackDevin-Sec</Category>
+            <Filename>org.bleachbit.BleachBit.desktop</Filename>
+        </Include>
+    </Menu>
+
+    <Menu>
+        <Name>BlackDevin-05-Net</Name>
+        <Directory>black-devin-05-net.directory</Directory>
+        <Include>
+            <Category>X-BlackDevin-Net</Category>
+            <Filename>org.wireshark.Wireshark.desktop</Filename>
+            <Filename>black-devin-firefox-lab.desktop</Filename>
+        </Include>
+    </Menu>
+
+    <Menu>
+        <Name>BlackDevin-06-Virt</Name>
+        <Directory>black-devin-06-virt.directory</Directory>
+        <Include>
+            <Category>X-BlackDevin-Virt</Category>
+            <Filename>virt-manager.desktop</Filename>
+            <Filename>gparted.desktop</Filename>
+            <Filename>timeshift-gtk.desktop</Filename>
+        </Include>
+    </Menu>
+
+    <Menu>
+        <Name>BlackDevin-07-Control</Name>
+        <Directory>black-devin-07-control.directory</Directory>
+        <Include>
+            <Category>X-BlackDevin-Control</Category>
+            <Filename>black-devin-oobe.desktop</Filename>
+        </Include>
+    </Menu>
+
+    <Layout>
+        <Menuname>BlackDevin-01-Dev</Menuname>
+        <Menuname>BlackDevin-02-RE</Menuname>
+        <Menuname>BlackDevin-03-Mobile</Menuname>
+        <Menuname>BlackDevin-04-Sec</Menuname>
+        <Menuname>BlackDevin-05-Net</Menuname>
+        <Menuname>BlackDevin-06-Virt</Menuname>
+        <Menuname>BlackDevin-07-Control</Menuname>
+        <Separator/>
+        <Merge type="menus"/>
+        <Merge type="files"/>
+    </Layout>
+</Menu>

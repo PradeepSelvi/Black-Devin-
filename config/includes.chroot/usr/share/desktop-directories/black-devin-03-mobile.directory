@@ -1,0 +1,6 @@
+[Desktop Entry]
+Version=1.0
+Type=Directory
+Name=03 - Mobile & Android Lab
+Comment=Isolated Android AVD, Frida instrumentation, ADB/Fastboot, and Studio
+Icon=phone

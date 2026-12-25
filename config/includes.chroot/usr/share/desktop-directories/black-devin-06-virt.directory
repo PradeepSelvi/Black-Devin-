@@ -1,0 +1,6 @@
+[Desktop Entry]
+Version=1.0
+Type=Directory
+Name=06 - Virtualization & Lab Runtime
+Comment=KVM, Podman/Distrobox containers, demo targets, and storage snapshots
+Icon=computer

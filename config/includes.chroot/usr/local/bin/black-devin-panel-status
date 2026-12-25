@@ -28,6 +28,17 @@ case "$MODE" in
         ;;
 esac
 
-printf '<txt> %s </txt>\n' "$LABEL"
+DISK_PCT="$(df -P / 2>/dev/null | awk 'NR==2 {gsub(/%/,"",$5); print $5}' || echo 0)"
+DISK_AVAIL="$(df -h / 2>/dev/null | awk 'NR==2 {print $4}' || echo '?')"
+DISK_WARN=""
+case "$DISK_PCT" in
+    ''|*[!0-9]*) DISK_PCT=0 ;;
+esac
+if [[ "$DISK_PCT" -ge 90 ]]; then
+    DISK_WARN="  <span foreground='#f87171' weight='bold'>&#9888; DISK ${DISK_PCT}%</span>"
+fi
+TIP="${TIP} | Root /: ${DISK_PCT}% used (${DISK_AVAIL} free)"
+
+printf '<txt> %s%s </txt>\n' "$LABEL" "$DISK_WARN"
 printf '<tool>%s</tool>\n' "$TIP"
-printf "<txtclick>xfce4-terminal -e \"bash -lc 'black-devin-ctl status; echo; read -r -p \\\"Press Enter to close...\\\"'\"</txtclick>\n"
+printf "<txtclick>xfce4-terminal -e \"bash -lc 'black-devin-ctl status; echo; df -h /; echo; read -r -p \\\"Press Enter to close...\\\"'\"</txtclick>\n"

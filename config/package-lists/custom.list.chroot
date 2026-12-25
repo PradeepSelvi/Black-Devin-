@@ -103,3 +103,8 @@ unattended-upgrades
 needrestart
 timeshift
 flatpak
+
+# --- VM guest display & integration ---
+open-vm-tools-desktop
+spice-vdagent
+qemu-guest-agent

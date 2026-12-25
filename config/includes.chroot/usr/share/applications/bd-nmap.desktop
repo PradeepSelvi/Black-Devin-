@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Nmap
+Comment=Network discovery and service inspection utility
+Exec=xfce4-terminal -T 'Nmap' -e "bash -lc 'nmap --help; exec bash'"
+Icon=network-wired
+Terminal=false
+Categories=X-BlackDevin-Net;Network;

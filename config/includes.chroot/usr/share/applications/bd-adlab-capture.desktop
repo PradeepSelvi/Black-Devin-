@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Lab Packet Capture (adlab)
+Comment=Capture traffic on the isolated 10.99.0.0/24 lab bridge to pcap
+Exec=xfce4-terminal -T 'Adlab Capture' -e "bash -lc 'adlab capture --help 2>&1 || echo \"Usage: adlab capture [seconds]\"; exec bash'"
+Icon=network-wired
+Terminal=false
+Categories=X-BlackDevin-Net;Network;

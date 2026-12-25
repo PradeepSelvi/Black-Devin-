@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Security Mode Switcher (daily/lab/tor)
+Comment=Switch Black Devin firewall and isolation profile
+Exec=xfce4-terminal -T 'Black Devin Mode' -e "bash -lc 'black-devin-ctl mode --help 2>&1 || black-devin-ctl --help; exec bash'"
+Icon=preferences-system
+Terminal=false
+Categories=X-BlackDevin-Control;Security;

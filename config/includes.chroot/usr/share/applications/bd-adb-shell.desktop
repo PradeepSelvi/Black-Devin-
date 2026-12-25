@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=ADB & Fastboot Shell
+Comment=Android Debug Bridge and Fastboot CLI shell
+Exec=xfce4-terminal -T 'ADB & Fastboot' -e "bash -lc 'adb version; echo; fastboot --version; exec bash'"
+Icon=phone
+Terminal=false
+Categories=X-BlackDevin-Mobile;Development;

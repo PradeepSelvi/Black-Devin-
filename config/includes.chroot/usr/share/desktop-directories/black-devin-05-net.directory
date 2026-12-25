@@ -1,0 +1,6 @@
+[Desktop Entry]
+Version=1.0
+Type=Directory
+Name=05 - Network & Packet Analysis
+Comment=Packet capture, protocol inspection, and isolated lab browsing
+Icon=network-wired

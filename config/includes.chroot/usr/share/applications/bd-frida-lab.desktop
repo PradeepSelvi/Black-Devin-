@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Frida Instrumentation Lab
+Comment=Dynamic binary instrumentation toolkit for mobile QA
+Exec=xfce4-terminal -T 'Frida Lab' -e "bash -lc 'frida --version; echo; frida-ps --help | head -n20; exec bash'"
+Icon=phone
+Terminal=false
+Categories=X-BlackDevin-Mobile;X-BlackDevin-RE;Security;

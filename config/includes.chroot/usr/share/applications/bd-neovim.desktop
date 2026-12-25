@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Neovim
+Comment=Modern modal terminal editor
+Exec=xfce4-terminal -T 'Neovim' -e "bash -lc 'nvim; exec bash'"
+Icon=nvim
+Terminal=false
+Categories=X-BlackDevin-Dev;Development;TextEditor;

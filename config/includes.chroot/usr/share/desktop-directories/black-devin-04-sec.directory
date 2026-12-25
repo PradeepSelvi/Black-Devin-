@@ -1,0 +1,6 @@
+[Desktop Entry]
+Version=1.0
+Type=Directory
+Name=04 - Defensive Security & SAST
+Comment=Static analysis, secret scanning, vulnerability auditing, and load testing
+Icon=security-high

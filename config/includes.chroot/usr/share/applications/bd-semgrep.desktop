@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Semgrep SAST
+Comment=Semantic static analysis scanner for source code
+Exec=xfce4-terminal -T 'Semgrep' -e "bash -lc 'semgrep --help; exec bash'"
+Icon=security-high
+Terminal=false
+Categories=X-BlackDevin-Sec;Security;Development;

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Apktool
+Comment=Decode and rebuild Android APK resources
+Exec=xfce4-terminal -T 'Apktool' -e "bash -lc 'apktool --version; echo; echo \"Usage: apktool d <app.apk>\"; exec bash'"
+Icon=utilities-terminal
+Terminal=false
+Categories=X-BlackDevin-RE;X-BlackDevin-Mobile;Security;
