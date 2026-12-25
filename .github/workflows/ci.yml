@@ -58,6 +58,7 @@ jobs:
             config/includes.chroot/usr/local/bin/adlab-avd \
             config/includes.chroot/usr/local/sbin/black-devin-bootloader-config \
             config/includes.chroot/usr/local/sbin/black-devin-postinstall \
+            config/includes.chroot/usr/local/sbin/black-devin-provision \
             config/includes.chroot/etc/bash_completion.d/black-devin; do
             bash -n "$s"
           done
@@ -91,6 +92,7 @@ jobs:
             config/includes.chroot/usr/local/bin/firefox-lab \
             config/includes.chroot/usr/local/sbin/black-devin-bootloader-config \
             config/includes.chroot/usr/local/sbin/black-devin-postinstall \
+            config/includes.chroot/usr/local/sbin/black-devin-provision \
             config/includes.chroot/usr/local/sbin/black-devin-oobe-handoff-cleanup \
             config/includes.chroot/lib/live/config/9991-black-devin-groups \
             config/includes.chroot/lib/live/config/9992-black-devin-oobe

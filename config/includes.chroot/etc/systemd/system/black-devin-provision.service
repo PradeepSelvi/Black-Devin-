@@ -1,0 +1,15 @@
+[Unit]
+Description=Black Devin First-Boot & Pending Software Provisioner
+ConditionPathExists=/var/lib/black-devin/software-profile.json
+After=network-online.target systemd-timesyncd.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/black-devin-provision
+StandardOutput=journal
+StandardError=journal
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

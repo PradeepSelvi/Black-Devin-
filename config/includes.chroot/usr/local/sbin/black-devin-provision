@@ -1,0 +1,253 @@
+#!/usr/bin/env bash
+# Black Devin declarative software profile provisioner
+# Reads /var/lib/black-devin/software-profile.json and installs any pending
+# optional modules via /usr/local/bin/black-devin-setup when online.
+# Offline or partial mirror errors never fail systemd boot: unfinished modules
+# remain queued automatically for the next 'sudo black-devin-ctl upgrade'.
+set -uo pipefail
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
+
+PROFILE_FILE="/var/lib/black-devin/software-profile.json"
+LOG_FILE="/var/log/black-devin-provision.log"
+SETUP_BIN="/usr/local/bin/black-devin-setup"
+
+MODE="apply"
+if [[ "${1:-}" == "--status" ]]; then
+    MODE="status"
+elif [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+    cat <<'EOF'
+Usage: black-devin-provision [--status]
+
+Applies pending optional software modules declared in:
+  /var/lib/black-devin/software-profile.json
+EOF
+    exit 0
+fi
+
+compute_profile_json() {
+    python3 - "${PROFILE_FILE}" <<'PYEOF'
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+
+ALL_MODULES = [
+    "flathub", "vscodium", "vscode", "rust", "go", "node", "docker",
+    "mitmproxy", "ghidra", "burp", "zaproxy", "seclists",
+    "playwright", "bruno", "k6", "k8s",
+    "osint-pro", "dfir-pro", "tor-browser", "wine", "dbeaver", "creative",
+]
+VALID_SET = set(ALL_MODULES)
+
+PRESETS = {
+    "minimal": [],
+    "developer": ["docker", "vscodium", "bruno", "playwright", "k6", "k8s", "dbeaver"],
+    "cyber-pro": ["burp", "zaproxy", "seclists", "osint-pro", "dfir-pro", "tor-browser"],
+    "full-workstation": [
+        "flathub", "vscodium", "docker", "burp", "zaproxy", "seclists",
+        "playwright", "bruno", "k6", "k8s", "osint-pro", "dfir-pro",
+        "tor-browser", "wine", "dbeaver", "creative",
+    ],
+    "custom": [],
+}
+
+def run_out(cmd):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=4, check=False)
+        return p.stdout if p.returncode == 0 else ""
+    except Exception:
+        return ""
+
+def is_installed(mod_id):
+    if mod_id == "flathub":
+        return bool(shutil.which("flatpak")) and "flathub" in run_out(["flatpak", "remotes"]).split()
+    if mod_id == "vscodium":
+        return shutil.which("codium") is not None
+    if mod_id == "vscode":
+        return shutil.which("code") is not None
+    if mod_id == "rust":
+        return os.access("/opt/rust/cargo/bin/rustc", os.X_OK) or shutil.which("rustc") is not None
+    if mod_id == "go":
+        return os.access("/usr/local/go/bin/go", os.X_OK) or shutil.which("go") is not None
+    if mod_id == "node":
+        return shutil.which("node") is not None and shutil.which("npm") is not None
+    if mod_id == "docker":
+        return shutil.which("docker") is not None
+    if mod_id == "mitmproxy":
+        return shutil.which("mitmproxy") is not None
+    if mod_id == "ghidra":
+        return os.access("/usr/local/bin/ghidraRun", os.X_OK) or os.access("/usr/local/bin/ghidra", os.X_OK)
+    if mod_id == "burp":
+        return os.access("/usr/local/bin/burpsuite", os.X_OK)
+    if mod_id == "zaproxy":
+        return bool(shutil.which("flatpak")) and "org.zaproxy.ZAP" in run_out(["flatpak", "list", "--app"])
+    if mod_id == "seclists":
+        return os.path.isdir("/usr/share/seclists")
+    if mod_id == "playwright":
+        return os.access("/usr/local/bin/playwright", os.X_OK) or os.access("/opt/adlab/venv-playwright/bin/playwright", os.X_OK)
+    if mod_id == "bruno":
+        return shutil.which("bruno") is not None or subprocess.run(["dpkg", "-s", "bruno"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode == 0
+    if mod_id == "k6":
+        return shutil.which("k6") is not None
+    if mod_id == "k8s":
+        return all(shutil.which(b) is not None for b in ("kubectl", "helm", "k9s"))
+    if mod_id == "osint-pro":
+        return os.access("/usr/local/bin/maigret", os.X_OK) and os.access("/usr/local/bin/theHarvester", os.X_OK)
+    if mod_id == "dfir-pro":
+        return shutil.which("log2timeline.py") is not None and shutil.which("autopsy") is not None
+    if mod_id == "tor-browser":
+        return bool(shutil.which("flatpak")) and "org.torproject.torbrowser-launcher" in run_out(["flatpak", "list", "--app"])
+    if mod_id == "wine":
+        return shutil.which("wine") is not None
+    if mod_id == "dbeaver":
+        return shutil.which("dbeaver-ce") is not None or subprocess.run(["dpkg", "-s", "dbeaver-ce"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode == 0
+    if mod_id == "creative":
+        return shutil.which("gimp") is not None and shutil.which("inkscape") is not None and os.path.isfile("/usr/share/applications/libreoffice-draw.desktop")
+    return False
+
+p = pathlib.Path(sys.argv[1])
+if not p.is_file():
+    print(json.dumps({
+        "configured": False,
+        "preset": "none",
+        "owner": "",
+        "effective_desired": [],
+        "installed": [],
+        "pending": [],
+    }))
+    raise SystemExit(0)
+
+try:
+    data = json.loads(p.read_text(encoding="utf-8"))
+except Exception as exc:
+    print(json.dumps({"configured": False, "error": str(exc), "preset": "error", "owner": "", "effective_desired": [], "installed": [], "pending": []}))
+    raise SystemExit(0)
+
+preset = str(data.get("preset", "custom"))
+if preset not in PRESETS:
+    preset = "custom"
+owner = str(data.get("owner", "") or "")
+raw_desired = data.get("desired_modules", [])
+if not isinstance(raw_desired, list):
+    raw_desired = []
+
+effective = []
+seen = set()
+for m in list(PRESETS[preset]) + [x for x in raw_desired if isinstance(x, str)]:
+    if m in VALID_SET and m not in seen:
+        effective.append(m)
+        seen.add(m)
+
+installed = [m for m in effective if is_installed(m)]
+pending = [m for m in effective if m not in installed]
+
+print(json.dumps({
+    "configured": True,
+    "preset": preset,
+    "owner": owner,
+    "effective_desired": effective,
+    "installed": installed,
+    "pending": pending,
+}))
+PYEOF
+}
+
+PROFILE_JSON="$(compute_profile_json)"
+
+if [[ "${MODE}" == "status" ]]; then
+    python3 - "${PROFILE_JSON}" <<'PYEOF'
+import json, sys
+d = json.loads(sys.argv[1])
+if not d.get("configured"):
+    if d.get("error"):
+        print(f"Software Profile: ERROR ({d['error']})")
+    else:
+        print("Software Profile: not configured (no /var/lib/black-devin/software-profile.json)")
+    raise SystemExit(0)
+print(f"Software Profile Preset: {d['preset']}")
+print(f"Owner Account:           {d['owner'] or '(system)'}")
+print(f"Desired Modules ({len(d['effective_desired'])}):   {', '.join(d['effective_desired']) or 'none'}")
+print(f"Installed ({len(d['installed'])}):         {', '.join(d['installed']) or 'none'}")
+print(f"Pending ({len(d['pending'])}):           {', '.join(d['pending']) or 'none'}")
+PYEOF
+    exit 0
+fi
+
+if [[ "${EUID}" -ne 0 ]]; then
+    echo "ERROR: black-devin-provision requires root privileges (use --status for read-only view)." >&2
+    exit 1
+fi
+
+mkdir -p "$(dirname "${LOG_FILE}")"
+touch "${LOG_FILE}"
+chmod 0644 "${LOG_FILE}"
+
+log() {
+    local msg
+    msg="[$(date -u '+%Y-%m-%d %H:%M:%S UTC')] $*"
+    echo "${msg}" | tee -a "${LOG_FILE}"
+}
+
+CONFIGURED="$(printf '%s' "${PROFILE_JSON}" | python3 -c "import json,sys; print('1' if json.load(sys.stdin).get('configured') else '0')")"
+if [[ "${CONFIGURED}" != "1" ]]; then
+    log "[INFO] No software profile configured; nothing to provision."
+    exit 0
+fi
+
+OWNER="$(printf '%s' "${PROFILE_JSON}" | python3 -c "import json,sys; print(json.load(sys.stdin).get('owner',''))")"
+PRESET="$(printf '%s' "${PROFILE_JSON}" | python3 -c "import json,sys; print(json.load(sys.stdin).get('preset','custom'))")"
+mapfile -t PENDING < <(printf '%s' "${PROFILE_JSON}" | python3 -c "import json,sys; print('\n'.join(json.load(sys.stdin).get('pending', [])))" | sed '/^$/d')
+
+if [[ "${#PENDING[@]}" -eq 0 ]]; then
+    log "[OK] Preset '${PRESET}': all desired modules are already installed."
+    exit 0
+fi
+
+log "[INFO] Preset '${PRESET}': ${#PENDING[@]} pending module(s): ${PENDING[*]}"
+
+# Check online connectivity before attempting package downloads
+ONLINE=0
+if getent hosts deb.debian.org >/dev/null 2>&1; then
+    if curl -fsSI --connect-timeout 5 https://deb.debian.org >/dev/null 2>&1 || \
+       curl -fsSI --connect-timeout 5 http://deb.debian.org/debian/ >/dev/null 2>&1; then
+        ONLINE=1
+    fi
+fi
+
+if [[ "${ONLINE}" -ne 1 ]]; then
+    log "[INFO] Offline — keeping ${#PENDING[@]} pending module(s) queued in ${PROFILE_FILE} for next 'sudo black-devin-ctl upgrade'."
+    exit 0
+fi
+
+if [[ ! -x "${SETUP_BIN}" ]]; then
+    log "[WARN] Missing ${SETUP_BIN}; cannot provision pending modules."
+    exit 0
+fi
+
+log "[INFO] Online — starting black-devin-setup for: ${PENDING[*]}"
+rc=0
+if [[ -n "${OWNER}" ]] && id "${OWNER}" >/dev/null 2>&1; then
+    SUDO_USER="${OWNER}" "${SETUP_BIN}" "${PENDING[@]}" >> "${LOG_FILE}" 2>&1 || rc=$?
+else
+    "${SETUP_BIN}" "${PENDING[@]}" >> "${LOG_FILE}" 2>&1 || rc=$?
+fi
+
+if [[ "${rc}" -eq 0 ]]; then
+    log "[OK] All pending modules installed successfully."
+    NOTIF_MSG="All pending Black Devin software modules are ready."
+else
+    log "[WARN] black-devin-setup exited with status ${rc}; unfinished modules remain queued for the next 'sudo black-devin-ctl upgrade'."
+    NOTIF_MSG="Some modules could not finish yet and remain queued for your next upgrade."
+fi
+
+# Best-effort non-blocking desktop notification for the owner account
+if [[ -n "${OWNER}" ]] && command -v notify-send >/dev/null 2>&1 && id "${OWNER}" >/dev/null 2>&1; then
+    OWNER_UID="$(id -u "${OWNER}")"
+    if [[ -S "/run/user/${OWNER_UID}/bus" ]]; then
+        su -s /bin/sh "${OWNER}" -c "DBUS_SESSION_BUS_ADDRESS='unix:path=/run/user/${OWNER_UID}/bus' notify-send 'Black Devin Setup' '${NOTIF_MSG}'" >/dev/null 2>&1 || true
+    fi
+fi
+
+exit 0

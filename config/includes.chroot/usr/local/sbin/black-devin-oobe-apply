@@ -33,10 +33,14 @@ ALLOWED_MODES = {"daily", "lab", "tor"}
 ALLOWED_SHELLS = {"/bin/bash", "/usr/bin/zsh"}
 ALLOWED_TIERS = {"standard", "operator", "admin"}
 ALLOWED_THEMES = {"Orchis-Dark-Compact", "Orchis-Dark", "Arc-Dark"}
+ALLOWED_PRESETS = {"minimal", "developer", "cyber-pro", "full-workstation", "custom"}
 ALLOWED_MODULES = {
     "flathub", "vscodium", "vscode", "rust", "go", "node",
     "docker", "mitmproxy", "ghidra", "burp", "zaproxy", "seclists",
+    "playwright", "bruno", "k6", "k8s",
+    "osint-pro", "dfir-pro", "tor-browser", "wine", "dbeaver", "creative",
 }
+SOFTWARE_PROFILE_PATH = pathlib.Path("/var/lib/black-devin/software-profile.json")
 RESERVED_USERS = {
     "root", "bd-oobe", "nobody", "daemon", "bin", "sys", "sync",
     "games", "man", "lp", "mail", "news", "uucp", "proxy", "www-data",
@@ -143,6 +147,10 @@ def validate_payload(data: dict[str, Any]) -> list[str]:
             if "keymap" in up and (not isinstance(up["keymap"], str) or not KEYMAP_RE.match(up["keymap"])):
                 errors.append(f"Invalid user_prefs.keymap: {up['keymap']!r}")
 
+    preset = data.get("software_preset")
+    if preset is not None and preset not in ALLOWED_PRESETS:
+        errors.append(f"Invalid software_preset: {preset!r}")
+
     mods = data.get("selected_modules")
     if mods is not None:
         if not isinstance(mods, list) or not all(isinstance(m, str) and m in ALLOWED_MODULES for m in mods):
@@ -199,6 +207,40 @@ def _ensure_locale_generated(locale: str) -> None:
         _run(["locale-gen", locale], timeout=90)
 
 
+def _write_software_profile(preset: str, selected_mods: list[str], owner: str, merge_existing: bool = False) -> None:
+    existing_desired: list[str] = []
+    if merge_existing and SOFTWARE_PROFILE_PATH.is_file():
+        try:
+            old = json.loads(SOFTWARE_PROFILE_PATH.read_text(encoding="utf-8"))
+            if isinstance(old.get("desired_modules"), list):
+                existing_desired = [m for m in old["desired_modules"] if isinstance(m, str) and m in ALLOWED_MODULES]
+            if not owner and isinstance(old.get("owner"), str):
+                owner = old["owner"]
+        except (OSError, ValueError):
+            pass
+
+    merged: list[str] = []
+    seen: set[str] = set()
+    for m in existing_desired + [x for x in selected_mods if x in ALLOWED_MODULES]:
+        if m not in seen:
+            merged.append(m)
+            seen.add(m)
+
+    SOFTWARE_PROFILE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    SOFTWARE_PROFILE_PATH.write_text(
+        json.dumps(
+            {
+                "preset": preset if preset in ALLOWED_PRESETS else "custom",
+                "owner": owner,
+                "desired_modules": merged,
+                "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    SOFTWARE_PROFILE_PATH.chmod(0o644)
 def _strip_lightdm_main_autologin() -> None:
     main_cfg = pathlib.Path("/etc/lightdm/lightdm.conf")
     if not main_cfg.is_file():
@@ -256,26 +298,33 @@ def _write_first_login_prefs(uname: str, user_prefs: dict[str, Any], selected_mo
             encoding="utf-8",
         )
     if selected_mods:
-        mod_str = " ".join(shlex.quote(m) for m in selected_mods)
-        runner_path = bd_dir / "run-setup.sh"
+        runner_path = bd_dir / "watch-provision.sh"
         runner_path.write_text(
             "#!/bin/bash\n"
-            f"sudo black-devin-setup {mod_str}\n"
-            "rc=$?\n"
+            "LOG=/var/log/black-devin-provision.log\n"
+            "echo '==> Black Devin is provisioning your selected software in the background (no password needed).'\n"
+            "echo '==> Closing this window will NOT stop the installation.'\n"
             "echo\n"
-            'if [ "$rc" -eq 0 ]; then\n'
-            '    echo "[OK] All selected toolchains are ready! Closing in 5 seconds..."\n'
-            "    sleep 5\n"
+            "for _ in $(seq 1 15); do [ -f \"$LOG\" ] && break; sleep 1; done\n"
+            "if [ -f \"$LOG\" ]; then\n"
+            "    tail -n +1 -f \"$LOG\" &\n"
+            "    TPID=$!\n"
+            "    while systemctl is-active --quiet black-devin-provision.service 2>/dev/null; do sleep 2; done\n"
+            "    sleep 1\n"
+            "    kill \"$TPID\" 2>/dev/null || true\n"
+            "    echo\n"
+            "    echo '[OK] Provisioning pass finished. Pending modules (if offline) will finish on next: sudo black-devin-ctl upgrade'\n"
+            "    read -r -p 'Press Enter to close...' _\n"
             "else\n"
-            '    echo "[WARN] Some setup modules reported issues (see above). You can retry anytime with: sudo black-devin-setup ..."\n'
-            '    read -r -p "Press Enter to close..." _\n'
+            "    echo '[INFO] Provisioner queued. Check status anytime with: black-devin-ctl profile status'\n"
+            "    sleep 4\n"
             "fi\n",
             encoding="utf-8",
         )
         runner_path.chmod(0o755)
         lines.append(
             f"if command -v xfce4-terminal >/dev/null 2>&1; then "
-            f"xfce4-terminal -T 'Black Devin Toolchain Setup' -e {shlex.quote(str(runner_path))} & "
+            f"xfce4-terminal -T 'Black Devin Software Provisioning' -e {shlex.quote(str(runner_path))} & "
             f"fi"
         )
     # Ensure top-bar genmon status pill config exists for the owner account
@@ -495,6 +544,21 @@ def apply_payload(data: dict[str, Any]) -> int:
         rc, out = _run(["timeshift", "--create", "--comments", "Black Devin initial baseline"], timeout=120)
         ok("Created initial Timeshift baseline snapshot") if rc == 0 else warn(f"Timeshift snapshot failed: {out}")
 
+    # 12b. Declarative software profile persistence & non-blocking root provisioning (existing-user mode)
+    req_preset = data.get("software_preset")
+    req_mods = data.get("selected_modules")
+    if not is_first_boot and (req_preset is not None or req_mods is not None):
+        eff_preset = str(req_preset) if req_preset in ALLOWED_PRESETS else "custom"
+        eff_mods = list(req_mods) if isinstance(req_mods, list) else []
+        eff_owner = str(data.get("shell_user") or "")
+        _write_software_profile(eff_preset, eff_mods, eff_owner, merge_existing=(eff_preset == "custom"))
+        _run(["systemctl", "enable", "black-devin-provision.service"])
+        if eff_mods or eff_preset != "minimal":
+            _run(["systemctl", "start", "--no-block", "black-devin-provision.service"])
+            ok(f"Queued root provisioning for preset={eff_preset} (log: /var/log/black-devin-provision.log)")
+        else:
+            ok("Saved minimal software profile.")
+
     # 13. First-Boot Owner Provisioning & One-Shot LightDM Handoff
     pu = data.get("primary_user")
     if is_first_boot and isinstance(pu, dict):
@@ -553,10 +617,21 @@ def apply_payload(data: dict[str, Any]) -> int:
                 pass
 
         # Write owner's one-shot first-login preferences & mark user OOBE done
+        first_mods = list(data.get("selected_modules") or [])
+        first_preset = str(data.get("software_preset") or ("custom" if first_mods else "minimal"))
+        if first_preset not in ALLOWED_PRESETS:
+            first_preset = "custom"
+        _write_software_profile(first_preset, first_mods, uname, merge_existing=False)
+        _run(["systemctl", "enable", "black-devin-provision.service"])
+        if first_mods or first_preset != "minimal":
+            _run(["systemctl", "start", "--no-block", "black-devin-provision.service"])
+            ok(f"Saved software profile (preset={first_preset}) and started background provisioner")
+        else:
+            ok("Saved minimal software profile")
         _write_first_login_prefs(
             uname,
             data.get("user_prefs") or {},
-            data.get("selected_modules") or [],
+            first_mods if (first_mods or first_preset != "minimal") else [],
             _read_os_version(),
         )
         ok(f"Staged first-login desktop preferences for '{uname}'")
@@ -645,7 +720,8 @@ def _self_test() -> int:
             "picom_enabled": True,
             "keymap": "us",
         },
-        "selected_modules": ["flathub", "vscodium", "docker"],
+        "software_preset": "developer",
+        "selected_modules": ["flathub", "vscodium", "docker", "playwright", "bruno", "k6", "k8s", "osint-pro", "dfir-pro", "tor-browser", "wine", "dbeaver", "creative"],
     }
     assert validate_payload(good) == [], f"Unexpected errors: {validate_payload(good)}"
 
@@ -658,10 +734,11 @@ def _self_test() -> int:
         "mode": "rootkit",
         "shell": "/bin/sh",
         "user_prefs": {"theme": "evil", "dock_autohide": 9, "picom_enabled": "yes"},
+        "software_preset": "evil-preset",
         "selected_modules": ["rm-rf-root"],
     }
     errs = validate_payload(bad)
-    assert len(errs) >= 9, f"Expected >=9 validation errors, got {errs}"
+    assert len(errs) >= 10, f"Expected >=10 validation errors, got {errs}"
 
     bad_u = {"first_boot": True, "primary_user": {"username": "bd-oobe", "password": "123", "tier": "god"}}
     assert len(validate_payload(bad_u)) >= 3

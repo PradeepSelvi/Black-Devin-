@@ -74,7 +74,7 @@ SRC_CHROOT="${REPO_ROOT}/config/includes.chroot"
 for f in black-devin-ctl black-devin-setup black-devin-panel-status black-devin-oobe black-devin-oobe-session black-devin-center adlab adlab-avd firefox-lab install-black-devin; do
     install -m 0755 "${SRC_CHROOT}/usr/local/bin/${f}" "${PKG_ROOT}/usr/local/bin/${f}"
 done
-for f in black-devin-bootloader-config black-devin-postinstall black-devin-oobe-apply black-devin-oobe-handoff-cleanup; do
+for f in black-devin-bootloader-config black-devin-postinstall black-devin-oobe-apply black-devin-oobe-handoff-cleanup black-devin-provision; do
     install -m 0755 "${SRC_CHROOT}/usr/local/sbin/${f}" "${PKG_ROOT}/usr/local/sbin/${f}"
 done
 
@@ -131,6 +131,8 @@ install -m 0644 "${SRC_CHROOT}/etc/systemd/system.conf.d/10-black-devin-fast-shu
     "${PKG_ROOT}/etc/systemd/system.conf.d/10-black-devin-fast-shutdown.conf"
 install -m 0644 "${SRC_CHROOT}/etc/systemd/system/black-devin-oobe-cleanup.service" \
     "${PKG_ROOT}/etc/systemd/system/black-devin-oobe-cleanup.service"
+install -m 0644 "${SRC_CHROOT}/etc/systemd/system/black-devin-provision.service" \
+    "${PKG_ROOT}/etc/systemd/system/black-devin-provision.service"
 install -m 0644 "${SRC_CHROOT}/etc/xdg/xfce4/panel/genmon-6.rc" \
     "${PKG_ROOT}/etc/xdg/xfce4/panel/genmon-6.rc"
 install -m 0644 "${SRC_CHROOT}/etc/sysctl.d/99-adlab-hardening.conf" \

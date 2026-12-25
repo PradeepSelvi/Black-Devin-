@@ -17,6 +17,12 @@ from typing import Any
 
 SENTINEL_PATH = pathlib.Path.home() / ".config" / "black-devin" / "oobe-done"
 SYSTEM_SENTINEL_PATH = pathlib.Path("/var/lib/black-devin/oobe-complete")
+SOFTWARE_PROFILE_PATH = pathlib.Path("/var/lib/black-devin/software-profile.json")
+SYSTEM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:" + os.environ.get("PATH", "")
+
+
+def _which(name: str) -> str | None:
+    return shutil.which(name, path=SYSTEM_PATH)
 
 DEFAULT_LOCALES = [
     ("en_US.UTF-8", "English (United States)"),
@@ -75,58 +81,150 @@ SETUP_MODULES_META: list[dict[str, str]] = [
         "description": "Microsoft VS Code IDE via official signed APT repo",
     },
     {
+        "id": "dbeaver",
+        "title": "DBeaver Community",
+        "category": "App Store & IDEs",
+        "description": "Universal GUI database IDE (.deb)",
+    },
+    {
         "id": "rust",
         "title": "Rust Toolchain",
-        "category": "Dev Toolchains & Containers",
-        "description": "Install rustc & cargo via rustup for current user",
+        "category": "Dev Toolchains, QA & Cloud",
+        "description": "Install rustc & cargo via rustup",
     },
     {
         "id": "go",
         "title": "Go (Golang)",
-        "category": "Dev Toolchains & Containers",
+        "category": "Dev Toolchains, QA & Cloud",
         "description": "Go compiler and standard tooling (golang-go)",
     },
     {
         "id": "node",
         "title": "Node.js & npm",
-        "category": "Dev Toolchains & Containers",
+        "category": "Dev Toolchains, QA & Cloud",
         "description": "JavaScript runtime and npm package manager",
     },
     {
         "id": "docker",
         "title": "Docker Engine",
-        "category": "Dev Toolchains & Containers",
+        "category": "Dev Toolchains, QA & Cloud",
         "description": "Docker Engine + docker-compose (adds user to docker group)",
+    },
+    {
+        "id": "playwright",
+        "title": "Playwright + Chromium",
+        "category": "Dev Toolchains, QA & Cloud",
+        "description": "E2E browser testing framework and headless Chromium",
+    },
+    {
+        "id": "bruno",
+        "title": "Bruno API Client",
+        "category": "Dev Toolchains, QA & Cloud",
+        "description": "Offline Git-native REST/GraphQL API client (.deb)",
+    },
+    {
+        "id": "k6",
+        "title": "Grafana k6",
+        "category": "Dev Toolchains, QA & Cloud",
+        "description": "Modern scripted HTTP load testing CLI",
+    },
+    {
+        "id": "k8s",
+        "title": "Kubernetes CLI Bundle",
+        "category": "Dev Toolchains, QA & Cloud",
+        "description": "kubectl, helm, and k9s cluster tooling",
     },
     {
         "id": "mitmproxy",
         "title": "mitmproxy",
-        "category": "Cybersecurity & Reverse Engineering",
-        "description": "Interactive HTTPS intercepting proxy (via pipx)",
+        "category": "Cybersecurity, OSINT & DFIR",
+        "description": "Interactive HTTPS intercepting proxy",
     },
     {
         "id": "ghidra",
         "title": "NSA Ghidra",
-        "category": "Cybersecurity & Reverse Engineering",
+        "category": "Cybersecurity, OSINT & DFIR",
         "description": "Software reverse engineering suite (latest release)",
     },
     {
         "id": "burp",
         "title": "Burp Suite Community",
-        "category": "Cybersecurity & Reverse Engineering",
+        "category": "Cybersecurity, OSINT & DFIR",
         "description": "Web application security testing proxy",
     },
     {
         "id": "zaproxy",
         "title": "OWASP ZAP",
-        "category": "Cybersecurity & Reverse Engineering",
+        "category": "Cybersecurity, OSINT & DFIR",
         "description": "Automated web security scanner (via Flathub)",
     },
     {
         "id": "seclists",
         "title": "SecLists Wordlists",
-        "category": "Cybersecurity & Reverse Engineering",
+        "category": "Cybersecurity, OSINT & DFIR",
         "description": "Security wordlists cloned to /usr/share/seclists",
+    },
+    {
+        "id": "osint-pro",
+        "title": "OSINT Pro Bundle",
+        "category": "Cybersecurity, OSINT & DFIR",
+        "description": "maigret & theHarvester in isolated venv",
+    },
+    {
+        "id": "dfir-pro",
+        "title": "DFIR Pro Bundle",
+        "category": "Cybersecurity, OSINT & DFIR",
+        "description": "Plaso log2timeline & Autopsy case platform",
+    },
+    {
+        "id": "tor-browser",
+        "title": "Tor Browser",
+        "category": "Privacy, Compatibility & Creative",
+        "description": "Isolated Tor Browser Launcher (via Flathub)",
+    },
+    {
+        "id": "wine",
+        "title": "Wine Compatibility",
+        "category": "Privacy, Compatibility & Creative",
+        "description": "Run & inspect Windows binaries (wine, wine64)",
+    },
+    {
+        "id": "creative",
+        "title": "Creative & Diagrams",
+        "category": "Privacy, Compatibility & Creative",
+        "description": "GIMP, Inkscape & LibreOffice Draw",
+    },
+]
+
+SOFTWARE_PRESETS: list[dict[str, Any]] = [
+    {
+        "id": "minimal",
+        "label": "Minimal (ISO Pre-installed Only)",
+        "modules": [],
+    },
+    {
+        "id": "developer",
+        "label": "Full-Stack Developer",
+        "modules": ["docker", "vscodium", "bruno", "playwright", "k6", "k8s", "dbeaver"],
+    },
+    {
+        "id": "cyber-pro",
+        "label": "Cybersecurity & DFIR Pro",
+        "modules": ["burp", "zaproxy", "seclists", "osint-pro", "dfir-pro", "tor-browser"],
+    },
+    {
+        "id": "full-workstation",
+        "label": "Complete Workstation (All Optional)",
+        "modules": [
+            "flathub", "vscodium", "docker", "burp", "zaproxy", "seclists",
+            "playwright", "bruno", "k6", "k8s", "osint-pro", "dfir-pro",
+            "tor-browser", "wine", "dbeaver", "creative",
+        ],
+    },
+    {
+        "id": "custom",
+        "label": "Custom Selection",
+        "modules": [],
     },
 ]
 
@@ -767,40 +865,85 @@ def apply_user_preferences(prefs: dict[str, Any]) -> list[str]:
 def _is_module_installed(mod_id: str) -> bool:
     home = pathlib.Path.home()
     if mod_id == "flathub":
-        if not shutil.which("flatpak"):
+        if not _which("flatpak"):
             return False
         rc, out, _ = _run_cmd(["flatpak", "remotes"], timeout=4)
         return rc == 0 and "flathub" in out.split()
     if mod_id == "vscodium":
-        return shutil.which("codium") is not None
+        return _which("codium") is not None
     if mod_id == "vscode":
-        return shutil.which("code") is not None
+        return _which("code") is not None
     if mod_id == "rust":
         return (
             pathlib.Path("/opt/rust/cargo/bin/rustc").is_file()
             or (home / ".cargo" / "bin" / "rustc").is_file()
-            or shutil.which("rustc") is not None
+            or _which("rustc") is not None
         )
     if mod_id == "go":
-        return pathlib.Path("/usr/local/go/bin/go").is_file() or shutil.which("go") is not None
+        return pathlib.Path("/usr/local/go/bin/go").is_file() or _which("go") is not None
     if mod_id == "node":
-        return shutil.which("node") is not None and shutil.which("npm") is not None
+        return _which("node") is not None and _which("npm") is not None
     if mod_id == "docker":
-        return shutil.which("docker") is not None
+        return _which("docker") is not None
     if mod_id == "mitmproxy":
-        return (home / ".local" / "bin" / "mitmproxy").is_file() or shutil.which("mitmproxy") is not None
+        return (home / ".local" / "bin" / "mitmproxy").is_file() or _which("mitmproxy") is not None
     if mod_id == "ghidra":
         return os.access("/usr/local/bin/ghidraRun", os.X_OK) or os.access("/usr/local/bin/ghidra", os.X_OK)
     if mod_id == "burp":
         return os.access("/usr/local/bin/burpsuite", os.X_OK)
     if mod_id == "zaproxy":
-        if not shutil.which("flatpak"):
+        if not _which("flatpak"):
             return False
         rc, out, _ = _run_cmd(["flatpak", "list", "--app"], timeout=4)
         return rc == 0 and "org.zaproxy.ZAP" in out
     if mod_id == "seclists":
         return pathlib.Path("/usr/share/seclists").is_dir()
+    if mod_id == "playwright":
+        return os.access("/usr/local/bin/playwright", os.X_OK) or os.access("/opt/adlab/venv-playwright/bin/playwright", os.X_OK)
+    if mod_id == "bruno":
+        return _which("bruno") is not None
+    if mod_id == "k6":
+        return _which("k6") is not None
+    if mod_id == "k8s":
+        return all(_which(b) is not None for b in ("kubectl", "helm", "k9s"))
+    if mod_id == "osint-pro":
+        return os.access("/usr/local/bin/maigret", os.X_OK) and os.access("/usr/local/bin/theHarvester", os.X_OK)
+    if mod_id == "dfir-pro":
+        return _which("log2timeline.py") is not None and _which("autopsy") is not None
+    if mod_id == "tor-browser":
+        if not _which("flatpak"):
+            return False
+        rc, out, _ = _run_cmd(["flatpak", "list", "--app"], timeout=4)
+        return rc == 0 and "org.torproject.torbrowser-launcher" in out
+    if mod_id == "wine":
+        return _which("wine") is not None
+    if mod_id == "dbeaver":
+        return _which("dbeaver-ce") is not None
+    if mod_id == "creative":
+        return (
+            _which("gimp") is not None
+            and _which("inkscape") is not None
+            and pathlib.Path("/usr/share/applications/libreoffice-draw.desktop").is_file()
+        )
     return False
+
+
+def get_software_profile() -> dict[str, Any]:
+    if not SOFTWARE_PROFILE_PATH.is_file():
+        return {"preset": "minimal", "desired_modules": [], "owner": ""}
+    try:
+        data = json.loads(SOFTWARE_PROFILE_PATH.read_text(encoding="utf-8"))
+        preset = str(data.get("preset", "custom"))
+        desired = data.get("desired_modules", [])
+        if not isinstance(desired, list):
+            desired = []
+        return {
+            "preset": preset,
+            "desired_modules": [str(m) for m in desired if isinstance(m, str)],
+            "owner": str(data.get("owner", "") or ""),
+        }
+    except (OSError, ValueError):
+        return {"preset": "minimal", "desired_modules": [], "owner": ""}
 
 
 def get_setup_modules_status() -> list[dict[str, Any]]:

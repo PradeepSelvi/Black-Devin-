@@ -144,6 +144,28 @@ class ControlCenterWindow(Adw.ApplicationWindow):
         disk_card.append(fl)
         box.append(disk_card)
 
+        prof = backend.get_software_profile_status()
+        if prof["provisioning"]:
+            prof_sub = f"Preset: {prof['preset']}  •  Background provisioning is currently running…"
+        elif prof["pending"]:
+            prof_sub = f"Preset: {prof['preset']}  •  {len(prof['pending'])} pending module(s): {', '.join(prof['pending'])}"
+        elif prof["configured"]:
+            prof_sub = f"Preset: {prof['preset']}  •  All {len(prof['desired'])} desired module(s) installed and ready."
+        else:
+            prof_sub = "No profile preset configured yet — pick a preset in the Modules tab or run First-Boot Setup."
+        prof_card = _make_card("Software Profile & Setup Reconciliation", prof_sub)
+        if prof["pending"] or prof["provisioning"]:
+            prow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            if prof["pending"]:
+                ibtn = Gtk.Button(label="Install Pending Now")
+                ibtn.connect("clicked", lambda *_: _run_in_terminal("Install Pending Software", "sudo black-devin-ctl profile apply"))
+                prow.append(ibtn)
+            lbtn = Gtk.Button(label="View Provision Log")
+            lbtn.connect("clicked", lambda *_: _run_in_terminal("Provision Log", "tail -n 60 -f /var/log/black-devin-provision.log"))
+            prow.append(lbtn)
+            prof_card.append(prow)
+        box.append(prof_card)
+
         actions = _make_card("Quick Actions")
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         for label, cmd_title, cmd in [
@@ -280,6 +302,28 @@ class ControlCenterWindow(Adw.ApplicationWindow):
 
     def _build_modules_page(self) -> Gtk.Widget:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        preset_card = _make_card(
+            "One-Click Role Presets",
+            "Save a declarative preset so any skipped/offline apps install automatically on your next upgrade.",
+        )
+        prow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        for label, pid in [
+            ("Full-Stack Developer", "developer"),
+            ("Cyber & DFIR Pro", "cyber-pro"),
+            ("Complete Workstation", "full-workstation"),
+        ]:
+            pb = Gtk.Button(label=label)
+            pb.connect("clicked", lambda *_, p=pid, lbl=label: (
+                _run_in_terminal(f"Apply Preset: {lbl}", f"sudo black-devin-ctl profile set-preset {p} && sudo black-devin-ctl profile apply"),
+                self._toast(f"Applying {lbl} preset…"),
+            ))
+            prow.append(pb)
+        papply = Gtk.Button(label="Install Pending")
+        papply.connect("clicked", lambda *_: _run_in_terminal("Install Pending Modules", "sudo black-devin-ctl profile apply"))
+        prow.append(papply)
+        preset_card.append(prow)
+        box.append(preset_card)
+
         card = _make_card(
             "On-Demand Software Modules (black-devin-setup)",
             "Install optional heavy developer, E2E testing, API, cloud, and AppSec tools anytime.",

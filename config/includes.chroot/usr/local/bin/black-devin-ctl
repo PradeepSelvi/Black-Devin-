@@ -31,6 +31,7 @@ Usage:
   black-devin-ctl doctor
   black-devin-ctl upgrade [--check | --full]
   black-devin-ctl sync-tools
+  black-devin-ctl profile [status | set-preset <minimal|developer|cyber-pro|full-workstation> | apply]
   black-devin-ctl grub-password
   black-devin-ctl mode <daily|lab|tor>
   black-devin-ctl mac [status | refresh <iface>]
@@ -842,6 +843,72 @@ cmd_sync_tools() {
     badge_ok "Synced Black Devin v1.9+ Office, OSINT/DFIR, Privacy, QA & Emulation tool packs."
 }
 
+cmd_profile() {
+    local sub="${1:-status}"
+    shift || true
+    local prov="/usr/local/sbin/black-devin-provision"
+    case "${sub}" in
+        status)
+            if [[ -x "${prov}" ]]; then
+                "${prov}" --status
+            else
+                echo "ERROR: ${prov} is not installed." >&2
+                exit 1
+            fi
+            ;;
+        set-preset)
+            local preset="${1:-}"
+            case "${preset}" in
+                minimal|developer|cyber-pro|full-workstation) ;;
+                *)
+                    echo "ERROR: Preset must be 'minimal', 'developer', 'cyber-pro', or 'full-workstation'." >&2
+                    exit 1
+                    ;;
+            esac
+            require_root profile set-preset "${preset}"
+            python3 - "${preset}" "${SUDO_USER:-}" <<'PYEOF'
+import datetime, json, pathlib, sys
+preset, owner = sys.argv[1], sys.argv[2]
+p = pathlib.Path("/var/lib/black-devin/software-profile.json")
+desired = []
+if p.is_file():
+    try:
+        old = json.loads(p.read_text(encoding="utf-8"))
+        if not owner and isinstance(old.get("owner"), str):
+            owner = old["owner"]
+        if preset != "minimal" and isinstance(old.get("desired_modules"), list):
+            desired = [x for x in old["desired_modules"] if isinstance(x, str)]
+    except (OSError, ValueError):
+        pass
+p.parent.mkdir(parents=True, exist_ok=True)
+p.write_text(json.dumps({
+    "preset": preset,
+    "owner": owner if owner != "root" else "",
+    "desired_modules": desired,
+    "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+}, indent=2) + "\n", encoding="utf-8")
+p.chmod(0o644)
+PYEOF
+            systemctl enable black-devin-provision.service >/dev/null 2>&1 || true
+            badge_ok "Saved software profile preset '${preset}'."
+            echo "  Run 'sudo black-devin-ctl profile apply' (or 'sudo black-devin-ctl upgrade') to install pending modules."
+            ;;
+        apply)
+            require_root profile apply
+            if [[ -x "${prov}" ]]; then
+                "${prov}"
+            else
+                echo "ERROR: ${prov} is not installed." >&2
+                exit 1
+            fi
+            ;;
+        *)
+            echo "ERROR: Unknown profile subcommand '${sub}'. Use: status | set-preset <preset> | apply" >&2
+            exit 1
+            ;;
+    esac
+}
+
 cmd_upgrade() {
     local check_only=0
     local full_sync=0
@@ -897,8 +964,25 @@ cmd_upgrade() {
 
     if dpkg --compare-versions "${latest_ver}" le "${local_ver}"; then
         badge_ok "Black Devin base package is already up to date (v${local_ver})."
+        if [[ "${check_only}" -eq 1 ]]; then
+            if [[ -x /usr/local/sbin/black-devin-provision ]]; then
+                echo
+                /usr/local/sbin/black-devin-provision --status
+            fi
+            return 0
+        fi
         if [[ "${full_sync}" -eq 1 ]]; then
             cmd_sync_tools
+        fi
+        if [[ -f /var/lib/black-devin/software-profile.json && -x /usr/local/sbin/black-devin-provision ]]; then
+            echo "==> Reconciling pending software profile modules..."
+            /usr/local/sbin/black-devin-provision || true
+        fi
+        if [[ "${full_sync}" -eq 1 ]] && command -v flatpak >/dev/null 2>&1; then
+            if [[ -n "$(flatpak list --app 2>/dev/null || true)" ]]; then
+                echo "==> Updating installed Flatpak apps..."
+                flatpak update -y || true
+            fi
         fi
         return 0
     fi
@@ -906,6 +990,10 @@ cmd_upgrade() {
     echo "==> Update available: v${local_ver} -> v${latest_ver}"
     if [[ "${check_only}" -eq 1 ]]; then
         echo "    Run 'sudo black-devin-ctl upgrade' (or '--full' to also sync QA/DFIR tool packs)."
+        if [[ -x /usr/local/sbin/black-devin-provision ]]; then
+            echo
+            /usr/local/sbin/black-devin-provision --status
+        fi
         return 0
     fi
 
@@ -930,6 +1018,16 @@ cmd_upgrade() {
 
     if [[ "${full_sync}" -eq 1 ]]; then
         cmd_sync_tools
+    fi
+    if [[ -f /var/lib/black-devin/software-profile.json && -x /usr/local/sbin/black-devin-provision ]]; then
+        echo "==> Reconciling pending software profile modules..."
+        /usr/local/sbin/black-devin-provision || true
+    fi
+    if [[ "${full_sync}" -eq 1 ]] && command -v flatpak >/dev/null 2>&1; then
+        if [[ -n "$(flatpak list --app 2>/dev/null || true)" ]]; then
+            echo "==> Updating installed Flatpak apps..."
+            flatpak update -y || true
+        fi
     fi
 }
 
@@ -968,6 +1066,7 @@ case "$ACTION" in
     doctor)        cmd_doctor "$@" ;;
     upgrade)       cmd_upgrade "$@" ;;
     sync-tools)    cmd_sync_tools "$@" ;;
+    profile)       cmd_profile "$@" ;;
     grub-password) cmd_grub_password "$@" ;;
     mode)          cmd_mode "$@" ;;
     mac)          cmd_mac "$@" ;;

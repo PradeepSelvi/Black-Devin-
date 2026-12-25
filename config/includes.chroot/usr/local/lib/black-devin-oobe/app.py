@@ -170,13 +170,18 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
         self.user_info = backend.get_current_user_info()
         self.app_state = backend.get_appearance_state()
         self.setup_modules = backend.get_setup_modules_status()
+        self.software_profile = backend.get_software_profile()
 
         # Wizard mutable state
         self.step_idx = 0
         self.visited_max = 0
         self.busy = False
         self._username_edited = False
+        self._preset_syncing = False
         self.selected_mode = self.sec_state["mode"]
+        self.selected_preset = self.software_profile.get("preset", "minimal")
+        if self.selected_preset not in {p["id"] for p in backend.SOFTWARE_PRESETS}:
+            self.selected_preset = "minimal"
         self.filtered_timezones = list(self.all_timezones)
         self.module_switches: dict[str, Adw.SwitchRow] = {}
         self.step_buttons: list[tuple[Gtk.Button, Gtk.Label]] = []
@@ -1157,26 +1162,94 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
         box.append(_make_page_header(
             "Developer & Cybersecurity Toolchains",
-            "Select optional heavy suites to install via black-devin-setup when you finish (requires internet).",
+            "Pick a role preset or individual optional suites. Selected apps install automatically in the background as root (no password prompt) and any skipped/offline apps finish on your next upgrade.",
         ))
 
-        categories: dict[str, list[dict[str, Any]]] = {}
-        for mod in self.setup_modules:
-            categories.setdefault(mod["category"], []).append(mod)
+        preset_grp = Adw.PreferencesGroup(title="Quick Software Preset")
+        self.preset_combo = Adw.ComboRow(
+            title="Workstation Preset",
+            subtitle="Automatically selects recommended optional suites; toggle switches below to customize",
+        )
+        self.preset_combo.set_use_markup(False)
+        self.preset_combo.set_model(Gtk.StringList.new([p["label"] for p in backend.SOFTWARE_PRESETS]))
+        preset_ids = [p["id"] for p in backend.SOFTWARE_PRESETS]
+        if self.selected_preset in preset_ids:
+            self.preset_combo.set_selected(preset_ids.index(self.selected_preset))
+        self.preset_combo.connect("notify::selected", self._on_preset_changed)
+        preset_grp.add(self.preset_combo)
+        box.append(preset_grp)
 
+        categories: dict[str, list[dict[str, Any]]] = {}
+        preinstalled: list[dict[str, Any]] = []
+        for mod in self.setup_modules:
+            if mod["installed"]:
+                preinstalled.append(mod)
+            else:
+                categories.setdefault(mod["category"], []).append(mod)
+
+        desired_set = set(self.software_profile.get("desired_modules", []))
         for cat_name, mods in categories.items():
             grp = Adw.PreferencesGroup(title=cat_name)
             for mod in mods:
-                sw = Adw.SwitchRow(title=mod["title"], subtitle="Already installed" if mod["installed"] else mod["description"])
-                sw.set_active(False)
-                sw.set_sensitive(not mod["installed"])
+                sw = Adw.SwitchRow()
+                sw.set_use_markup(False)
+                sw.set_title(mod["title"])
+                sw.set_subtitle(mod["description"])
+                sw.set_active(mod["id"] in desired_set)
+                sw.connect("notify::active", self._on_module_switch_toggled)
                 grp.add(sw)
                 self.module_switches[mod["id"]] = sw
             box.append(grp)
+
+        if preinstalled:
+            pre_grp = Adw.PreferencesGroup(title="Already Ready")
+            exp = Adw.ExpanderRow()
+            exp.set_use_markup(False)
+            exp.set_title(f"Pre-Installed in Black Devin ISO ({len(preinstalled)} ready)")
+            exp.set_subtitle("Baked into this image — no download required")
+            for mod in preinstalled:
+                row = Adw.ActionRow()
+                row.set_use_markup(False)
+                row.set_title(mod["title"])
+                row.set_subtitle(mod["description"])
+                row.add_suffix(_make_badge("INSTALLED", "ok"))
+                exp.add_row(row)
+            pre_grp.add(exp)
+            box.append(pre_grp)
         return box
 
+    def _on_preset_changed(self, combo: Adw.ComboRow, _pspec: Any) -> None:
+        if self._preset_syncing:
+            return
+        idx = combo.get_selected()
+        if not (0 <= idx < len(backend.SOFTWARE_PRESETS)):
+            return
+        preset = backend.SOFTWARE_PRESETS[idx]
+        self.selected_preset = preset["id"]
+        if preset["id"] == "custom":
+            return
+        want = set(preset["modules"])
+        self._preset_syncing = True
+        try:
+            for mid, sw in self.module_switches.items():
+                sw.set_active(mid in want)
+        finally:
+            self._preset_syncing = False
+
+    def _on_module_switch_toggled(self, _sw: Adw.SwitchRow, _pspec: Any) -> None:
+        if self._preset_syncing:
+            return
+        ids = [p["id"] for p in backend.SOFTWARE_PRESETS]
+        if "custom" in ids:
+            self._preset_syncing = True
+            try:
+                self.selected_preset = "custom"
+                self.preset_combo.set_selected(ids.index("custom"))
+            finally:
+                self._preset_syncing = False
+
     def _selected_modules(self) -> list[str]:
-        return [mid for mid, sw in self.module_switches.items() if sw.get_sensitive() and sw.get_active()]
+        return [mid for mid, sw in self.module_switches.items() if sw.get_active()]
 
     # ------------------------------------------------------------------
     # Page 9: Review & Finish
@@ -1247,6 +1320,7 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
             ("Initial Timeshift Snapshot", "Yes" if self.snapshot_switch.get_active() else "No"),
             (account_label, account_txt),
             ("Appearance & Shell", f"{self._selected_theme()} • Picom={'on' if self.picom_switch.get_active() else 'off'} • {self._selected_shell()}"),
+            ("Software Preset", f"{self.selected_preset} (auto-provisioned in background; offline items catch up on upgrade)"),
             ("Optional Toolchains", ", ".join(mods) if mods else "None selected"),
         ]
         for title, val in items:
@@ -1329,12 +1403,13 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
             "lab_net_autostart": self.lab_net_switch.get_active() if self.sec_state["virsh_available"] else None,
             "shell": self._selected_shell(),
             "create_snapshot": self.snapshot_switch.get_active(),
+            "software_preset": self.selected_preset,
+            "selected_modules": selected_mods,
         }
         if self.first_boot:
             sys_payload["hostname"] = hostname_val
             sys_payload["primary_user"] = primary_user_payload
             sys_payload["user_prefs"] = user_prefs
-            sys_payload["selected_modules"] = selected_mods
         else:
             sys_payload["shell_user"] = self.user_info["username"]
             if new_user_payload:
@@ -1369,11 +1444,12 @@ class BlackDevinOobeWindow(Adw.ApplicationWindow):
                 self.next_btn.set_label("Create Account & Launch Desktop" if self.first_boot else "Apply & Finish Setup")
                 if ok:
                     backend.mark_oobe_completed(self.release["version"])
-                    if selected_mods:
-                        mod_args = " ".join(shlex.quote(m) for m in selected_mods)
+                    if selected_mods or self.selected_preset != "minimal":
                         _launch_in_terminal(
-                            "Black Devin Toolchain Setup",
-                            f"sudo black-devin-setup {mod_args}",
+                            "Black Devin Software Provisioning",
+                            "echo '==> Watching /var/log/black-devin-provision.log (closing does not stop background setup)'; "
+                            "echo; touch /var/log/black-devin-provision.log 2>/dev/null || true; "
+                            "tail -n 40 -f /var/log/black-devin-provision.log",
                         )
                     dlg = Gtk.AlertDialog(
                         message="Black Devin is Ready!",

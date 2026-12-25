@@ -3,6 +3,20 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.1] - 2026-12-25
+
+**Setup-Time Root Provisioning & Declarative Upgrade Reconciliation — Fixes All 3 OOBE/Upgrade Software Gaps (Option 2).**
+
+### Fixed
+- **Gap 1 — OOBE Step 8 synced with all 22 `black-devin-setup` modules:** Expanded `SETUP_MODULES_META`, `_is_module_installed()`, and `black-devin-oobe-apply` `ALLOWED_MODULES` from 12 → 22 modules, added `SYSTEM_PATH` probing, disabled Pango markup on Apps rows, and collapsed already-preinstalled ISO modules cleanly.
+- **Gap 2 — Zero-password-prompt setup-time provisioning:** Replaced the fragile `sudo black-devin-setup` post-login terminal handoff with `black-devin-provision.service` + `/usr/local/sbin/black-devin-provision` (runs as root, writes readable progress to `/var/log/black-devin-provision.log`, handles offline/partial mirrors cleanly with 0 failed systemd units, and watches live progress without blocking login).
+- **Gap 3 — Persistent desired/pending software reconciliation on upgrade:** Added `/var/lib/black-devin/software-profile.json` written by OOBE and updated automatically on manual `black-devin-setup` installs; `black-devin-ctl upgrade` and `upgrade --full` now automatically install any skipped/offline/pending modules and new preset additions (plus `flatpak update -y` on `--full`).
+
+### Added
+- **OOBE Step 8 & Control Center Role Presets:** `minimal`, `developer`, `cyber-pro`, `full-workstation`, and `custom` presets.
+- **`black-devin-ctl profile [status | set-preset <p> | apply]`:** Manage and reconcile your declarative software profile anytime (with bash completions).
+- **Control Center Overview & Modules integration:** Shows live Software Profile status (ready / pending / background provisioning) with **Install Pending Now**, **View Provision Log**, and one-click preset buttons.
+
 ## [1.9.0] - 2026-12-25
 
 **Complete Office & Reporting Suite, Digital Footprint (OSINT) & Deep DFIR, Privacy Upgrade Pack, Dev Static Analysis/Coverage & Multi-Arch QEMU + vTPM 2.0.**

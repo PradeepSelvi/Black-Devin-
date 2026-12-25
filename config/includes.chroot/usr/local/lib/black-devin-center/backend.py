@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import grp
+import json
 import os
 import pathlib
 import platform
@@ -13,6 +14,18 @@ from typing import Any
 
 MODE_FILE = pathlib.Path("/var/lib/black-devin/mode")
 RELEASE_FILE = pathlib.Path("/etc/black-devin-release")
+SOFTWARE_PROFILE_FILE = pathlib.Path("/var/lib/black-devin/software-profile.json")
+PRESET_MODULES: dict[str, list[str]] = {
+    "minimal": [],
+    "developer": ["docker", "vscodium", "bruno", "playwright", "k6", "k8s", "dbeaver"],
+    "cyber-pro": ["burp", "zaproxy", "seclists", "osint-pro", "dfir-pro", "tor-browser"],
+    "full-workstation": [
+        "flathub", "vscodium", "docker", "burp", "zaproxy", "seclists",
+        "playwright", "bruno", "k6", "k8s", "osint-pro", "dfir-pro",
+        "tor-browser", "wine", "dbeaver", "creative",
+    ],
+    "custom": [],
+}
 SYSTEM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:" + os.environ.get("PATH", "")
 
 
@@ -66,7 +79,7 @@ def _run_short(cmd: list[str], timeout: int = 3) -> str:
 
 
 def get_release_info() -> dict[str, str]:
-    info = {"name": "Black Devin", "version": "1.9.0", "base": "Debian 13 (trixie)", "commit": "local"}
+    info = {"name": "Black Devin", "version": "1.9.1", "base": "Debian 13 (trixie)", "commit": "local"}
     if RELEASE_FILE.is_file():
         for raw in RELEASE_FILE.read_text(encoding="utf-8", errors="replace").splitlines():
             if "=" in raw:
@@ -261,3 +274,48 @@ def get_setup_modules() -> list[dict[str, Any]]:
         {"id": mid, "title": title, "description": desc, "installed": _is_module_installed(mid)}
         for mid, title, desc in SETUP_MODULES
     ]
+
+
+def get_software_profile_status() -> dict[str, Any]:
+    provisioning = False
+    if _which("systemctl"):
+        try:
+            provisioning = (
+                subprocess.run(
+                    ["systemctl", "is-active", "--quiet", "black-devin-provision.service"],
+                    timeout=3,
+                    check=False,
+                ).returncode
+                == 0
+            )
+        except Exception:
+            provisioning = False
+
+    if not SOFTWARE_PROFILE_FILE.is_file():
+        return {"configured": False, "preset": "minimal", "desired": [], "pending": [], "provisioning": provisioning}
+
+    try:
+        data = json.loads(SOFTWARE_PROFILE_FILE.read_text(encoding="utf-8"))
+        preset = str(data.get("preset", "custom"))
+        if preset not in PRESET_MODULES:
+            preset = "custom"
+        raw_desired = data.get("desired_modules", [])
+        if not isinstance(raw_desired, list):
+            raw_desired = []
+        valid_ids = {mid for mid, _, _ in SETUP_MODULES}
+        desired: list[str] = []
+        seen: set[str] = set()
+        for m in list(PRESET_MODULES[preset]) + [x for x in raw_desired if isinstance(x, str)]:
+            if m in valid_ids and m not in seen:
+                desired.append(m)
+                seen.add(m)
+        pending = [m for m in desired if not _is_module_installed(m)]
+        return {
+            "configured": True,
+            "preset": preset,
+            "desired": desired,
+            "pending": pending,
+            "provisioning": provisioning,
+        }
+    except (OSError, ValueError):
+        return {"configured": False, "preset": "error", "desired": [], "pending": [], "provisioning": provisioning}

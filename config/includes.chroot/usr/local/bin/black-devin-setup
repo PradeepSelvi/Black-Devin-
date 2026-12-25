@@ -394,6 +394,32 @@ install_creative() {
     echo "==> Creative suite ready (GIMP, Inkscape, LibreOffice Draw)."
 }
 
+record_desired_module() {
+    local mod="$1"
+    python3 - "${mod}" "${INVOKE_USER}" <<'PYEOF' || true
+import datetime, json, pathlib, sys
+mod, owner = sys.argv[1], sys.argv[2]
+p = pathlib.Path("/var/lib/black-devin/software-profile.json")
+data = {"preset": "custom", "owner": owner if owner != "root" else "", "desired_modules": []}
+if p.is_file():
+    try:
+        old = json.loads(p.read_text(encoding="utf-8"))
+        if isinstance(old, dict):
+            data["preset"] = str(old.get("preset", "custom"))
+            data["owner"] = str(old.get("owner") or data["owner"])
+            if isinstance(old.get("desired_modules"), list):
+                data["desired_modules"] = [x for x in old["desired_modules"] if isinstance(x, str)]
+    except (OSError, ValueError):
+        pass
+if mod not in data["desired_modules"]:
+    data["desired_modules"].append(mod)
+data["updated_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+p.parent.mkdir(parents=True, exist_ok=True)
+p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+p.chmod(0o644)
+PYEOF
+}
+
 if [[ $# -eq 0 || "${1:-}" == "list" || "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
     cmd_list
     exit 0
@@ -442,9 +468,11 @@ for target in "$@"; do
             rc=1 ;;
     esac
     if [[ "$rc" -eq 0 ]]; then
+        record_desired_module "${target}"
         SUCCEEDED+=("${target}")
         echo "[OK] ${target} completed."
     else
+        record_desired_module "${target}"
         FAILED+=("${target}")
         echo "[WARN] ${target} failed (exit ${rc}); continuing with remaining modules." >&2
     fi
