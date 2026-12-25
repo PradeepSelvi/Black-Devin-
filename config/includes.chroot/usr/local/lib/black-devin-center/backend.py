@@ -13,6 +13,11 @@ from typing import Any
 
 MODE_FILE = pathlib.Path("/var/lib/black-devin/mode")
 RELEASE_FILE = pathlib.Path("/etc/black-devin-release")
+SYSTEM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:" + os.environ.get("PATH", "")
+
+
+def _which(name: str) -> str | None:
+    return shutil.which(name, path=SYSTEM_PATH)
 
 SETUP_MODULES: list[tuple[str, str, str]] = [
     ("flathub", "Flathub App Store", "Add Flathub remote for Flatpak GUI apps"),
@@ -36,14 +41,26 @@ SETUP_MODULES: list[tuple[str, str, str]] = [
 
 def _run_short(cmd: list[str], timeout: int = 3) -> str:
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
-        return (p.stdout or p.stderr or "").strip().splitlines()[0] if (p.stdout or p.stderr) else ""
+        env = os.environ.copy()
+        env["PATH"] = SYSTEM_PATH
+        if os.path.isdir("/opt/rust/rustup"):
+            env.setdefault("RUSTUP_HOME", "/opt/rust/rustup")
+            env.setdefault("CARGO_HOME", "/opt/rust/cargo")
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False, env=env)
+        if p.returncode != 0:
+            return ""
+        text = (p.stdout or p.stderr or "").strip()
+        for line in text.splitlines():
+            line = line.strip()
+            if line:
+                return line
+        return ""
     except Exception:
         return ""
 
 
 def get_release_info() -> dict[str, str]:
-    info = {"name": "Black Devin", "version": "1.8.0", "base": "Debian 13 (trixie)", "commit": "local"}
+    info = {"name": "Black Devin", "version": "1.8.1", "base": "Debian 13 (trixie)", "commit": "local"}
     if RELEASE_FILE.is_file():
         for raw in RELEASE_FILE.read_text(encoding="utf-8", errors="replace").splitlines():
             if "=" in raw:
@@ -115,8 +132,9 @@ def get_overview_snapshot() -> dict[str, Any]:
     disk_pct, disk_free, disk_total = get_disk_usage()
     mem_pct, mem_used, mem_total = get_memory_summary()
     aa_on = False
-    if shutil.which("aa-enabled"):
-        aa_on = subprocess.run(["aa-enabled", "--quiet"], check=False).returncode == 0
+    aa_bin = _which("aa-enabled")
+    if aa_bin:
+        aa_on = subprocess.run([aa_bin, "--quiet"], check=False).returncode == 0
     return {
         "release": get_release_info(),
         "kernel": platform.release(),
@@ -130,7 +148,7 @@ def get_overview_snapshot() -> dict[str, Any]:
         "mem_total_gb": mem_total,
         "failed_units": get_failed_units(),
         "apparmor": aa_on,
-        "ufw_installed": shutil.which("ufw") is not None,
+        "ufw_installed": _which("ufw") is not None,
     }
 
 

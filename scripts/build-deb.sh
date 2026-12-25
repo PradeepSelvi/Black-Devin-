@@ -45,6 +45,9 @@ mkdir -p \
     "${PKG_ROOT}/etc/xdg/menus/applications-merged" \
     "${PKG_ROOT}/etc/xdg/autostart" \
     "${PKG_ROOT}/etc/sysctl.d" \
+    "${PKG_ROOT}/etc/environment.d" \
+    "${PKG_ROOT}/etc/lightdm" \
+    "${PKG_ROOT}/usr/share/backgrounds" \
     "${PKG_ROOT}/etc/nftables.d" \
     "${PKG_ROOT}/etc/systemd/system" \
     "${PKG_ROOT}/etc/systemd/journald.conf.d" \
@@ -109,6 +112,12 @@ install -m 0644 "${SRC_CHROOT}/etc/xdg/autostart/black-devin-oobe.desktop" \
 # Install config files (0644)
 install -m 0644 "${SRC_CHROOT}/etc/sysctl.d/99-black-devin-privacy.conf" \
     "${PKG_ROOT}/etc/sysctl.d/99-black-devin-privacy.conf"
+install -m 0644 "${SRC_CHROOT}/etc/environment.d/50-black-devin-toolchains.conf" \
+    "${PKG_ROOT}/etc/environment.d/50-black-devin-toolchains.conf"
+install -m 0644 "${SRC_CHROOT}/etc/lightdm/slick-greeter.conf" \
+    "${PKG_ROOT}/etc/lightdm/slick-greeter.conf"
+install -m 0644 "${SRC_CHROOT}/usr/share/backgrounds/black-devin-login.png" \
+    "${PKG_ROOT}/usr/share/backgrounds/black-devin-login.png"
 install -m 0644 "${SRC_CHROOT}/etc/sysctl.d/99-black-devin-perf.conf" \
     "${PKG_ROOT}/etc/sysctl.d/99-black-devin-perf.conf"
 install -m 0644 "${SRC_CHROOT}/etc/udev/rules.d/60-black-devin-iosched.rules" \

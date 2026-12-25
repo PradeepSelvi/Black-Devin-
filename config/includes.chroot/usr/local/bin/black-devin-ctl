@@ -3,6 +3,7 @@
 # Manages security posture, firewall modes, MAC randomization, isolated lab containers,
 # air-gapped KVM cyber range networking, auditing, and Timeshift snapshots.
 set -euo pipefail
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
 
 MODE_DIR="/var/lib/black-devin"
 MODE_FILE="${MODE_DIR}/mode"
@@ -28,7 +29,8 @@ Black Devin Control Plane (black-devin-ctl)
 Usage:
   black-devin-ctl status
   black-devin-ctl doctor
-  black-devin-ctl upgrade [--check]
+  black-devin-ctl upgrade [--check | --full]
+  black-devin-ctl sync-tools
   black-devin-ctl grub-password
   black-devin-ctl mode <daily|lab|tor>
   black-devin-ctl mac [status | refresh <iface>]
@@ -103,11 +105,15 @@ cmd_status() {
 
     # AppArmor
     if command -v aa-enabled >/dev/null 2>&1 && aa-enabled --quiet 2>/dev/null; then
-        local prof_cnt="?"
-        if [[ -r /sys/kernel/security/apparmor/profiles ]]; then
-            prof_cnt="$(wc -l < /sys/kernel/security/apparmor/profiles)"
+        local prof_cnt=""
+        if [[ "${EUID}" -eq 0 && -r /sys/kernel/security/apparmor/profiles ]]; then
+            prof_cnt="$(wc -l < /sys/kernel/security/apparmor/profiles 2>/dev/null || true)"
         fi
-        badge_ok "AppArmor: enabled (profiles=${prof_cnt})"
+        if [[ -n "${prof_cnt}" ]]; then
+            badge_ok "AppArmor: enabled (profiles=${prof_cnt})"
+        else
+            badge_ok "AppArmor: enabled (run with sudo for profile count)"
+        fi
     else
         badge_off "AppArmor: disabled or unavailable"
     fi
@@ -761,7 +767,7 @@ cmd_doctor() {
     fi
     echo
     echo -e "${C_CYAN}=== Key Toolchains ===${C_RESET}"
-    printf "  rustc:   %s\n" "$(/opt/rust/cargo/bin/rustc --version 2>/dev/null || command -v rustc >/dev/null 2>&1 && rustc --version 2>/dev/null || echo missing)"
+    printf "  rustc:   %s\n" "$(RUSTUP_HOME=/opt/rust/rustup CARGO_HOME=/opt/rust/cargo /opt/rust/cargo/bin/rustc --version 2>/dev/null || (command -v rustc >/dev/null 2>&1 && rustc --version 2>/dev/null) || echo missing)"
     printf "  go:      %s\n" "$(/usr/local/go/bin/go version 2>/dev/null || echo missing)"
     printf "  dotnet:  %s\n" "$(dotnet --version 2>/dev/null || echo missing)"
     printf "  java:    %s\n" "$(java -version 2>&1 | head -n1 || echo missing)"
@@ -780,12 +786,56 @@ cmd_doctor() {
     printf "  center:  %s\n" "$([[ -x /usr/local/bin/black-devin-center ]] && echo /usr/local/bin/black-devin-center || echo missing)"
 }
 
+cmd_sync_tools() {
+    require_root sync-tools
+    echo "==> Updating APT package lists and installing Black Devin v1.8+ QA & DFIR packs..."
+    apt-get update
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        afl++ bats python3-pytest-cov python3-pytest-xdist python3-hypothesis \
+        hyperfine wrk siege iperf3 stress-ng pre-commit just mkcert yq pgcli \
+        testssl.sh termshark tcpflow ssldump python3-scapy traceroute \
+        dnsrecon fierce nbtscan snmp arpwatch dc3dd gddrescue testdisk \
+        clamav suricata usbguard
+
+    echo "==> Disabling heavy/opt-in background daemons for lean idle RAM..."
+    systemctl disable --now \
+        clamav-daemon.service clamav-daemon.socket clamav-freshclam.service \
+        clamav-freshclam-once.service clamav-freshclam-once.timer \
+        suricata.service usbguard.service usbguard-dbus.service arpwatch.service 2>/dev/null || true
+    rm -f /etc/systemd/system/dbus-org.usbguard.service
+
+    echo "==> Syncing QA/DFIR Python tools (ruff, schemathesis, volatility3) into /opt/adlab/venv-tools..."
+    mkdir -p /opt/adlab
+    if [[ ! -x /opt/adlab/venv-tools/bin/pip ]]; then
+        python3 -m venv /opt/adlab/venv-tools
+    fi
+    /opt/adlab/venv-tools/bin/pip install --no-cache-dir --upgrade ruff schemathesis volatility3
+    for bin in ruff schemathesis vol volshell volatility3; do
+        if [[ -x "/opt/adlab/venv-tools/bin/${bin}" ]]; then
+            ln -sf "/opt/adlab/venv-tools/bin/${bin}" "/usr/local/bin/${bin}"
+        fi
+    done
+
+    badge_ok "Synced Black Devin v1.8+ QA & DFIR tool packs."
+}
+
 cmd_upgrade() {
     local check_only=0
-    if [[ "${1:-}" == "--check" ]]; then
-        check_only=1
-    elif [[ -n "${1:-}" ]]; then
-        echo "ERROR: Unknown upgrade option '${1}'. Use: black-devin-ctl upgrade [--check]" >&2
+    local full_sync=0
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --check) check_only=1 ;;
+            --full)  full_sync=1 ;;
+            *)
+                echo "ERROR: Unknown upgrade option '${1}'. Use: black-devin-ctl upgrade [--check | --full]" >&2
+                exit 1
+                ;;
+        esac
+        shift
+    done
+
+    if [[ "${check_only}" -eq 1 && "${full_sync}" -eq 1 ]]; then
+        echo "ERROR: Cannot combine --check and --full." >&2
         exit 1
     fi
 
@@ -824,12 +874,15 @@ cmd_upgrade() {
 
     if dpkg --compare-versions "${latest_ver}" le "${local_ver}"; then
         badge_ok "Black Devin base package is already up to date (v${local_ver})."
+        if [[ "${full_sync}" -eq 1 ]]; then
+            cmd_sync_tools
+        fi
         return 0
     fi
 
     echo "==> Update available: v${local_ver} -> v${latest_ver}"
     if [[ "${check_only}" -eq 1 ]]; then
-        echo "    Run 'sudo black-devin-ctl upgrade' to verify SHA256 and install."
+        echo "    Run 'sudo black-devin-ctl upgrade' (or '--full' to also sync QA/DFIR tool packs)."
         return 0
     fi
 
@@ -851,6 +904,10 @@ cmd_upgrade() {
     echo "==> Installing ${deb_name}..."
     DEBIAN_FRONTEND=noninteractive apt-get install -y "${tmp_dir}/${deb_name}"
     badge_ok "Upgraded black-devin-base to v$(dpkg-query -W -f='${Version}' black-devin-base)."
+
+    if [[ "${full_sync}" -eq 1 ]]; then
+        cmd_sync_tools
+    fi
 }
 
 cmd_grub_password() {
@@ -887,6 +944,7 @@ case "$ACTION" in
     status)        cmd_status "$@" ;;
     doctor)        cmd_doctor "$@" ;;
     upgrade)       cmd_upgrade "$@" ;;
+    sync-tools)    cmd_sync_tools "$@" ;;
     grub-password) cmd_grub_password "$@" ;;
     mode)          cmd_mode "$@" ;;
     mac)          cmd_mac "$@" ;;

@@ -9,11 +9,14 @@ _black_devin_ctl() {
     }
 
     if [[ "$cword" -eq 1 ]]; then
-        COMPREPLY=( $(compgen -W "status mode mac lab net audit snapshot auth user oobe --help" -- "$cur") )
+        COMPREPLY=( $(compgen -W "status doctor upgrade sync-tools grub-password mode mac lab net audit snapshot auth user oobe --help" -- "$cur") )
         return 0
     fi
 
     case "${COMP_WORDS[1]}" in
+        upgrade)
+            [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "--check --full" -- "$cur") )
+            ;;
         mode)
             [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "daily lab tor" -- "$cur") )
             ;;
@@ -62,7 +65,7 @@ complete -F _black_devin_ctl black-devin-ctl
 
 _black_devin_setup() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
-    COMPREPLY=( $(compgen -W "list flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists --help" -- "$cur") )
+    COMPREPLY=( $(compgen -W "list flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists playwright bruno k6 k8s --help" -- "$cur") )
 }
 complete -F _black_devin_setup black-devin-setup
 

@@ -277,6 +277,8 @@ fi
 # 8. Normalize file permissions on custom configs and executables
 chmod 644 /etc/NetworkManager/conf.d/* 2>/dev/null || true
 chmod 644 /etc/sysctl.d/* 2>/dev/null || true
+chmod 644 /etc/environment.d/* 2>/dev/null || true
+chmod 644 /usr/share/backgrounds/black-devin-*.png 2>/dev/null || true
 chmod 644 /etc/default/earlyoom 2>/dev/null || true
 chmod 644 /etc/udev/rules.d/60-black-devin-iosched.rules 2>/dev/null || true
 chmod 644 /etc/systemd/journald.conf.d/10-black-devin.conf 2>/dev/null || true

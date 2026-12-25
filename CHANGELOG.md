@@ -3,6 +3,20 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.1] - 2026-12-25
+
+**Live-VM Polish Release — Centered LightDM Login Screen, Dark Control Center UI, Non-Root CLI Fixes, System-Wide Rust/Go GUI Env & One-Command Tool Sync.**
+
+### Fixed
+- **`black-devin-ctl` non-root PATH & AppArmor crash:** Exported `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin` so `ufw` and `aa-enabled` resolve cleanly for standard users, guarded `/sys/kernel/security/apparmor/profiles` reads to root (`EUID -eq 0`), and passed `RUSTUP_HOME`/`CARGO_HOME` in `cmd_doctor`.
+- **`black-devin-center` dark theme & Pango markup warnings:** Forced `Adw.ColorScheme.FORCE_DARK`, styled headerbar/boxed-lists/buttons/progressbars in dark glass matching OOBE, disabled Pango markup on every `Adw.ActionRow` (`&` no longer triggers `Gtk-WARNING`), filtered non-zero command stderr out of toolchain versions, passed `SYSTEM_PATH` + Rust env to probes, and quoted terminal wrapper commands with `shlex.quote`.
+- **GUI & shell Rust/Go toolchain visibility:** Added `/etc/environment.d/50-black-devin-toolchains.conf` exporting `RUSTUP_HOME`, `CARGO_HOME`, and `PATH` for systemd/graphical sessions.
+
+### Added
+- **Centered, branded LightDM login screen (`slick-greeter`):** Added `content-align=center`, `enable-hidpi=auto`, dark `#070d19` fallback, `other-monitors-logo`, and a custom `1920x1080` `black-devin-login.png` backdrop with upper-center logo and subtle glass login card stage.
+- **`black-devin-ctl sync-tools` & `upgrade --full`:** One command installs/syncs the `v1.8+` QA testing & DFIR APT packages (disabling heavy background daemons immediately) and `ruff`/`schemathesis`/`volatility3` inside `/opt/adlab/venv-tools`, wired into Control Center buttons and bash completions (`playwright`, `bruno`, `k6`, `k8s`, `doctor`, `upgrade`, `sync-tools`, `grub-password`).
+- **Packaged in `black-devin-base_1.8.1_all.deb`:** Existing `v1.8.0` VMs receive the centered login screen, dark Control Center fixes, env file, and `sync-tools` automatically via `sudo black-devin-ctl upgrade && sudo black-devin-ctl sync-tools`.
+
 ## [1.8.0] - 2026-12-25
 
 **Complete Developer, QA Testing & Kali-Class Security Pro Edition + Track C (`black-devin-center` GTK4 Control Center GUI & `black-devin-ctl upgrade`) + CI Fix.**

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shlex
 import shutil
 import subprocess
 import sys
@@ -26,7 +27,7 @@ def _launch_detached(cmd: list[str]) -> None:
 def _run_in_terminal(title: str, shell_cmd: str) -> None:
     wrapped = f"{shell_cmd}; echo; read -r -p 'Press Enter to close...' _"
     if shutil.which("xfce4-terminal"):
-        _launch_detached(["xfce4-terminal", "-T", title, "-e", f'bash -lc "{wrapped}"'])
+        _launch_detached(["xfce4-terminal", "-T", title, "-e", f"bash -lc {shlex.quote(wrapped)}"])
     elif shutil.which("x-terminal-emulator"):
         _launch_detached(["x-terminal-emulator", "-e", "bash", "-lc", wrapped])
 
@@ -148,7 +149,8 @@ class ControlCenterWindow(Adw.ApplicationWindow):
         for label, cmd_title, cmd in [
             ("Run Doctor", "Black Devin Doctor", "sudo black-devin-ctl doctor"),
             ("Check OS Upgrade", "Check Upgrade", "black-devin-ctl upgrade --check"),
-            ("Upgrade Base OS", "Upgrade Black Devin", "sudo black-devin-ctl upgrade"),
+            ("Upgrade Base OS", "Upgrade Black Devin", "sudo black-devin-ctl upgrade --full"),
+            ("Sync QA/DFIR Packs", "Sync QA & DFIR Packs", "sudo black-devin-ctl sync-tools"),
             ("Lynis Quick Audit", "Lynis Audit", "sudo lynis audit system --quick"),
         ]:
             btn = Gtk.Button(label=label)
@@ -213,6 +215,7 @@ class ControlCenterWindow(Adw.ApplicationWindow):
             ("Start mitmweb :8080", lambda: _run_in_terminal("mitmweb :8080", "mitmweb --listen-host 127.0.0.1 --listen-port 8080")),
             ("Adlab Status", lambda: _run_in_terminal("Adlab Status", "adlab status")),
             ("Android AVD Lab", lambda: _run_in_terminal("Android AVD", "adlab-avd status")),
+            ("Sync QA & DFIR Packs", lambda: _run_in_terminal("Sync QA & DFIR Packs", "sudo black-devin-ctl sync-tools")),
         ]:
             b = Gtk.Button(label=label)
             b.connect("clicked", lambda *_, cb=fn: cb())
@@ -224,7 +227,10 @@ class ControlCenterWindow(Adw.ApplicationWindow):
         lb = Gtk.ListBox()
         lb.add_css_class("boxed-list")
         for name, ver in backend.get_toolchain_matrix():
-            ar = Adw.ActionRow(title=name, subtitle=ver)
+            ar = Adw.ActionRow()
+            ar.set_use_markup(False)
+            ar.set_title(name)
+            ar.set_subtitle(ver)
             lb.append(ar)
         matrix.append(lb)
         box.append(matrix)
@@ -265,7 +271,10 @@ class ControlCenterWindow(Adw.ApplicationWindow):
         lb = Gtk.ListBox()
         lb.add_css_class("boxed-list")
         for m in backend.get_setup_modules():
-            ar = Adw.ActionRow(title=m["title"], subtitle=m["description"])
+            ar = Adw.ActionRow()
+            ar.set_use_markup(False)
+            ar.set_title(m["title"])
+            ar.set_subtitle(m["description"])
             if m["installed"]:
                 tag = Gtk.Label(label="Installed")
                 tag.add_css_class("bd-pill-daily")
@@ -288,6 +297,7 @@ class ControlCenterApp(Adw.Application):
         super().__init__(application_id="org.blackdevin.ControlCenter")
 
     def do_activate(self) -> None:
+        Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
         win = self.props.active_window
         if not win:
             win = ControlCenterWindow(self)
