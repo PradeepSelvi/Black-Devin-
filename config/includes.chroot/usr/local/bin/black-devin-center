@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Launcher for the Black Devin Control Center (GTK4 / Libadwaita GUI)."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import py_compile
+import sys
+
+LIB_DIR = "/usr/local/lib/black-devin-center"
+if os.path.isdir(LIB_DIR) and LIB_DIR not in sys.path:
+    sys.path.insert(0, LIB_DIR)
+
+
+def _run_self_check() -> int:
+    import backend
+    import style
+
+    rel = backend.get_release_info()
+    snap = backend.get_overview_snapshot()
+    mods = backend.get_setup_modules()
+    assert isinstance(rel.get("version"), str) and rel["version"]
+    assert snap["mode"] in {"daily", "lab", "tor"}
+    assert 0 <= snap["disk_pct"] <= 100
+    assert len(mods) >= 16
+    assert "bd-center-window" in style.CENTER_CSS
+
+    for base in (LIB_DIR, os.path.dirname(os.path.abspath(__file__))):
+        app_py = os.path.join(base, "app.py")
+        if os.path.isfile(app_py):
+            py_compile.compile(app_py, doraise=True)
+            break
+
+    print(f"OK: black-devin-center self-check passed (v{rel['version']}, mode={snap['mode']}, modules={len(mods)})")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Black Devin Control Center GUI")
+    parser.add_argument("--check", action="store_true", help="Run headless self-check and exit")
+    parser.add_argument("--version", action="store_true", help="Print version")
+    args = parser.parse_args()
+
+    try:
+        import backend
+    except ImportError as exc:
+        print(f"ERROR: Could not import Control Center backend from {LIB_DIR}: {exc}", file=sys.stderr)
+        return 1
+
+    if args.version:
+        print(f"Black Devin Control Center v{backend.get_release_info()['version']}")
+        return 0
+
+    if args.check:
+        return _run_self_check()
+
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        print("ERROR: No graphical display found (DISPLAY/WAYLAND_DISPLAY unset).", file=sys.stderr)
+        return 1
+
+    if not os.path.exists("/dev/dri/renderD128"):
+        os.environ.setdefault("GSK_RENDERER", "cairo")
+
+    try:
+        import app as center_app
+    except Exception as exc:
+        print(
+            "ERROR: GTK4/Libadwaita bindings are required (python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1). "
+            f"Detail: {exc}",
+            file=sys.stderr,
+        )
+        return 1
+
+    return center_app.run_gui()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

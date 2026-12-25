@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Stress-NG
+Comment=CPU, memory, disk, and syscall stress testing tool
+Exec=xfce4-terminal -T 'Stress-NG' -e "bash -lc 'stress-ng --version | head -n2; echo; echo \"Usage: stress-ng --cpu 4 --timeout 30s --metrics-brief\"; exec bash'"
+Icon=utilities-system-monitor
+Terminal=false
+Categories=X-BlackDevin-Testing;System;

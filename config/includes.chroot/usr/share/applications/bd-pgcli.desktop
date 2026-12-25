@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=pgcli (Postgres CLI)
+Comment=PostgreSQL CLI client with auto-completion and syntax highlighting
+Exec=xfce4-terminal -T 'pgcli' -e "bash -lc 'pgcli --help | head -n25; exec bash'"
+Icon=utilities-terminal
+Terminal=false
+Categories=X-BlackDevin-Dev;Development;

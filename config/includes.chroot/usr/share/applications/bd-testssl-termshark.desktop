@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=testssl.sh / Termshark / Scapy
+Comment=TLS/cipher auditing, Wireshark TUI, and Python packet crafting
+Exec=xfce4-terminal -T 'TLS & Packet Audit' -e "bash -lc 'echo \"=== Network & TLS Audit ===\"; testssl --version | head -n2; termshark --version; echo \"Commands: testssl https://target | termshark -r cap.pcap | python3 -c \"import scapy.all\" | dnsrecon | fierce\"; exec bash'"
+Icon=network-wired
+Terminal=false
+Categories=X-BlackDevin-Net;X-BlackDevin-Sec;Network;

@@ -1,4 +1,4 @@
-# Black Devin - Host Hardening, Auditing & Network Observability (Debian 13 trixie)
+# Black Devin - Host Hardening, Auditing, DFIR & Network Observability (Debian 13 trixie)
 nftables
 apparmor
 apparmor-utils
@@ -7,3 +7,24 @@ lynis
 bpftrace
 tcpdump
 tshark
+
+# Network, TLS & Protocol Auditing
+testssl.sh
+termshark
+tcpflow
+ssldump
+python3-scapy
+traceroute
+dnsrecon
+fierce
+nbtscan
+snmp
+arpwatch
+
+# DFIR, Imaging & On-Demand Malware / IDS Detection (daemons disabled at boot)
+dc3dd
+gddrescue
+testdisk
+clamav
+suricata
+usbguard

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Pytest QA Suite (cov/xdist/hypothesis)
+Comment=Python unit, parallel, coverage, and property-based testing shell
+Exec=xfce4-terminal -T 'Pytest QA Suite' -e "bash -lc 'pytest --version; echo \"Plugins: pytest-cov, pytest-xdist (-n auto), hypothesis\"; echo \"Usage: pytest -n auto --cov=.\"; exec bash'"
+Icon=utilities-system-monitor
+Terminal=false
+Categories=X-BlackDevin-Testing;Development;

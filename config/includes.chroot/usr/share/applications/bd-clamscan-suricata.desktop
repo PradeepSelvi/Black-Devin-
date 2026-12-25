@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=ClamAV & Suricata (On-Demand)
+Comment=On-demand malware scanner and IDS/PCAP rule inspection shell
+Exec=xfce4-terminal -T 'ClamAV & Suricata' -e "bash -lc 'echo \"=== On-Demand Detection ===\"; clamscan --version; suricata -V; echo \"Usage: clamscan -r <dir> | suricata -r <file.pcap> -l /tmp\"; exec bash'"
+Icon=security-high
+Terminal=false
+Categories=X-BlackDevin-Sec;Security;

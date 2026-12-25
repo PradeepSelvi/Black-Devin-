@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Wrk / Siege / iPerf3 (Load Testing)
+Comment=HTTP and network throughput load testing toolkit
+Exec=xfce4-terminal -T 'Load Testing' -e "bash -lc 'echo \"=== Load & Throughput Testing ===\"; wrk -v 2>&1 | head -n1; siege --version 2>&1 | head -n1; iperf3 --version | head -n1; echo \"Examples: wrk -t4 -c100 -d10s URL | siege -c20 -t10s URL | iperf3 -s\"; exec bash'"
+Icon=utilities-system-monitor
+Terminal=false
+Categories=X-BlackDevin-Testing;Network;

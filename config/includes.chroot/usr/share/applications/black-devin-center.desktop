@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Black Devin Control Center
+Comment=Manage security modes, health diagnostics, upgrades, RBAC/MFA, labs, and modules
+Exec=/usr/local/bin/black-devin-center
+Icon=black-devin-logo
+Terminal=false
+Categories=X-BlackDevin-Control;Settings;System;
+StartupWMClass=black-devin-center

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Version=1.0
+Type=Directory
+Name=08 - Software Testing & QA
+Comment=Fuzzing, unit/property testing, API contract testing, load & stress benchmarks
+Icon=utilities-system-monitor

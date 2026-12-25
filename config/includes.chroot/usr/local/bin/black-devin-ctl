@@ -28,6 +28,7 @@ Black Devin Control Plane (black-devin-ctl)
 Usage:
   black-devin-ctl status
   black-devin-ctl doctor
+  black-devin-ctl upgrade [--check]
   black-devin-ctl grub-password
   black-devin-ctl mode <daily|lab|tor>
   black-devin-ctl mac [status | refresh <iface>]
@@ -771,6 +772,85 @@ cmd_doctor() {
     printf "  node:    %s\n" "$(node -v 2>/dev/null || echo missing)"
     printf "  mitm:    %s\n" "$(mitmproxy --version 2>/dev/null | head -n1 || echo missing)"
     printf "  chef:    %s\n" "$([[ -f /opt/cyberchef/index.html && -x /usr/local/bin/cyberchef ]] && echo /opt/cyberchef/index.html || echo missing)"
+    printf "  afl++:   %s\n" "$(command -v afl-fuzz >/dev/null 2>&1 && echo installed || echo missing)"
+    printf "  ruff:    %s\n" "$(ruff --version 2>/dev/null || echo missing)"
+    printf "  schema:  %s\n" "$(schemathesis --version 2>/dev/null | head -n1 || echo missing)"
+    printf "  vol3:    %s\n" "$(vol --help >/dev/null 2>&1 && echo installed || echo missing)"
+    printf "  testssl: %s\n" "$(command -v testssl >/dev/null 2>&1 && echo installed || echo missing)"
+    printf "  center:  %s\n" "$([[ -x /usr/local/bin/black-devin-center ]] && echo /usr/local/bin/black-devin-center || echo missing)"
+}
+
+cmd_upgrade() {
+    local check_only=0
+    if [[ "${1:-}" == "--check" ]]; then
+        check_only=1
+    elif [[ -n "${1:-}" ]]; then
+        echo "ERROR: Unknown upgrade option '${1}'. Use: black-devin-ctl upgrade [--check]" >&2
+        exit 1
+    fi
+
+    if [[ "${check_only}" -eq 0 ]]; then
+        require_root upgrade
+    fi
+
+    local local_ver="0.0.0"
+    if command -v dpkg-query >/dev/null 2>&1; then
+        local_ver="$(dpkg-query -W -f='${Version}' black-devin-base 2>/dev/null || true)"
+    fi
+    if [[ -z "${local_ver}" && -f /etc/black-devin-release ]]; then
+        local_ver="$(. /etc/black-devin-release && printf '%s' "${OS_VERSION:-0.0.0}")"
+    fi
+    local_ver="${local_ver:-0.0.0}"
+
+    local api_url="${BLACK_DEVIN_RELEASE_API:-https://api.github.com/repos/PradeepSelvi/Black-Devin-/releases/latest}"
+    echo "==> Current black-devin-base version: v${local_ver}"
+    echo "==> Checking ${api_url}..."
+
+    local rel_json latest_tag latest_ver deb_url sums_url deb_name
+    rel_json="$(curl --retry 3 --connect-timeout 15 -fsSL -H 'User-Agent: Black-Devin-CTL' "${api_url}")" || {
+        echo "ERROR: Failed to fetch latest release metadata." >&2
+        exit 1
+    }
+
+    latest_tag="$(printf '%s' "${rel_json}" | python3 -c "import json,sys; print(json.load(sys.stdin).get('tag_name',''))")"
+    latest_ver="${latest_tag#v}"
+    deb_url="$(printf '%s' "${rel_json}" | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name'].endswith('.deb')), ''))")"
+    sums_url="$(printf '%s' "${rel_json}" | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name']=='SHA256SUMS'), ''))")"
+
+    if [[ -z "${latest_ver}" || -z "${deb_url}" || -z "${sums_url}" ]]; then
+        echo "ERROR: Release metadata missing tag, .deb asset, or SHA256SUMS." >&2
+        exit 1
+    fi
+
+    if dpkg --compare-versions "${latest_ver}" le "${local_ver}"; then
+        badge_ok "Black Devin base package is already up to date (v${local_ver})."
+        return 0
+    fi
+
+    echo "==> Update available: v${local_ver} -> v${latest_ver}"
+    if [[ "${check_only}" -eq 1 ]]; then
+        echo "    Run 'sudo black-devin-ctl upgrade' to verify SHA256 and install."
+        return 0
+    fi
+
+    local tmp_dir
+    tmp_dir="$(mktemp -d /tmp/bd-upgrade-XXXXXX)"
+    trap 'rm -rf "${tmp_dir}"' RETURN
+    deb_name="$(basename "${deb_url}")"
+
+    echo "==> Downloading ${deb_name} and SHA256SUMS..."
+    curl --retry 3 --connect-timeout 20 -fL "${deb_url}" -o "${tmp_dir}/${deb_name}"
+    curl --retry 3 --connect-timeout 20 -fL "${sums_url}" -o "${tmp_dir}/SHA256SUMS"
+
+    echo "==> Verifying SHA256 checksum..."
+    (cd "${tmp_dir}" && grep -F " ${deb_name}" SHA256SUMS | sha256sum -c -) || {
+        echo "ERROR: SHA256 verification failed for ${deb_name}! Aborting upgrade." >&2
+        exit 1
+    }
+
+    echo "==> Installing ${deb_name}..."
+    DEBIAN_FRONTEND=noninteractive apt-get install -y "${tmp_dir}/${deb_name}"
+    badge_ok "Upgraded black-devin-base to v$(dpkg-query -W -f='${Version}' black-devin-base)."
 }
 
 cmd_grub_password() {
@@ -806,6 +886,7 @@ shift || true
 case "$ACTION" in
     status)        cmd_status "$@" ;;
     doctor)        cmd_doctor "$@" ;;
+    upgrade)       cmd_upgrade "$@" ;;
     grub-password) cmd_grub_password "$@" ;;
     mode)          cmd_mode "$@" ;;
     mac)          cmd_mac "$@" ;;

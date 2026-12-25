@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=AFL++ Fuzzer
+Comment=Coverage-guided binary fuzzer for C/C++/Rust security QA
+Exec=xfce4-terminal -T 'AFL++ Fuzzer' -e "bash -lc 'afl-fuzz --help 2>&1 | head -n25; echo; echo \"Usage: afl-cc target.c -o target && afl-fuzz -i in -o out -- ./target\"; exec bash'"
+Icon=utilities-system-monitor
+Terminal=false
+Categories=X-BlackDevin-Testing;X-BlackDevin-RE;Security;

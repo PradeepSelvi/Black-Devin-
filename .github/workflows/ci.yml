@@ -125,6 +125,7 @@ jobs:
               'config/includes.chroot/etc/xdg/menus/applications-merged/black-devin.menu',
               'config/includes.chroot/etc/libvirt/qemu/networks/lab-isolated.xml',
               'config/includes.chroot/usr/share/polkit-1/actions/org.blackdevin.oobe.policy',
+              'config/includes.chroot/usr/share/polkit-1/actions/org.blackdevin.ctl.policy',
           ]:
               ET.parse(xf)
           for yf in [
@@ -146,15 +147,50 @@ jobs:
           print("OK: All JSON/XML/YAML files parsed cleanly.")
           PYEOF
 
-      - name: Python syntax & OOBE headless self-tests
+      - name: Calamares & Installer Regression Guard
+        run: |
+          python3 - <<'PYEOF'
+          import os, yaml
+          for root, _, files in os.walk('config/includes.chroot/etc/calamares'):
+              for fn in files:
+                  p = os.path.join(root, fn)
+                  raw = open(p, 'rb').read()
+                  if b'\x00' in raw:
+                      continue
+                  assert b'@@ROOT@@' not in raw, f"Legacy @@ROOT@@ placeholder found in {p}"
+          for sp in [
+              'config/includes.chroot/etc/calamares/modules/shellprocess_bootloader_setup.conf',
+              'config/includes.chroot/etc/calamares/modules/shellprocess_postinstall.conf',
+          ]:
+              doc = yaml.safe_load(open(sp, encoding='utf-8'))
+              assert any('${ROOT}' in s for s in doc['script']), f"Missing ${{ROOT}} in {sp}"
+          pkgs = yaml.safe_load(open('config/includes.chroot/etc/calamares/modules/packages.conf', encoding='utf-8'))
+          assert any('try_remove' in op for op in pkgs['operations']), "packages.conf must use try_remove"
+          welcome = yaml.safe_load(open('config/includes.chroot/etc/calamares/modules/welcome.conf', encoding='utf-8'))
+          assert welcome['requirements']['requiredStorage'] >= 32, "welcome.conf requiredStorage must be >= 32"
+          for s in [
+              'config/includes.chroot/usr/local/bin/install-black-devin',
+              'config/includes.chroot/usr/local/sbin/black-devin-bootloader-config',
+          ]:
+              txt = open(s, encoding='utf-8').read()
+              assert 'TMPDIR=/tmp' in txt, f"Missing TMPDIR=/tmp in {s}"
+              assert 'NEEDRESTART_SUSPEND=1' in txt, f"Missing NEEDRESTART_SUSPEND=1 in {s}"
+          print("OK: Calamares & installer regression guards passed.")
+          PYEOF
+
+      - name: Python syntax & headless GUI self-tests
         run: |
           python3 -m py_compile \
             config/includes.chroot/usr/local/bin/black-devin-oobe \
             config/includes.chroot/usr/local/sbin/black-devin-oobe-apply \
             config/includes.chroot/usr/local/lib/black-devin-oobe/*.py \
+            config/includes.chroot/usr/local/bin/black-devin-center \
+            config/includes.chroot/usr/local/lib/black-devin-center/*.py \
             config/includes.chroot/opt/adlab/demo-target/app.py
           PYTHONPATH=config/includes.chroot/usr/local/lib/black-devin-oobe \
             python3 config/includes.chroot/usr/local/bin/black-devin-oobe --check
+          PYTHONPATH=config/includes.chroot/usr/local/lib/black-devin-center \
+            python3 config/includes.chroot/usr/local/bin/black-devin-center --check
           python3 config/includes.chroot/usr/local/sbin/black-devin-oobe-apply --self-test
 
       - name: Build and inspect black-devin-base .deb package

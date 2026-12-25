@@ -1,3 +1,5 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2034
 # Black Devin pinned upstream toolchain lockfile (SHA256 verified by build.sh & chroot hooks)
 GO_VERSION="go1.27.5"
 GO_FILE="go1.27.5.linux-amd64.tar.gz"

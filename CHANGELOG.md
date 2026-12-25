@@ -3,6 +3,25 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-25
+
+**Complete Developer, QA Testing & Kali-Class Security Pro Edition + Track C (`black-devin-center` GTK4 Control Center GUI & `black-devin-ctl upgrade`) + CI Fix.**
+
+### Fixed
+- **CI `SC2148` failure on `config/toolchains.lock`:** Added `# shellcheck shell=bash` and `# shellcheck disable=SC2034` directives so GitHub Actions ShellCheck passes cleanly.
+
+### Added (Part B — QA Testing, Kali-Class DFIR, Menu & CI Guards)
+- **Software Testing & Developer Ergonomics (`dev-testing.list.chroot`):** Added `afl++`, `bats`, `python3-pytest-cov`, `python3-pytest-xdist`, `python3-hypothesis`, `hyperfine`, `wrk`, `siege`, `iperf3`, `stress-ng`, `pre-commit`, `just`, `mkcert`, `yq`, and `pgcli`, plus `ruff`, `schemathesis`, and `volatility3` in `/opt/adlab/venv-tools` (fail-fast verified in `0320`).
+- **Kali-Class DFIR & Network Auditing (`security-observability.list.chroot`):** Added `testssl.sh`, `termshark`, `tcpflow`, `ssldump`, `python3-scapy`, `traceroute`, `dnsrecon`, `fierce`, `nbtscan`, `snmp`, `arpwatch`, `dc3dd`, `gddrescue`, `testdisk`, `clamav`, `suricata`, and `usbguard` (heavy/opt-in daemons disabled at boot for lean idle RAM and 0 failed units).
+- **On-Demand `black-devin-setup` Modules:** Added `playwright` (+ Chromium), `bruno` (offline Git-native API client), `k6` (Grafana load testing), and `k8s` (`kubectl`, `helm`, `k9s`).
+- **`08 - Software Testing & QA` Menu Category (`55` custom launchers total):** Added `black-devin-08-testing.directory`, 14 new `bd-*.desktop` launchers, and `black-devin-center.desktop` under `07 - Black Devin Control & Auth`.
+- **Automated Calamares & Installer Regression Guards in CI:** Added checks verifying zero `@@ROOT@@` placeholders, `${ROOT}` in both `shellprocess_*.conf`, `try_remove` in `packages.conf`, `requiredStorage >= 32`, `TMPDIR=/tmp`, and `NEEDRESTART_SUSPEND=1`.
+
+### Added (Part C — Control Center GUI & In-Place OS Upgrader)
+- **`black-devin-center` (GTK4 / Libadwaita GUI):** Sleek dark-glass Control Center with 5 interactive pages (**Overview & Health**, **Security & Modes**, **Dev/QA & Labs**, **Auth & RBAC**, **Software Modules**), Polkit policy `org.blackdevin.ctl.policy`, desktop launcher, and `--check` headless self-test.
+- **`black-devin-ctl upgrade [--check]`:** Checks GitHub Releases, downloads `black-devin-base_*.deb` + `SHA256SUMS`, strictly verifies SHA256 checksum, and upgrades installed machines in-place without reinstalling the ISO.
+- **Expanded `black-devin-ctl doctor`:** Now reports `afl++`, `ruff`, `schemathesis`, `vol3`, `testssl`, and `black-devin-center` readiness.
+
 ## [1.7.0] - 2026-12-25
 
 **Track A (Daily-Driver Software Pack + Offline CyberChef + Pre-Wired `mitmproxy` Lab)** & **Track B (SHA256 Supply-Chain Lock + Cached Toolchains)**.

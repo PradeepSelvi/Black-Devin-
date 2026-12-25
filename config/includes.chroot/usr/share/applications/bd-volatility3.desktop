@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Volatility 3 (Memory DFIR)
+Comment=Memory forensics framework for RAM dump analysis
+Exec=xfce4-terminal -T 'Volatility 3' -e "bash -lc 'vol --help | head -n25; echo; echo \"Usage: vol -f dump.raw linux.pslist\"; exec bash'"
+Icon=security-high
+Terminal=false
+Categories=X-BlackDevin-Sec;X-BlackDevin-RE;Security;

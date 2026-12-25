@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Bats (Bash Test Runner)
+Comment=TAP-compliant automated testing framework for Bash scripts
+Exec=xfce4-terminal -T 'Bats' -e "bash -lc 'bats --version; echo; echo \"Usage: bats tests/*.bats\"; exec bash'"
+Icon=utilities-system-monitor
+Terminal=false
+Categories=X-BlackDevin-Testing;Development;

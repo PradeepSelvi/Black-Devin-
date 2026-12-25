@@ -80,16 +80,17 @@ use_verified_asset "${APKTOOL_JAR_FILE}" "${APKTOOL_JAR_URL}" "${APKTOOL_JAR_SHA
 chmod 0755 /usr/local/bin/apktool
 chmod 0644 /usr/local/bin/apktool.jar
 
-echo "==> [0320-re-and-testing-tools] Creating /opt/adlab/venv-tools (frida-tools, bandit, semgrep, locust, mitmproxy)..."
+echo "==> [0320-re-and-testing-tools] Creating /opt/adlab/venv-tools (frida-tools, bandit, semgrep, locust, mitmproxy, ruff, schemathesis, volatility3)..."
 mkdir -p /opt/adlab
 rm -rf /opt/adlab/venv-tools
 python3 -m venv /opt/adlab/venv-tools
 /opt/adlab/venv-tools/bin/pip install --no-cache-dir --upgrade pip
-/opt/adlab/venv-tools/bin/pip install --no-cache-dir frida-tools bandit semgrep locust mitmproxy
+/opt/adlab/venv-tools/bin/pip install --no-cache-dir frida-tools bandit semgrep locust mitmproxy ruff schemathesis volatility3
 chmod -R a+rX /opt/adlab/venv-tools
-for tool in frida frida-ps frida-trace bandit semgrep locust mitmproxy mitmweb mitmdump; do
+for tool in frida frida-ps frida-trace bandit semgrep locust mitmproxy mitmweb mitmdump ruff schemathesis vol volshell; do
     ln -sf "/opt/adlab/venv-tools/bin/${tool}" "/usr/local/bin/${tool}"
 done
+ln -sf /opt/adlab/venv-tools/bin/vol /usr/local/bin/volatility3
 
 echo "==> [0320-re-and-testing-tools] Installing gitleaks ${GITLEAKS_VERSION} and trivy ${TRIVY_VERSION}..."
 use_verified_asset "${GITLEAKS_FILE}" "${GITLEAKS_URL}" "${GITLEAKS_SHA256}" "${TMP_DIR}/gitleaks.tar.gz"
@@ -137,11 +138,11 @@ apt-get clean || true
 
 # Fail-fast verification of all required RE/testing/AppSec tools
 echo "==> [0320-re-and-testing-tools] Verifying installed binaries..."
-for bin in ghidraRun analyzeHeadless jadx jadx-gui apktool r2 gitleaks trivy frida bandit semgrep locust mitmproxy mitmweb cyberchef; do
+for bin in ghidraRun analyzeHeadless jadx jadx-gui apktool r2 gitleaks trivy frida bandit semgrep locust mitmproxy mitmweb cyberchef ruff schemathesis vol; do
     if ! command -v "${bin}" >/dev/null 2>&1; then
         echo "ERROR: Required tool missing after [0320]: ${bin}" >&2
         exit 1
     fi
 done
 [[ -f /opt/gef/gef.py && -f /opt/cyberchef/index.html ]] || { echo "ERROR: Missing GEF or CyberChef index!" >&2; exit 1; }
-echo "==> [0320-re-and-testing-tools] Done (all 15 tools verified)."
+echo "==> [0320-re-and-testing-tools] Done (all 18 tools verified)."

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Hyperfine Benchmark
+Comment=Command-line statistical benchmarking tool
+Exec=xfce4-terminal -T 'Hyperfine' -e "bash -lc 'hyperfine --version; echo; echo \"Usage: hyperfine --warmup 3 \"cmd1\" \"cmd2\"\"; exec bash'"
+Icon=utilities-system-monitor
+Terminal=false
+Categories=X-BlackDevin-Testing;Development;

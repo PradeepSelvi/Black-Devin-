@@ -1,0 +1,22 @@
+# Black Devin - Software Testing, Fuzzing, Benchmarking & Dev Ergonomics (Debian 13 trixie)
+
+# Fuzzing, Shell & Python Testing
+afl++
+bats
+python3-pytest-cov
+python3-pytest-xdist
+python3-hypothesis
+
+# Load, Stress & Performance Benchmarking
+hyperfine
+wrk
+siege
+iperf3
+stress-ng
+
+# DevSecOps & Developer Ergonomics
+pre-commit
+just
+mkcert
+yq
+pgcli

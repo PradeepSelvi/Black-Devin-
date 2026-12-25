@@ -4,7 +4,7 @@
 # and continues cleanly through remaining modules if any single module fails.
 set -uo pipefail
 
-TARGETS_LIST=(flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists)
+TARGETS_LIST=(flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists playwright bruno k6 k8s)
 
 INVOKE_USER="${SUDO_USER:-${USER:-root}}"
 INVOKE_HOME="$(getent passwd "$INVOKE_USER" 2>/dev/null | cut -d: -f6 || echo "${HOME:-/root}")"
@@ -30,8 +30,12 @@ is_installed() {
         ghidra)    [[ -x /usr/local/bin/ghidraRun || -x /usr/local/bin/ghidra ]] ;;
         burp)      [[ -x /usr/local/bin/burpsuite ]] ;;
         zaproxy)   command -v flatpak >/dev/null 2>&1 && flatpak list --app 2>/dev/null | grep -q org.zaproxy.ZAP ;;
-        seclists)  [[ -d /usr/share/seclists ]] ;;
-        *)         return 1 ;;
+        seclists)   [[ -d /usr/share/seclists ]] ;;
+        playwright) [[ -x /usr/local/bin/playwright || -x /opt/adlab/venv-playwright/bin/playwright ]] ;;
+        bruno)      command -v bruno >/dev/null 2>&1 || dpkg -s bruno >/dev/null 2>&1 ;;
+        k6)         command -v k6 >/dev/null 2>&1 ;;
+        k8s)        command -v kubectl >/dev/null 2>&1 && command -v helm >/dev/null 2>&1 && command -v k9s >/dev/null 2>&1 ;;
+        *)          return 1 ;;
     esac
 }
 
@@ -48,7 +52,11 @@ describe() {
         ghidra)    echo "NSA Ghidra reverse engineering suite (latest release)" ;;
         burp)      echo "PortSwigger Burp Suite Community Edition" ;;
         zaproxy)   echo "OWASP ZAP web security scanner (Flatpak)" ;;
-        seclists)  echo "SecLists wordlists collection (/usr/share/seclists)" ;;
+        seclists)   echo "SecLists wordlists collection (/usr/share/seclists)" ;;
+        playwright) echo "Playwright E2E browser testing framework + Chromium" ;;
+        bruno)      echo "Bruno offline Git-native API client (.deb)" ;;
+        k6)         echo "Grafana k6 modern load testing CLI" ;;
+        k8s)        echo "Kubernetes CLI bundle (kubectl, helm, k9s)" ;;
     esac
 }
 
@@ -250,6 +258,76 @@ install_seclists() {
     echo "==> SecLists ready at /usr/share/seclists."
 }
 
+install_playwright() {
+    apt_update_once || return 1
+    DEBIAN_FRONTEND=noninteractive apt-get install -y python3-venv python3-pip || return 1
+    mkdir -p /opt/adlab
+    python3 -m venv /opt/adlab/venv-playwright || return 1
+    /opt/adlab/venv-playwright/bin/pip install --no-cache-dir --upgrade pip playwright || return 1
+    /opt/adlab/venv-playwright/bin/playwright install chromium || return 1
+    ln -sf /opt/adlab/venv-playwright/bin/playwright /usr/local/bin/playwright
+    chmod -R a+rX /opt/adlab/venv-playwright
+    echo "==> Playwright + Chromium ready (/usr/local/bin/playwright)."
+}
+
+install_bruno() {
+    apt_update_once || return 1
+    DEBIAN_FRONTEND=noninteractive apt-get install -y curl jq || return 1
+    local dl_url tmp_deb
+    dl_url="$(curl --retry 3 -fsSL -H 'User-Agent: Black-Devin-Setup' https://api.github.com/repos/usebruno/bruno/releases/latest \
+        | jq -r '.assets[] | select(.name | test("amd64\\.deb$")) | .browser_download_url' | head -n1)"
+    if [[ -z "${dl_url}" || "${dl_url}" == "null" ]]; then
+        echo "ERROR: Could not resolve latest Bruno .deb release URL." >&2
+        return 1
+    fi
+    tmp_deb="$(mktemp /tmp/bruno-XXXXXX.deb)"
+    curl --retry 3 -fL "${dl_url}" -o "${tmp_deb}" || { rm -f "${tmp_deb}"; return 1; }
+    DEBIAN_FRONTEND=noninteractive apt-get install -y "${tmp_deb}" || { rm -f "${tmp_deb}"; return 1; }
+    rm -f "${tmp_deb}"
+    echo "==> Bruno API client installed."
+}
+
+install_k6() {
+    apt_update_once || return 1
+    DEBIAN_FRONTEND=noninteractive apt-get install -y curl jq tar || return 1
+    local dl_url tmp_dir
+    dl_url="$(curl --retry 3 -fsSL -H 'User-Agent: Black-Devin-Setup' https://api.github.com/repos/grafana/k6/releases/latest \
+        | jq -r '.assets[] | select(.name | test("linux-amd64\\.tar\\.gz$")) | .browser_download_url' | head -n1)"
+    if [[ -z "${dl_url}" || "${dl_url}" == "null" ]]; then
+        echo "ERROR: Could not resolve latest k6 release URL." >&2
+        return 1
+    fi
+    tmp_dir="$(mktemp -d /tmp/k6-XXXXXX)"
+    curl --retry 3 -fL "${dl_url}" -o "${tmp_dir}/k6.tar.gz" || { rm -rf "${tmp_dir}"; return 1; }
+    tar -xzf "${tmp_dir}/k6.tar.gz" -C "${tmp_dir}" || { rm -rf "${tmp_dir}"; return 1; }
+    local k6_bin
+    k6_bin="$(find "${tmp_dir}" -type f -name k6 | head -n1)"
+    [[ -n "${k6_bin}" ]] || { rm -rf "${tmp_dir}"; return 1; }
+    install -m 0755 "${k6_bin}" /usr/local/bin/k6
+    rm -rf "${tmp_dir}"
+    echo "==> k6 installed (/usr/local/bin/k6)."
+}
+
+install_k8s() {
+    apt_update_once || return 1
+    DEBIAN_FRONTEND=noninteractive apt-get install -y curl jq tar || return 1
+    local kver tmp_dir k9s_url
+    tmp_dir="$(mktemp -d /tmp/k8s-XXXXXX)"
+    kver="$(curl --retry 3 -fsSL https://dl.k8s.io/release/stable.txt)" || { rm -rf "${tmp_dir}"; return 1; }
+    curl --retry 3 -fL "https://dl.k8s.io/release/${kver}/bin/linux/amd64/kubectl" -o "${tmp_dir}/kubectl" || { rm -rf "${tmp_dir}"; return 1; }
+    install -m 0755 "${tmp_dir}/kubectl" /usr/local/bin/kubectl
+    curl --retry 3 -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash || { rm -rf "${tmp_dir}"; return 1; }
+    k9s_url="$(curl --retry 3 -fsSL -H 'User-Agent: Black-Devin-Setup' https://api.github.com/repos/derailed/k9s/releases/latest \
+        | jq -r '.assets[] | select(.name | test("Linux_amd64\\.tar\\.gz$")) | .browser_download_url' | head -n1)"
+    if [[ -n "${k9s_url}" && "${k9s_url}" != "null" ]]; then
+        curl --retry 3 -fL "${k9s_url}" -o "${tmp_dir}/k9s.tar.gz" || { rm -rf "${tmp_dir}"; return 1; }
+        tar -xzf "${tmp_dir}/k9s.tar.gz" -C "${tmp_dir}" k9s || { rm -rf "${tmp_dir}"; return 1; }
+        install -m 0755 "${tmp_dir}/k9s" /usr/local/bin/k9s
+    fi
+    rm -rf "${tmp_dir}"
+    echo "==> Kubernetes CLI bundle ready (kubectl, helm, k9s)."
+}
+
 if [[ $# -eq 0 || "${1:-}" == "list" || "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
     cmd_list
     exit 0
@@ -282,7 +360,11 @@ for target in "$@"; do
         ghidra)    install_ghidra || rc=$? ;;
         burp)      install_burp || rc=$? ;;
         zaproxy)   install_zaproxy || rc=$? ;;
-        seclists)  install_seclists || rc=$? ;;
+        seclists)   install_seclists || rc=$? ;;
+        playwright) install_playwright || rc=$? ;;
+        bruno)      install_bruno || rc=$? ;;
+        k6)         install_k6 || rc=$? ;;
+        k8s)        install_k8s || rc=$? ;;
         *)
             echo "ERROR: Unknown setup module '${target}'." >&2
             rc=1 ;;

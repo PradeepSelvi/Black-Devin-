@@ -35,6 +35,7 @@ mkdir -p \
     "${PKG_ROOT}/usr/local/bin" \
     "${PKG_ROOT}/usr/local/sbin" \
     "${PKG_ROOT}/usr/local/lib/black-devin-oobe" \
+    "${PKG_ROOT}/usr/local/lib/black-devin-center" \
     "${PKG_ROOT}/usr/share/polkit-1/actions" \
     "${PKG_ROOT}/usr/share/applications" \
     "${PKG_ROOT}/usr/share/desktop-directories" \
@@ -66,7 +67,7 @@ mkdir -p \
 SRC_CHROOT="${REPO_ROOT}/config/includes.chroot"
 
 # Install executables (0755)
-for f in black-devin-ctl black-devin-setup black-devin-panel-status black-devin-oobe black-devin-oobe-session adlab adlab-avd firefox-lab install-black-devin; do
+for f in black-devin-ctl black-devin-setup black-devin-panel-status black-devin-oobe black-devin-oobe-session black-devin-center adlab adlab-avd firefox-lab install-black-devin; do
     install -m 0755 "${SRC_CHROOT}/usr/local/bin/${f}" "${PKG_ROOT}/usr/local/bin/${f}"
 done
 for f in black-devin-bootloader-config black-devin-postinstall black-devin-oobe-apply black-devin-oobe-handoff-cleanup; do
@@ -77,10 +78,17 @@ done
 for f in "${SRC_CHROOT}/usr/local/lib/black-devin-oobe/"*.py; do
     install -m 0644 "${f}" "${PKG_ROOT}/usr/local/lib/black-devin-oobe/$(basename "${f}")"
 done
+for f in "${SRC_CHROOT}/usr/local/lib/black-devin-center/"*.py; do
+    install -m 0644 "${f}" "${PKG_ROOT}/usr/local/lib/black-devin-center/$(basename "${f}")"
+done
 install -m 0644 "${SRC_CHROOT}/usr/share/polkit-1/actions/org.blackdevin.oobe.policy" \
     "${PKG_ROOT}/usr/share/polkit-1/actions/org.blackdevin.oobe.policy"
+install -m 0644 "${SRC_CHROOT}/usr/share/polkit-1/actions/org.blackdevin.ctl.policy" \
+    "${PKG_ROOT}/usr/share/polkit-1/actions/org.blackdevin.ctl.policy"
 install -m 0644 "${SRC_CHROOT}/usr/share/applications/black-devin-oobe.desktop" \
     "${PKG_ROOT}/usr/share/applications/black-devin-oobe.desktop"
+install -m 0644 "${SRC_CHROOT}/usr/share/applications/black-devin-center.desktop" \
+    "${PKG_ROOT}/usr/share/applications/black-devin-center.desktop"
 for f in "${SRC_CHROOT}/usr/share/applications/"bd-*.desktop; do
     install -m 0644 "${f}" "${PKG_ROOT}/usr/share/applications/$(basename "${f}")"
 done

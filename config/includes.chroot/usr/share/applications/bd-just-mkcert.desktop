@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Just & mkcert (Dev Ergonomics)
+Comment=Modern command runner and zero-config local HTTPS dev certificates
+Exec=xfce4-terminal -T 'Just & mkcert' -e "bash -lc 'just --version; echo -n \"mkcert \"; mkcert -version; echo; echo \"Usage: just --list | mkcert -install && mkcert localhost\"; exec bash'"
+Icon=utilities-terminal
+Terminal=false
+Categories=X-BlackDevin-Dev;Development;

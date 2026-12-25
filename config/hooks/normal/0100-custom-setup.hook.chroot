@@ -203,6 +203,8 @@ done
 # - tor stays installed for opt-in use via `sudo systemctl start tor` / torsocks
 systemctl disable avahi-daemon.service avahi-daemon.socket 2>/dev/null || true
 systemctl disable tor.service tor@default.service 2>/dev/null || true
+systemctl disable clamav-daemon.service clamav-daemon.socket clamav-freshclam.service clamav-freshclam-once.service clamav-freshclam-once.timer suricata.service usbguard.service usbguard-dbus.service arpwatch.service 2>/dev/null || true
+rm -f /etc/systemd/system/dbus-org.usbguard.service
 
 # 5b. Lynis hardening: password aging/hashing, shell umask, UFW log_martians, legal banners & audit daemons
 if [[ -f /etc/login.defs ]]; then
@@ -316,8 +318,9 @@ chmod 644 /etc/apparmor.d/code-insiders 2>/dev/null || true
 chmod 644 /etc/xdg/menus/applications-merged/black-devin.menu /usr/share/desktop-directories/black-devin-*.directory /usr/share/applications/bd-*.desktop 2>/dev/null || true
 chmod 644 /usr/share/applications/black-devin-firefox-lab.desktop /usr/share/applications/black-devin-rofi.desktop /usr/share/applications/black-devin-oobe.desktop 2>/dev/null || true
 chmod 644 /usr/share/xsessions/black-devin-oobe.desktop 2>/dev/null || true
-chmod 644 /usr/share/polkit-1/actions/org.blackdevin.oobe.policy 2>/dev/null || true
-chmod 644 /usr/local/lib/black-devin-oobe/*.py 2>/dev/null || true
+chmod 644 /usr/share/polkit-1/actions/org.blackdevin.oobe.policy /usr/share/polkit-1/actions/org.blackdevin.ctl.policy 2>/dev/null || true
+chmod 644 /usr/local/lib/black-devin-oobe/*.py /usr/local/lib/black-devin-center/*.py 2>/dev/null || true
+chmod 644 /usr/share/applications/black-devin-center.desktop 2>/dev/null || true
 chmod 644 /etc/bash_completion.d/black-devin 2>/dev/null || true
 chmod 644 /etc/libvirt/qemu/networks/lab-isolated.xml 2>/dev/null || true
 chmod 644 /etc/black-devin-build.conf 2>/dev/null || true

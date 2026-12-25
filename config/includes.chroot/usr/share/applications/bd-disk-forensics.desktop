@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Disk Forensics (dc3dd / testdisk)
+Comment=Forensic imaging, recovery, and carving shell (dc3dd, ddrescue, testdisk, photorec)
+Exec=xfce4-terminal -T 'Disk Forensics' -e "bash -lc 'echo \"=== Disk Forensics & Recovery ===\"; dc3dd --version | head -n1; ddrescue --version | head -n1; testdisk --version 2>&1 | head -n1; echo \"Commands: dc3dd | ddrescue | testdisk | photorec\"; exec bash'"
+Icon=drive-harddisk
+Terminal=false
+Categories=X-BlackDevin-Sec;System;

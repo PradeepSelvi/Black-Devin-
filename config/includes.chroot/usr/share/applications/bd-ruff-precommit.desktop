@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Ruff & Pre-Commit QA
+Comment=Fast Python linter/formatter and Git hook QA automation
+Exec=xfce4-terminal -T 'Ruff & Pre-Commit' -e "bash -lc 'ruff --version; pre-commit --version; echo; echo \"Usage: ruff check . | ruff format . | pre-commit install\"; exec bash'"
+Icon=utilities-system-monitor
+Terminal=false
+Categories=X-BlackDevin-Testing;X-BlackDevin-Dev;Development;

@@ -1,0 +1,219 @@
+"""Stdlib-only introspection backend for Black Devin Control Center."""
+
+from __future__ import annotations
+
+import grp
+import os
+import pathlib
+import platform
+import pwd
+import shutil
+import subprocess
+from typing import Any
+
+MODE_FILE = pathlib.Path("/var/lib/black-devin/mode")
+RELEASE_FILE = pathlib.Path("/etc/black-devin-release")
+
+SETUP_MODULES: list[tuple[str, str, str]] = [
+    ("flathub", "Flathub App Store", "Add Flathub remote for Flatpak GUI apps"),
+    ("vscodium", "VSCodium", "Open-source VS Code build (official signed APT repo)"),
+    ("vscode", "Visual Studio Code", "Microsoft VS Code IDE"),
+    ("rust", "Rust Toolchain", "Install rustc & cargo via rustup"),
+    ("go", "Go (Golang)", "Go compiler toolchain"),
+    ("node", "Node.js + npm", "JavaScript / TypeScript runtime"),
+    ("docker", "Docker Engine", "Docker daemon & compose"),
+    ("mitmproxy", "mitmproxy", "HTTP/HTTPS intercepting proxy"),
+    ("ghidra", "NSA Ghidra", "Software reverse engineering suite"),
+    ("burp", "Burp Suite Community", "Web security testing proxy"),
+    ("zaproxy", "OWASP ZAP", "Web vulnerability scanner (Flatpak)"),
+    ("seclists", "SecLists", "Security wordlists collection"),
+    ("playwright", "Playwright + Chromium", "E2E browser testing framework"),
+    ("bruno", "Bruno API Client", "Offline Git-native REST/GraphQL client"),
+    ("k6", "Grafana k6", "Modern scripted HTTP load testing CLI"),
+    ("k8s", "Kubernetes CLI Bundle", "kubectl, helm, and k9s"),
+]
+
+
+def _run_short(cmd: list[str], timeout: int = 3) -> str:
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
+        return (p.stdout or p.stderr or "").strip().splitlines()[0] if (p.stdout or p.stderr) else ""
+    except Exception:
+        return ""
+
+
+def get_release_info() -> dict[str, str]:
+    info = {"name": "Black Devin", "version": "1.8.0", "base": "Debian 13 (trixie)", "commit": "local"}
+    if RELEASE_FILE.is_file():
+        for raw in RELEASE_FILE.read_text(encoding="utf-8", errors="replace").splitlines():
+            if "=" in raw:
+                k, v = raw.split("=", 1)
+                v = v.strip().strip('"').strip("'")
+                if k == "OS_NAME":
+                    info["name"] = v
+                elif k == "OS_VERSION":
+                    info["version"] = v
+                elif k == "DEBIAN_BASE":
+                    info["base"] = v
+                elif k == "GIT_COMMIT":
+                    info["commit"] = v
+    return info
+
+
+def get_active_mode() -> str:
+    if MODE_FILE.is_file():
+        val = MODE_FILE.read_text(encoding="utf-8", errors="replace").strip().lower()
+        if val in {"daily", "lab", "tor"}:
+            return val
+    return "daily"
+
+
+def get_disk_usage() -> tuple[int, float, float]:
+    try:
+        usage = shutil.disk_usage("/")
+        pct = int(round((usage.used / usage.total) * 100)) if usage.total else 0
+        free_gb = usage.free / (1024 ** 3)
+        total_gb = usage.total / (1024 ** 3)
+        return max(0, min(100, pct)), round(free_gb, 1), round(total_gb, 1)
+    except Exception:
+        return 0, 0.0, 0.0
+
+
+def get_memory_summary() -> tuple[int, float, float]:
+    mem_total = 0
+    mem_avail = 0
+    try:
+        for line in pathlib.Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+            if line.startswith("MemTotal:"):
+                mem_total = int(line.split()[1])
+            elif line.startswith("MemAvailable:"):
+                mem_avail = int(line.split()[1])
+        used = max(0, mem_total - mem_avail)
+        pct = int(round((used / mem_total) * 100)) if mem_total else 0
+        return pct, round(used / (1024 ** 2), 1), round(mem_total / (1024 ** 2), 1)
+    except Exception:
+        return 0, 0.0, 0.0
+
+
+def get_failed_units() -> list[str]:
+    if not shutil.which("systemctl"):
+        return []
+    try:
+        p = subprocess.run(
+            ["systemctl", "--failed", "--no-legend", "--plain"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        )
+        return [ln.split()[0] for ln in p.stdout.splitlines() if ln.strip()]
+    except Exception:
+        return []
+
+
+def get_overview_snapshot() -> dict[str, Any]:
+    disk_pct, disk_free, disk_total = get_disk_usage()
+    mem_pct, mem_used, mem_total = get_memory_summary()
+    aa_on = False
+    if shutil.which("aa-enabled"):
+        aa_on = subprocess.run(["aa-enabled", "--quiet"], check=False).returncode == 0
+    return {
+        "release": get_release_info(),
+        "kernel": platform.release(),
+        "hostname": platform.node(),
+        "mode": get_active_mode(),
+        "disk_pct": disk_pct,
+        "disk_free_gb": disk_free,
+        "disk_total_gb": disk_total,
+        "mem_pct": mem_pct,
+        "mem_used_gb": mem_used,
+        "mem_total_gb": mem_total,
+        "failed_units": get_failed_units(),
+        "apparmor": aa_on,
+        "ufw_installed": shutil.which("ufw") is not None,
+    }
+
+
+def get_current_user_rbac() -> dict[str, Any]:
+    try:
+        pw = pwd.getpwuid(os.getuid())
+        uname = pw.pw_name
+    except Exception:
+        uname = os.environ.get("USER", "unknown")
+    user_groups = set()
+    for g in grp.getgrall():
+        if uname in g.gr_mem:
+            user_groups.add(g.gr_name)
+    if "bd-admin" in user_groups or "sudo" in user_groups:
+        tier = "Tier 1 — Admin (Full sudo + UAC)"
+    elif "bd-operator" in user_groups:
+        tier = "Tier 2 — Operator (Lab/Net scoped)"
+    else:
+        tier = "Tier 3 — Standard (Least privilege)"
+    return {"username": uname, "tier": tier, "groups": sorted(user_groups)}
+
+
+def get_toolchain_matrix() -> list[tuple[str, str]]:
+    probes = [
+        ("Rust", ["/opt/rust/cargo/bin/rustc", "--version"]),
+        ("Go", ["/usr/local/go/bin/go", "version"]),
+        (".NET 8", ["dotnet", "--version"]),
+        ("Java 21/Default", ["java", "-version"]),
+        ("Java 25 (Ghidra)", ["/usr/lib/jvm/java-25-openjdk-amd64/bin/java", "-version"]),
+        ("Node.js", ["node", "-v"]),
+        ("GitHub CLI", ["gh", "--version"]),
+        ("Ghidra 12.2", None),
+        ("Radare2", ["r2", "-v"]),
+        ("mitmproxy", ["mitmproxy", "--version"]),
+        ("Offline CyberChef", None),
+        ("AFL++", ["afl-fuzz", "--version"]),
+        ("Ruff", ["ruff", "--version"]),
+        ("Schemathesis", ["schemathesis", "--version"]),
+        ("Volatility 3", None),
+    ]
+    rows: list[tuple[str, str]] = []
+    for name, cmd in probes:
+        if name == "Ghidra 12.2":
+            val = "Ready (/usr/local/bin/ghidraRun)" if os.access("/usr/local/bin/ghidraRun", os.X_OK) else "Not installed"
+        elif name == "Offline CyberChef":
+            val = "Ready (/opt/cyberchef/index.html)" if os.path.isfile("/opt/cyberchef/index.html") else "Not installed"
+        elif name == "Volatility 3":
+            val = "Ready (/usr/local/bin/vol)" if os.access("/usr/local/bin/vol", os.X_OK) else "Not installed"
+        else:
+            out = _run_short(cmd or [])
+            val = out[:64] if out else "Not installed"
+        rows.append((name, val))
+    return rows
+
+
+def _is_module_installed(mod_id: str) -> bool:
+    checks = {
+        "flathub": lambda: bool(shutil.which("flatpak")) and "flathub" in _run_short(["flatpak", "remotes"]),
+        "vscodium": lambda: shutil.which("codium") is not None,
+        "vscode": lambda: shutil.which("code") is not None,
+        "rust": lambda: os.access("/opt/rust/cargo/bin/rustc", os.X_OK) or shutil.which("rustc") is not None,
+        "go": lambda: os.access("/usr/local/go/bin/go", os.X_OK) or shutil.which("go") is not None,
+        "node": lambda: shutil.which("node") is not None and shutil.which("npm") is not None,
+        "docker": lambda: shutil.which("docker") is not None,
+        "mitmproxy": lambda: shutil.which("mitmproxy") is not None,
+        "ghidra": lambda: os.access("/usr/local/bin/ghidraRun", os.X_OK),
+        "burp": lambda: os.access("/usr/local/bin/burpsuite", os.X_OK),
+        "zaproxy": lambda: bool(shutil.which("flatpak")) and "org.zaproxy.ZAP" in _run_short(["flatpak", "list", "--app"]),
+        "seclists": lambda: os.path.isdir("/usr/share/seclists"),
+        "playwright": lambda: os.access("/usr/local/bin/playwright", os.X_OK),
+        "bruno": lambda: shutil.which("bruno") is not None,
+        "k6": lambda: shutil.which("k6") is not None,
+        "k8s": lambda: all(shutil.which(b) is not None for b in ("kubectl", "helm", "k9s")),
+    }
+    fn = checks.get(mod_id)
+    try:
+        return bool(fn()) if fn else False
+    except Exception:
+        return False
+
+
+def get_setup_modules() -> list[dict[str, Any]]:
+    return [
+        {"id": mid, "title": title, "description": desc, "installed": _is_module_installed(mid)}
+        for mid, title, desc in SETUP_MODULES
+    ]

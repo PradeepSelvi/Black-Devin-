@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Schemathesis API Tester
+Comment=Automated OpenAPI and GraphQL schema fuzzing and contract testing
+Exec=xfce4-terminal -T 'Schemathesis' -e "bash -lc 'schemathesis --help | head -n30; echo; echo \"Usage: schemathesis run http://localhost:8000/openapi.json\"; exec bash'"
+Icon=utilities-system-monitor
+Terminal=false
+Categories=X-BlackDevin-Testing;X-BlackDevin-Sec;Development;

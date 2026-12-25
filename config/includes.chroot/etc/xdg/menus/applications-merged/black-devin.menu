@@ -70,7 +70,16 @@
         <Directory>black-devin-07-control.directory</Directory>
         <Include>
             <Category>X-BlackDevin-Control</Category>
+            <Filename>black-devin-center.desktop</Filename>
             <Filename>black-devin-oobe.desktop</Filename>
+        </Include>
+    </Menu>
+
+    <Menu>
+        <Name>BlackDevin-08-Testing</Name>
+        <Directory>black-devin-08-testing.directory</Directory>
+        <Include>
+            <Category>X-BlackDevin-Testing</Category>
         </Include>
     </Menu>
 
@@ -82,6 +91,7 @@
         <Menuname>BlackDevin-05-Net</Menuname>
         <Menuname>BlackDevin-06-Virt</Menuname>
         <Menuname>BlackDevin-07-Control</Menuname>
+        <Menuname>BlackDevin-08-Testing</Menuname>
         <Separator/>
         <Merge type="menus"/>
         <Merge type="files"/>
