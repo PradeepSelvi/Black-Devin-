@@ -27,6 +27,8 @@ Black Devin Control Plane (black-devin-ctl)
 
 Usage:
   black-devin-ctl status
+  black-devin-ctl doctor
+  black-devin-ctl grub-password
   black-devin-ctl mode <daily|lab|tor>
   black-devin-ctl mac [status | refresh <iface>]
   black-devin-ctl lab create <name> [--image kali|debian|ubuntu|alpine|<img_ref>] [--isolated]
@@ -737,10 +739,72 @@ cmd_oobe() {
 }
 
 ACTION="${1:-status}"
+cmd_doctor() {
+    cmd_status
+    echo
+    echo -e "${C_CYAN}=== Root Disk Usage ===${C_RESET}"
+    df -h /
+    echo
+    echo -e "${C_CYAN}=== Failed Systemd Units ===${C_RESET}"
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl --failed --no-pager || true
+    fi
+    echo
+    echo -e "${C_CYAN}=== Adlab Egress Isolation Table ===${C_RESET}"
+    if command -v nft >/dev/null 2>&1; then
+        if [[ "${EUID}" -eq 0 ]]; then
+            nft list table inet black_devin_adlab_egress 2>/dev/null || echo "  (table not loaded)"
+        else
+            echo "  (run with sudo to inspect nftables ruleset)"
+        fi
+    fi
+    echo
+    echo -e "${C_CYAN}=== Key Toolchains ===${C_RESET}"
+    printf "  rustc:   %s\n" "$(/opt/rust/cargo/bin/rustc --version 2>/dev/null || command -v rustc >/dev/null 2>&1 && rustc --version 2>/dev/null || echo missing)"
+    printf "  go:      %s\n" "$(/usr/local/go/bin/go version 2>/dev/null || echo missing)"
+    printf "  dotnet:  %s\n" "$(dotnet --version 2>/dev/null || echo missing)"
+    printf "  java:    %s\n" "$(java -version 2>&1 | head -n1 || echo missing)"
+    printf "  java25:  %s\n" "$(/usr/lib/jvm/java-25-openjdk-amd64/bin/java -version 2>&1 | head -n1 || echo missing)"
+    printf "  ghidra:  %s\n" "$([[ -x /usr/local/bin/ghidraRun ]] && echo /usr/local/bin/ghidraRun || echo missing)"
+    printf "  r2:      %s\n" "$(r2 -v 2>/dev/null | head -n1 || echo missing)"
+    printf "  code:    %s\n" "$(dpkg-query -W -f='${Version}' code 2>/dev/null || echo missing)"
+}
+
+cmd_grub_password() {
+    require_root grub-password
+    if ! command -v grub-mkpasswd-pbkdf2 >/dev/null 2>&1; then
+        echo -e "${C_RED}ERROR:${C_RESET} grub-mkpasswd-pbkdf2 is not installed." >&2
+        exit 1
+    fi
+    echo -e "${C_CYAN}==> Generating PBKDF2 password hash for GRUB superuser 'root'...${C_RESET}"
+    local out hash
+    out="$(grub-mkpasswd-pbkdf2)"
+    hash="$(printf '%s\n' "$out" | awk '/grub\.pbkdf2\./ {print $NF; exit}')"
+    if [[ -z "$hash" ]]; then
+        echo -e "${C_RED}ERROR:${C_RESET} Could not parse PBKDF2 hash from grub-mkpasswd-pbkdf2." >&2
+        exit 1
+    fi
+    local cfg="/etc/grub.d/40_custom"
+    cat > "$cfg" <<EOF
+#!/bin/sh
+exec tail -n +3 \$0
+set superusers="root"
+password_pbkdf2 root ${hash}
+EOF
+    chmod 0700 "$cfg"
+    if command -v update-grub >/dev/null 2>&1; then
+        update-grub
+    fi
+    [[ -f /boot/grub/grub.cfg ]] && chmod 0600 /boot/grub/grub.cfg || true
+    badge_ok "GRUB password protection enabled (superuser: root)."
+}
+
 shift || true
 case "$ACTION" in
-    status)       cmd_status "$@" ;;
-    mode)         cmd_mode "$@" ;;
+    status)        cmd_status "$@" ;;
+    doctor)        cmd_doctor "$@" ;;
+    grub-password) cmd_grub_password "$@" ;;
+    mode)          cmd_mode "$@" ;;
     mac)          cmd_mac "$@" ;;
     lab)          cmd_lab "$@" ;;
     net)          cmd_net "$@" ;;

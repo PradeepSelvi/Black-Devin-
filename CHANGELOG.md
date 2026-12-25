@@ -3,6 +3,21 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.4] - 2026-12-25
+
+Auto-proxy Firefox Cyber Lab, Ghidra 12.2 JDK 25 fix, VSCodium/VSCode APT keyring permission fix, and Lynis hardening upgrade.
+
+### Fixed
+- **NSA Ghidra 12.2 launch failure (`application.java.min=25`):** Installed official Debian 13 `openjdk-25-jdk` alongside `openjdk-21-jdk`, pinned `JAVA_HOME_OVERRIDE=/usr/lib/jvm/java-25-openjdk-amd64` in `${GHIDRA_DIR}/support/launch.properties`, and wired Ghidra's real icon into `ghidra.desktop` under `02 - Reverse Engineering`.
+- **Firefox dock confusion & Cyber Lab proxy refusal:** Moved normal direct-internet `firefox-esr.desktop` (orange Firefox logo) onto dock slot `plugin-23`, gave `Firefox Cyber Lab (Auto-Proxy :8080)` a distinct `security-medium` shield icon, and upgraded `firefox-lab` to auto-detect whether `127.0.0.1:8080` is listening — proxying automatically when Burp/ZAP/`mitmproxy` runs and falling back cleanly to Direct mode otherwise.
+- **`black-devin-setup` APT keyring `os error 13`:** Explicitly set `chmod 0755 /etc/apt/keyrings` and `chmod 0644` on generated `.gpg` and `.list` files in `install_vscodium` and `install_vscode` so hardened `umask 027` never blocks `_apt`.
+- **UFW `log_martians` override (`KRNL-6000`):** Updated `/etc/ufw/sysctl.conf` to set `net/ipv4/conf/{all,default}/log_martians=1`.
+
+### Added / Hardened (Lynis Audit)
+- **Audit, integrity & rootkit tooling:** Added `debsums`, `apt-show-versions`, `apt-listchanges`, `acct`, `sysstat` (enabled), `chkrootkit`, `aide`, and `fail2ban` (configured with `backend = systemd` and `[sshd] enabled = false` for zero boot errors).
+- **Permissions, banners, aging & umask:** Restricted `/etc/sudoers.d` (`0750`), `/etc/cron.*` (`0700`), and `/etc/crontab` (`0600`); configured `PASS_MAX_DAYS=365`, `PASS_MIN_DAYS=1`, `PASS_WARN_AGE=14`, `SHA_CRYPT_MIN_ROUNDS=10000`, `SHA_CRYPT_MAX_ROUNDS=50000` in `/etc/login.defs`; added explicit `umask 027` to `/etc/profile` & `/etc/bash.bashrc`; added authorized-use banners to `/etc/issue` & `/etc/issue.net`.
+- **Systemd unit sandboxing & CLI helpers:** Sandboxed `black-devin-adlab-isolation.service` and `black-devin-oobe-cleanup.service`; added `black-devin-ctl doctor` and `black-devin-ctl grub-password` (interactive PBKDF2 GRUB superuser setup).
+
 ## [1.6.3] - 2026-12-25
 
 Disk-full/GRUB black-screen prevention, VMware/QEMU display integration, VS Code Insiders AppArmor profile, Firefox ESR skel cleanup, low-disk alert, and Kali-style categorized Applications Menu.

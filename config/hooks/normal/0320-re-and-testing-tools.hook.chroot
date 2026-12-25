@@ -25,18 +25,26 @@ mkdir -p /opt/ghidra
 unzip -q "${TMP_DIR}/ghidra.zip" -d /opt/ghidra
 rm -f "${TMP_DIR}/ghidra.zip"
 GHIDRA_DIR="$(find /opt/ghidra -mindepth 1 -maxdepth 1 -type d | head -n1)"
+# Pin JDK 25 for Ghidra 12.2+ (application.java.min=25)
+if [[ -d /usr/lib/jvm/java-25-openjdk-amd64 && -f "${GHIDRA_DIR}/support/launch.properties" ]]; then
+    sed -i 's|^#\?JAVA_HOME_OVERRIDE=.*|JAVA_HOME_OVERRIDE=/usr/lib/jvm/java-25-openjdk-amd64|' "${GHIDRA_DIR}/support/launch.properties"
+fi
+GHIDRA_ICON="applications-engineering"
+if [[ -f "${GHIDRA_DIR}/docs/images/GHIDRA_1.png" ]]; then
+    GHIDRA_ICON="${GHIDRA_DIR}/docs/images/GHIDRA_1.png"
+fi
 ln -sf "${GHIDRA_DIR}/ghidraRun" /usr/local/bin/ghidraRun
 ln -sf "${GHIDRA_DIR}/ghidraRun" /usr/local/bin/ghidra
 ln -sf "${GHIDRA_DIR}/support/analyzeHeadless" /usr/local/bin/analyzeHeadless
-cat > /usr/share/applications/ghidra.desktop <<'EOF'
+cat > /usr/share/applications/ghidra.desktop <<EOF
 [Desktop Entry]
 Type=Application
 Name=Ghidra
 Comment=NSA Software Reverse Engineering Suite
 Exec=/usr/local/bin/ghidraRun
-Icon=utilities-terminal
+Icon=${GHIDRA_ICON}
 Terminal=false
-Categories=Development;Security;
+Categories=X-BlackDevin-RE;Development;Security;
 EOF
 chmod 0644 /usr/share/applications/ghidra.desktop
 chmod -R a+rX /opt/ghidra

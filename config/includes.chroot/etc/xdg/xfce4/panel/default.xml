@@ -106,7 +106,7 @@
     </property>
     <property name="plugin-23" type="string" value="launcher">
       <property name="items" type="array">
-        <value type="string" value="xfce4-web-browser.desktop"/>
+        <value type="string" value="firefox-esr.desktop"/>
       </property>
     </property>
     <property name="plugin-24" type="string" value="launcher">

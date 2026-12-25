@@ -1,5 +1,6 @@
-// Black Devin Cyber Lab Profile - Pre-wired for local intercepting proxy (127.0.0.1:8080)
-user_pref("network.proxy.type", 1);
+// Black Devin Cyber Lab Profile - Auto-proxy for local intercepting proxy (127.0.0.1:8080)
+// Managed dynamically by /usr/local/bin/firefox-lab (0=direct when no proxy is listening, 1=manual when :8080 is active).
+user_pref("network.proxy.type", 0);
 user_pref("network.proxy.http", "127.0.0.1");
 user_pref("network.proxy.http_port", 8080);
 user_pref("network.proxy.ssl", "127.0.0.1");

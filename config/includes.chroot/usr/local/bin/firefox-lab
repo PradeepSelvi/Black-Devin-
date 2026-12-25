@@ -1,2 +1,80 @@
 #!/bin/sh
+# Black Devin Cyber Lab Firefox launcher
+# Auto-detects whether a local intercepting proxy (Burp/ZAP/mitmproxy) is
+# listening on 127.0.0.1:8080. If active, enables proxy mode; otherwise
+# falls back cleanly to direct mode so users never hit "proxy server is refusing connections".
+set -eu
+
+FF_BASE="${HOME}/.mozilla/firefox"
+PROF_DIR="${FF_BASE}/black-devin-lab"
+PROFILES_INI="${FF_BASE}/profiles.ini"
+
+mkdir -p "${PROF_DIR}"
+
+# Ensure profiles.ini registers black-devin-lab if missing
+if [ ! -f "${PROFILES_INI}" ]; then
+    cat > "${PROFILES_INI}" <<'EOF'
+[General]
+StartWithLastProfile=1
+Version=2
+
+[Profile0]
+Name=default-esr
+IsRelative=1
+Path=default-esr
+Default=1
+
+[Profile1]
+Name=black-devin-lab
+IsRelative=1
+Path=black-devin-lab
+EOF
+elif ! grep -q '^Name=black-devin-lab$' "${PROFILES_INI}" 2>/dev/null; then
+    cat >> "${PROFILES_INI}" <<'EOF'
+
+[Profile_BlackDevinLab]
+Name=black-devin-lab
+IsRelative=1
+Path=black-devin-lab
+EOF
+fi
+
+# Detect local proxy listener on port 8080
+PROXY_ACTIVE=0
+if command -v ss >/dev/null 2>&1; then
+    if ss -tln 2>/dev/null | grep -qE '(127\.0\.0\.1|\[::1\]|0\.0\.0\.0|\*):8080([[:space:]]|$)'; then
+        PROXY_ACTIVE=1
+    fi
+elif command -v python3 >/dev/null 2>&1; then
+    if python3 -c "import socket; s=socket.create_connection(('127.0.0.1', 8080), 0.3); s.close()" 2>/dev/null; then
+        PROXY_ACTIVE=1
+    fi
+fi
+
+if [ "${PROXY_ACTIVE}" -eq 1 ]; then
+    PROXY_TYPE=1
+    if command -v notify-send >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ]; then
+        notify-send -i security-medium "Firefox Cyber Lab" "Proxy detected on 127.0.0.1:8080 — launching in Proxy mode." >/dev/null 2>&1 || true
+    fi
+else
+    PROXY_TYPE=0
+    if command -v notify-send >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ]; then
+        notify-send -i security-medium "Firefox Cyber Lab" "No proxy on 127.0.0.1:8080 — launching in Direct mode. Start Burp/ZAP/mitmproxy on :8080 and re-launch to auto-proxy." >/dev/null 2>&1 || true
+    fi
+fi
+
+cat > "${PROF_DIR}/user.js" <<EOF
+// Black Devin Cyber Lab Profile (auto-managed by /usr/local/bin/firefox-lab)
+user_pref("network.proxy.type", ${PROXY_TYPE});
+user_pref("network.proxy.http", "127.0.0.1");
+user_pref("network.proxy.http_port", 8080);
+user_pref("network.proxy.ssl", "127.0.0.1");
+user_pref("network.proxy.ssl_port", 8080);
+user_pref("network.proxy.no_proxies_on", "");
+user_pref("network.proxy.allow_hijacking_localhost", true);
+user_pref("dom.security.https_only_mode", false);
+user_pref("security.enterprise_roots.enabled", true);
+user_pref("browser.startup.homepage", "about:blank");
+EOF
+
 exec firefox-esr -P black-devin-lab --no-remote "$@"

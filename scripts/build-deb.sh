@@ -40,6 +40,7 @@ mkdir -p \
     "${PKG_ROOT}/usr/share/desktop-directories" \
     "${PKG_ROOT}/usr/share/xsessions" \
     "${PKG_ROOT}/etc/apparmor.d" \
+    "${PKG_ROOT}/etc/fail2ban/jail.d" \
     "${PKG_ROOT}/etc/xdg/menus/applications-merged" \
     "${PKG_ROOT}/etc/xdg/autostart" \
     "${PKG_ROOT}/etc/sysctl.d" \
@@ -90,6 +91,8 @@ install -m 0644 "${SRC_CHROOT}/etc/xdg/menus/applications-merged/black-devin.men
     "${PKG_ROOT}/etc/xdg/menus/applications-merged/black-devin.menu"
 install -m 0644 "${SRC_CHROOT}/etc/apparmor.d/code-insiders" \
     "${PKG_ROOT}/etc/apparmor.d/code-insiders"
+install -m 0644 "${SRC_CHROOT}/etc/fail2ban/jail.d/10-black-devin.conf" \
+    "${PKG_ROOT}/etc/fail2ban/jail.d/10-black-devin.conf"
 install -m 0644 "${SRC_CHROOT}/usr/share/xsessions/black-devin-oobe.desktop" \
     "${PKG_ROOT}/usr/share/xsessions/black-devin-oobe.desktop"
 install -m 0644 "${SRC_CHROOT}/etc/xdg/autostart/black-devin-oobe.desktop" \

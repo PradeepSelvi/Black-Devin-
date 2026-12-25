@@ -204,6 +204,60 @@ done
 systemctl disable avahi-daemon.service avahi-daemon.socket 2>/dev/null || true
 systemctl disable tor.service tor@default.service 2>/dev/null || true
 
+# 5b. Lynis hardening: password aging/hashing, shell umask, UFW log_martians, legal banners & audit daemons
+if [[ -f /etc/login.defs ]]; then
+    python3 - <<'PYEOF'
+import pathlib, re
+p = pathlib.Path("/etc/login.defs")
+text = p.read_text(encoding="utf-8", errors="replace")
+settings = {
+    "PASS_MAX_DAYS": "365",
+    "PASS_MIN_DAYS": "1",
+    "PASS_WARN_AGE": "14",
+    "SHA_CRYPT_MIN_ROUNDS": "10000",
+    "SHA_CRYPT_MAX_ROUNDS": "50000",
+}
+for k, v in settings.items():
+    pat = re.compile(rf"^#?\s*{re.escape(k)}\s+.*$", re.MULTILINE)
+    if pat.search(text):
+        text = pat.sub(f"{k}\t{v}", text)
+    else:
+        text = text.rstrip("\n") + f"\n{k}\t{v}\n"
+p.write_text(text, encoding="utf-8")
+PYEOF
+fi
+
+for shrc in /etc/profile /etc/bash.bashrc; do
+    if [[ -f "$shrc" ]] && ! grep -q '^umask 027' "$shrc"; then
+        printf '\n# Black Devin hardened default umask\numask 027\n' >> "$shrc"
+    fi
+done
+
+if [[ -f /etc/ufw/sysctl.conf ]]; then
+    sed -i -r \
+        -e 's|^#?net/ipv4/conf/all/log_martians=.*|net/ipv4/conf/all/log_martians=1|' \
+        -e 's|^#?net/ipv4/conf/default/log_martians=.*|net/ipv4/conf/default/log_martians=1|' \
+        /etc/ufw/sysctl.conf
+fi
+
+for banner in /etc/issue /etc/issue.net; do
+    cat > "$banner" <<'EOF'
+AUTHORIZED USE ONLY - Black Devin Linux
+This system is restricted to authorized users. All activity may be monitored
+and logged. Unauthorized access or misuse is strictly prohibited.
+EOF
+    chmod 0644 "$banner"
+done
+
+if [[ -f /etc/default/sysstat ]]; then
+    sed -i 's|^ENABLED=.*|ENABLED="true"|' /etc/default/sysstat
+fi
+for svc in sysstat.service acct.service fail2ban.service; do
+    if systemctl list-unit-files "$svc" >/dev/null 2>&1; then
+        systemctl enable "$svc" 2>/dev/null || true
+    fi
+done
+
 # 6. Configure UFW firewall defaults (deny incoming, allow outgoing)
 if command -v ufw >/dev/null 2>&1; then
     ufw default deny incoming || true
@@ -231,8 +285,12 @@ chmod 644 /etc/modprobe.d/99-black-devin-hardening.conf 2>/dev/null || true
 chmod 644 /etc/security/limits.d/99-black-devin-hardening.conf 2>/dev/null || true
 chmod 644 /etc/systemd/coredump.conf.d/10-black-devin.conf 2>/dev/null || true
 chmod 644 /etc/ssh/sshd_config.d/99-black-devin-hardening.conf 2>/dev/null || true
+[[ -d /etc/sudoers.d ]] && chmod 750 /etc/sudoers.d || true
 [[ -f /etc/crontab ]] && chmod 600 /etc/crontab || true
-[[ -d /etc/cron.d ]] && chmod 700 /etc/cron.d || true
+for cd in /etc/cron.d /etc/cron.daily /etc/cron.hourly /etc/cron.weekly /etc/cron.monthly /etc/cron.yearly; do
+    [[ -d "$cd" ]] && chmod 700 "$cd" || true
+done
+chmod 644 /etc/fail2ban/jail.d/10-black-devin.conf 2>/dev/null || true
 chmod 644 /etc/systemd/resolved.conf.d/* 2>/dev/null || true
 chmod 644 /etc/systemd/system/systemd-resolved.service.d/* 2>/dev/null || true
 chmod 644 /etc/lightdm/lightdm-gtk-greeter.conf /etc/lightdm/slick-greeter.conf /etc/lightdm/lightdm.conf.d/* 2>/dev/null || true

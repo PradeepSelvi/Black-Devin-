@@ -108,3 +108,13 @@ flatpak
 open-vm-tools-desktop
 spice-vdagent
 qemu-guest-agent
+
+# --- Audit, integrity & rootkit verification ---
+debsums
+apt-show-versions
+apt-listchanges
+acct
+sysstat
+chkrootkit
+aide
+fail2ban
