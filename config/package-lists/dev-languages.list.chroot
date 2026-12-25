@@ -26,11 +26,22 @@ python3-dev
 pipx
 python3-pytest
 
+# JavaScript / TypeScript
+nodejs
+npm
+
 # C# / .NET 8 SDK installed in 0290-microsoft-packages.hook.chroot (after ca-certificates)
 
-# Core Dev, CLI, HTTP, DB & Android Platform Tools
+# Core Dev, Git, GUI DB/Diff, Embedded & Android Platform Tools
 git
+gh
+lazygit
 neovim
+meld
+sqlitebrowser
+picocom
+minicom
+openocd
 tmux
 jq
 ripgrep

@@ -37,15 +37,32 @@ elif [[ ! -x "${CARGO_HOME}/bin/rustc" ]]; then
 fi
 chmod -R a+rX /opt/rust
 
-echo "==> [0300-languages-rust-go] Installing latest stable Go into /usr/local/go..."
-GO_VER="$(curl --retry 5 --retry-delay 5 --connect-timeout 30 -fsSL 'https://go.dev/VERSION?m=text' | head -n1 | tr -d '[:space:]')"
-if [[ -z "${GO_VER}" || ! "${GO_VER}" =~ ^go[0-9]+\.[0-9]+ ]]; then
-    echo "ERROR: Could not resolve latest Go version (got: '${GO_VER}')." >&2
-    exit 1
+echo "==> [0300-languages-rust-go] Installing pinned Go into /usr/local/go..."
+LOCK_FILE="/tmp/bd-toolchains/toolchains.lock"
+if [[ -f "${LOCK_FILE}" ]]; then
+    # shellcheck disable=SC1091
+    source "${LOCK_FILE}"
 fi
+
 TMP_GO="$(mktemp /tmp/go-XXXXXX.tar.gz)"
 trap 'rm -f "${TMP_GO}"' EXIT
-curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "https://go.dev/dl/${GO_VER}.linux-amd64.tar.gz" -o "${TMP_GO}"
+
+if [[ -n "${GO_FILE:-}" && -f "/tmp/bd-toolchains/${GO_FILE}" ]]; then
+    echo "==> [0300-languages-rust-go] Using staged verified archive: ${GO_FILE}"
+    echo "${GO_SHA256}  /tmp/bd-toolchains/${GO_FILE}" | sha256sum -c -
+    cp -f "/tmp/bd-toolchains/${GO_FILE}" "${TMP_GO}"
+    rm -f "/tmp/bd-toolchains/${GO_FILE}"
+elif [[ -n "${GO_URL:-}" && -n "${GO_SHA256:-}" ]]; then
+    curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${GO_URL}" -o "${TMP_GO}"
+    echo "${GO_SHA256}  ${TMP_GO}" | sha256sum -c -
+else
+    GO_VER="$(curl --retry 5 --retry-delay 5 --connect-timeout 30 -fsSL 'https://go.dev/VERSION?m=text' | head -n1 | tr -d '[:space:]')"
+    if [[ -z "${GO_VER}" || ! "${GO_VER}" =~ ^go[0-9]+\.[0-9]+ ]]; then
+        echo "ERROR: Could not resolve latest Go version (got: '${GO_VER}')." >&2
+        exit 1
+    fi
+    curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "https://go.dev/dl/${GO_VER}.linux-amd64.tar.gz" -o "${TMP_GO}"
+fi
 rm -rf /usr/local/go
 tar -C /usr/local -xzf "${TMP_GO}"
 rm -f "${TMP_GO}"

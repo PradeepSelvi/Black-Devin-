@@ -44,7 +44,7 @@ jobs:
       - name: Shell syntax checks (bash -n / sh -n)
         run: |
           for s in \
-            build.sh configure.sh test-iso.sh scripts/build-deb.sh \
+            build.sh configure.sh test-iso.sh scripts/build-deb.sh config/toolchains.lock \
             config/hooks/normal/0100-custom-setup.hook.chroot \
             config/hooks/normal/0290-microsoft-packages.hook.chroot \
             config/hooks/normal/0300-languages-rust-go.hook.chroot \
@@ -74,7 +74,7 @@ jobs:
       - name: ShellCheck (error severity)
         run: |
           shellcheck -S error \
-            build.sh configure.sh test-iso.sh scripts/build-deb.sh \
+            build.sh configure.sh test-iso.sh scripts/build-deb.sh config/toolchains.lock \
             config/hooks/normal/0100-custom-setup.hook.chroot \
             config/hooks/normal/0290-microsoft-packages.hook.chroot \
             config/hooks/normal/0300-languages-rust-go.hook.chroot \
@@ -94,6 +94,18 @@ jobs:
             config/includes.chroot/usr/local/sbin/black-devin-oobe-handoff-cleanup \
             config/includes.chroot/lib/live/config/9991-black-devin-groups \
             config/includes.chroot/lib/live/config/9992-black-devin-oobe
+
+      - name: Validate config/toolchains.lock SHA256 pins
+        run: |
+          python3 - <<'PYEOF'
+          import re
+          text = open('config/toolchains.lock', encoding='utf-8').read()
+          shas = re.findall(r'^([A-Z0-9_]+_SHA256)="([^"]+)"$', text, flags=re.MULTILINE)
+          assert len(shas) == 11, f"Expected 11 SHA256 pins, got {len(shas)}"
+          for key, val in shas:
+              assert re.fullmatch(r'[0-9a-f]{64}', val), f"Invalid SHA256 for {key}: {val}"
+          print(f"OK: {len(shas)} SHA256 toolchain pins validated.")
+          PYEOF
 
       - name: Validate JSON, XML, and YAML configs
         run: |

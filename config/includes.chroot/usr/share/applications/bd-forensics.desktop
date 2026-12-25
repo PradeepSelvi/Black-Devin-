@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Forensics & Metadata Shell
+Comment=Digital forensics shell (exiftool, binwalk, strings, sha256sum)
+Exec=xfce4-terminal -T 'Forensics Shell' -e "bash -lc 'echo \"=== Black Devin Forensics Shell ===\"; exiftool -ver | sed \"s/^/exiftool /\"; command -v fls >/dev/null 2>&1 && echo \"sleuthkit: available\"; command -v foremost >/dev/null 2>&1 && echo \"foremost: available\"; echo \"Usage: exiftool <file> | binwalk <img.bin> | sha256sum <file>\"; exec bash'"
+Icon=system-search
+Terminal=false
+Categories=X-BlackDevin-RE;X-BlackDevin-Sec;Security;

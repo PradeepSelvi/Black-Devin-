@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=CyberChef (Offline)
+Comment=Air-gapped GCHQ CyberChef web app for encoding, decoding, crypto, and parsing
+Exec=/usr/local/bin/cyberchef
+Icon=security-high
+Terminal=false
+Categories=X-BlackDevin-Sec;X-BlackDevin-RE;Security;

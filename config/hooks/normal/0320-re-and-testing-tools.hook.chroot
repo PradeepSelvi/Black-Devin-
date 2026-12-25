@@ -1,25 +1,39 @@
 #!/usr/bin/env bash
-# Black Devin - Install RE suites, defensive SAST/SCA testing venv, gitleaks, trivy, and GEF
+# Black Devin - Install pinned & SHA256-verified RE suites, defensive SAST/SCA + mitmproxy venv,
+# Offline CyberChef, gitleaks, trivy, radare2, and GEF (with fail-fast verification).
 set -euo pipefail
 
 TMP_DIR="$(mktemp -d /tmp/adlab-re-XXXXXX)"
+STAGE_DIR="/tmp/bd-toolchains"
 trap 'rm -rf "${TMP_DIR}"' EXIT
 
-github_asset_url() {
-    local repo="$1"
-    local regex="$2"
-    curl --retry 5 --retry-delay 5 --connect-timeout 30 -fsSL -H "User-Agent: Black-Devin-Build" "https://api.github.com/repos/${repo}/releases/latest" \
-        | jq -r --arg re "${regex}" '.assets[] | select(.name | test($re)) | .browser_download_url' \
-        | head -n1
-}
-
-echo "==> [0320-re-and-testing-tools] Installing NSA Ghidra into /opt/ghidra..."
-GHIDRA_URL="$(github_asset_url "NationalSecurityAgency/ghidra" "^ghidra_.*_PUBLIC_.*\\.zip$")"
-if [[ -z "${GHIDRA_URL}" || "${GHIDRA_URL}" == "null" ]]; then
-    echo "ERROR: Could not resolve latest Ghidra release URL." >&2
+LOCK_FILE="${STAGE_DIR}/toolchains.lock"
+if [[ -f "${LOCK_FILE}" ]]; then
+    # shellcheck disable=SC1090
+    source "${LOCK_FILE}"
+else
+    echo "ERROR: [0320] Missing ${LOCK_FILE}; stage locked toolchains via build.sh." >&2
     exit 1
 fi
-curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${GHIDRA_URL}" -o "${TMP_DIR}/ghidra.zip"
+
+use_verified_asset() {
+    local fname="$1"
+    local url="$2"
+    local expected_sha="$3"
+    local dest="$4"
+
+    if [[ -f "${STAGE_DIR}/${fname}" ]]; then
+        echo "${expected_sha}  ${STAGE_DIR}/${fname}" | sha256sum -c -
+        cp -f "${STAGE_DIR}/${fname}" "${dest}"
+        rm -f "${STAGE_DIR}/${fname}"
+    else
+        curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${url}" -o "${dest}"
+        echo "${expected_sha}  ${dest}" | sha256sum -c -
+    fi
+}
+
+echo "==> [0320-re-and-testing-tools] Installing NSA Ghidra ${GHIDRA_VERSION} into /opt/ghidra..."
+use_verified_asset "${GHIDRA_FILE}" "${GHIDRA_URL}" "${GHIDRA_SHA256}" "${TMP_DIR}/ghidra.zip"
 rm -rf /opt/ghidra
 mkdir -p /opt/ghidra
 unzip -q "${TMP_DIR}/ghidra.zip" -d /opt/ghidra
@@ -49,13 +63,8 @@ EOF
 chmod 0644 /usr/share/applications/ghidra.desktop
 chmod -R a+rX /opt/ghidra
 
-echo "==> [0320-re-and-testing-tools] Installing JADX into /opt/jadx..."
-JADX_URL="$(github_asset_url "skylot/jadx" "^jadx-[0-9].*\\.zip$")"
-if [[ -z "${JADX_URL}" || "${JADX_URL}" == "null" ]]; then
-    echo "ERROR: Could not resolve latest JADX release URL." >&2
-    exit 1
-fi
-curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${JADX_URL}" -o "${TMP_DIR}/jadx.zip"
+echo "==> [0320-re-and-testing-tools] Installing JADX ${JADX_VERSION} into /opt/jadx..."
+use_verified_asset "${JADX_FILE}" "${JADX_URL}" "${JADX_SHA256}" "${TMP_DIR}/jadx.zip"
 rm -rf /opt/jadx
 mkdir -p /opt/jadx
 unzip -q "${TMP_DIR}/jadx.zip" -d /opt/jadx
@@ -65,62 +74,74 @@ chmod -R a+rX /opt/jadx
 ln -sf /opt/jadx/bin/jadx /usr/local/bin/jadx
 ln -sf /opt/jadx/bin/jadx-gui /usr/local/bin/jadx-gui
 
-echo "==> [0320-re-and-testing-tools] Installing Apktool into /usr/local/bin..."
-APKTOOL_JAR_URL="$(github_asset_url "iBotPeaches/Apktool" "^apktool_.*\\.jar$")"
-if [[ -z "${APKTOOL_JAR_URL}" || "${APKTOOL_JAR_URL}" == "null" ]]; then
-    echo "ERROR: Could not resolve latest Apktool JAR URL." >&2
-    exit 1
-fi
-curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "https://raw.githubusercontent.com/iBotPeaches/Apktool/master/scripts/linux/apktool" -o /usr/local/bin/apktool
-curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${APKTOOL_JAR_URL}" -o /usr/local/bin/apktool.jar
+echo "==> [0320-re-and-testing-tools] Installing Apktool ${APKTOOL_VERSION} into /usr/local/bin..."
+use_verified_asset "${APKTOOL_WRAPPER_FILE}" "${APKTOOL_WRAPPER_URL}" "${APKTOOL_WRAPPER_SHA256}" /usr/local/bin/apktool
+use_verified_asset "${APKTOOL_JAR_FILE}" "${APKTOOL_JAR_URL}" "${APKTOOL_JAR_SHA256}" /usr/local/bin/apktool.jar
 chmod 0755 /usr/local/bin/apktool
 chmod 0644 /usr/local/bin/apktool.jar
 
-echo "==> [0320-re-and-testing-tools] Creating /opt/adlab/venv-tools (frida-tools, bandit, semgrep, locust)..."
+echo "==> [0320-re-and-testing-tools] Creating /opt/adlab/venv-tools (frida-tools, bandit, semgrep, locust, mitmproxy)..."
 mkdir -p /opt/adlab
 rm -rf /opt/adlab/venv-tools
 python3 -m venv /opt/adlab/venv-tools
 /opt/adlab/venv-tools/bin/pip install --no-cache-dir --upgrade pip
-for pkg in frida-tools bandit semgrep locust; do
-    /opt/adlab/venv-tools/bin/pip install --no-cache-dir "${pkg}" || echo "WARN: [0320] pip install ${pkg} failed (continuing)."
-done
+/opt/adlab/venv-tools/bin/pip install --no-cache-dir frida-tools bandit semgrep locust mitmproxy
 chmod -R a+rX /opt/adlab/venv-tools
-for tool in frida frida-ps frida-trace bandit semgrep locust; do
-    if [[ -x "/opt/adlab/venv-tools/bin/${tool}" ]]; then
-        ln -sf "/opt/adlab/venv-tools/bin/${tool}" "/usr/local/bin/${tool}"
-    fi
+for tool in frida frida-ps frida-trace bandit semgrep locust mitmproxy mitmweb mitmdump; do
+    ln -sf "/opt/adlab/venv-tools/bin/${tool}" "/usr/local/bin/${tool}"
 done
 
-echo "==> [0320-re-and-testing-tools] Installing gitleaks and trivy..."
-GITLEAKS_URL="$(github_asset_url "gitleaks/gitleaks" "^gitleaks_.*_linux_x64\\.tar\\.gz$")"
-if [[ -n "${GITLEAKS_URL}" && "${GITLEAKS_URL}" != "null" ]]; then
-    curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${GITLEAKS_URL}" -o "${TMP_DIR}/gitleaks.tar.gz"
-    tar -xzf "${TMP_DIR}/gitleaks.tar.gz" -C "${TMP_DIR}" gitleaks
-    install -m 0755 "${TMP_DIR}/gitleaks" /usr/local/bin/gitleaks
-fi
+echo "==> [0320-re-and-testing-tools] Installing gitleaks ${GITLEAKS_VERSION} and trivy ${TRIVY_VERSION}..."
+use_verified_asset "${GITLEAKS_FILE}" "${GITLEAKS_URL}" "${GITLEAKS_SHA256}" "${TMP_DIR}/gitleaks.tar.gz"
+tar -xzf "${TMP_DIR}/gitleaks.tar.gz" -C "${TMP_DIR}" gitleaks
+install -m 0755 "${TMP_DIR}/gitleaks" /usr/local/bin/gitleaks
 
-TRIVY_URL="$(github_asset_url "aquasecurity/trivy" "^trivy_.*_Linux-64bit\\.tar\\.gz$")"
-if [[ -n "${TRIVY_URL}" && "${TRIVY_URL}" != "null" ]]; then
-    curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${TRIVY_URL}" -o "${TMP_DIR}/trivy.tar.gz"
-    tar -xzf "${TMP_DIR}/trivy.tar.gz" -C "${TMP_DIR}" trivy
-    install -m 0755 "${TMP_DIR}/trivy" /usr/local/bin/trivy
-fi
+use_verified_asset "${TRIVY_FILE}" "${TRIVY_URL}" "${TRIVY_SHA256}" "${TMP_DIR}/trivy.tar.gz"
+tar -xzf "${TMP_DIR}/trivy.tar.gz" -C "${TMP_DIR}" trivy
+install -m 0755 "${TMP_DIR}/trivy" /usr/local/bin/trivy
 
-echo "==> [0320-re-and-testing-tools] Installing radare2 (official GitHub release .deb)..."
-R2_DEB_URL="$(github_asset_url "radareorg/radare2" "^radare2_[0-9].*_amd64\\.deb$")"
-if [[ -n "${R2_DEB_URL}" && "${R2_DEB_URL}" != "null" ]]; then
-    curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${R2_DEB_URL}" -o "${TMP_DIR}/radare2.deb"
-    DEBIAN_FRONTEND=noninteractive apt-get install -y "${TMP_DIR}/radare2.deb" || echo "WARN: [0320] radare2.deb install failed"
-fi
+echo "==> [0320-re-and-testing-tools] Installing radare2 ${RADARE2_VERSION}..."
+use_verified_asset "${RADARE2_FILE}" "${RADARE2_URL}" "${RADARE2_SHA256}" "${TMP_DIR}/radare2.deb"
+DEBIAN_FRONTEND=noninteractive apt-get install -y "${TMP_DIR}/radare2.deb"
 
-echo "==> [0320-re-and-testing-tools] Installing GEF (GDB Enhanced Features)..."
+echo "==> [0320-re-and-testing-tools] Installing GEF (${GEF_COMMIT:0:12})..."
 mkdir -p /opt/gef
-curl --retry 5 --retry-delay 5 --connect-timeout 30 -fsSL "https://raw.githubusercontent.com/hugsy/gef/main/gef.py" -o /opt/gef/gef.py
+use_verified_asset "${GEF_FILE}" "${GEF_URL}" "${GEF_SHA256}" /opt/gef/gef.py
 chmod 0644 /opt/gef/gef.py
 echo "source /opt/gef/gef.py" > /etc/skel/.gdbinit
 chmod 0644 /etc/skel/.gdbinit
 
-# Clean APT cache after radare2.deb install (separate MS keyrings are managed in 0290 hook)
+echo "==> [0320-re-and-testing-tools] Installing Offline CyberChef ${CYBERCHEF_VERSION} into /opt/cyberchef..."
+use_verified_asset "${CYBERCHEF_FILE}" "${CYBERCHEF_URL}" "${CYBERCHEF_SHA256}" "${TMP_DIR}/cyberchef.zip"
+rm -rf /opt/cyberchef
+mkdir -p /opt/cyberchef
+unzip -q "${TMP_DIR}/cyberchef.zip" -d /opt/cyberchef
+rm -f "${TMP_DIR}/cyberchef.zip"
+CC_HTML="$(find /opt/cyberchef -maxdepth 1 -name 'CyberChef_*.html' -printf '%f\n' | head -n1)"
+if [[ -z "${CC_HTML}" ]]; then
+    echo "ERROR: Could not find CyberChef_*.html inside /opt/cyberchef!" >&2
+    exit 1
+fi
+ln -sf "${CC_HTML}" /opt/cyberchef/index.html
+chmod -R a+rX /opt/cyberchef
+cat > /usr/local/bin/cyberchef <<'EOF'
+#!/bin/sh
+# Launch air-gapped Offline CyberChef in Firefox ESR
+exec firefox-esr --new-window "file:///opt/cyberchef/index.html" "$@"
+EOF
+chmod 0755 /usr/local/bin/cyberchef
+
+# Clean staged toolchain cache dir and APT cache so zero build archives enter SquashFS
+rm -rf "${STAGE_DIR}"
 apt-get clean || true
 
-echo "==> [0320-re-and-testing-tools] Done."
+# Fail-fast verification of all required RE/testing/AppSec tools
+echo "==> [0320-re-and-testing-tools] Verifying installed binaries..."
+for bin in ghidraRun analyzeHeadless jadx jadx-gui apktool r2 gitleaks trivy frida bandit semgrep locust mitmproxy mitmweb cyberchef; do
+    if ! command -v "${bin}" >/dev/null 2>&1; then
+        echo "ERROR: Required tool missing after [0320]: ${bin}" >&2
+        exit 1
+    fi
+done
+[[ -f /opt/gef/gef.py && -f /opt/cyberchef/index.html ]] || { echo "ERROR: Missing GEF or CyberChef index!" >&2; exit 1; }
+echo "==> [0320-re-and-testing-tools] Done (all 15 tools verified)."

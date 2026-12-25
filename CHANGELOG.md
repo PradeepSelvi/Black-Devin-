@@ -3,6 +3,24 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-12-25
+
+**Track A (Daily-Driver Software Pack + Offline CyberChef + Pre-Wired `mitmproxy` Lab)** & **Track B (SHA256 Supply-Chain Lock + Cached Toolchains)**.
+
+### Added (Track A — Software, AppSec & Menu Completeness)
+- **Web / Git / GUI Dev / Embedded packages:** `nodejs`, `npm`, `gh`, `lazygit`, `meld`, `sqlitebrowser`, `picocom`, `minicom`, and `openocd` (`dev-languages.list.chroot`).
+- **Daily desktop & reporting pack:** `flameshot`, `xfce4-clipman`, `xfce4-clipman-plugin`, `evince`, `ristretto`, `mpv`, and `xarchiver` (`ides-desktop.list.chroot`).
+- **Pre-wired `mitmproxy` / `mitmweb` AppSec proxy:** Added `mitmproxy` into `/opt/adlab/venv-tools` with `/usr/local/bin/{mitmproxy,mitmweb,mitmdump}` symlinks and 1-click launchers pairing directly with auto-proxy **Firefox Cyber Lab (`:8080`)**.
+- **Air-gapped Offline CyberChef `11.7.0`:** Extracted to `/opt/cyberchef` with `/usr/local/bin/cyberchef` launcher opening offline in Firefox ESR.
+- **Kali-style menu expansion (`41` custom launchers):** Added `bd-lazygit`, `bd-gh-cli`, `bd-node-shell`, `bd-uart-openocd`, `bd-checksec`, `bd-forensics`, `bd-cyberchef`, `bd-sslscan`, `bd-mitmweb`, and `bd-mitmproxy`, plus menu entries for `meld`, `sqlitebrowser`, and `KeePassXC`.
+- **Doctor check expansion:** Added `node`, `mitmproxy`, and `cyberchef` status lines to `black-devin-ctl doctor`.
+
+### Added / Hardened (Track B — Supply-Chain Lock & Fast Cached Rebuilds)
+- **Pinned `config/toolchains.lock`:** Locked **11 upstream artifacts** (Go `1.27.5`, Android `cmdline-tools 17093898`, Ghidra `12.2`, JADX `1.5.7`, Apktool `3.0.3` JAR + wrapper, Gitleaks `8.30.1`, Trivy `0.77.0`, `radare2 6.2.6`, GEF pinned commit, and CyberChef `11.7.0`) with exact verified SHA256 checksums — eliminating GitHub API rate-limit failures and unverified `latest` fetches.
+- **Reusable host-side toolchain cache in `build.sh`:** Pre-fetches, SHA256-verifies, caches in `cache/black-devin-toolchains/`, and stages all 11 locked archives for fast, resilient offline-friendly rebuilds (removing `/tmp/bd-toolchains` before SquashFS packing).
+- **Fail-fast verification in `0300`/`0310`/`0320`:** Removed silent `|| echo WARN` swallowing for `pip` & Android SDK tools and added an end-of-hook assertion verifying all 15 RE/testing/AppSec binaries + GEF + Offline CyberChef.
+- **CI lockfile validation:** Added `config/toolchains.lock` syntax and 11-entry 64-hex SHA256 verification to `.github/workflows/ci.yml`.
+
 ## [1.6.4] - 2026-12-25
 
 Auto-proxy Firefox Cyber Lab, Ghidra 12.2 JDK 25 fix, VSCodium/VSCode APT keyring permission fix, and Lynis hardening upgrade.

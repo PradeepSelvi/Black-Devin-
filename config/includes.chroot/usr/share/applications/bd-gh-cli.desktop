@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=GitHub CLI (gh)
+Comment=GitHub pull requests, issues, releases, and actions from the terminal
+Exec=xfce4-terminal -T 'GitHub CLI' -e "bash -lc 'gh --version; echo; gh --help | head -n25; exec bash'"
+Icon=utilities-terminal
+Terminal=false
+Categories=X-BlackDevin-Dev;Development;

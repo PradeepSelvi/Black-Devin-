@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Node.js & npm Shell
+Comment=JavaScript and TypeScript runtime environment
+Exec=xfce4-terminal -T 'Node.js Shell' -e "bash -lc 'echo -n \"node \"; node -v; echo -n \"npm  \"; npm -v; exec bash'"
+Icon=utilities-terminal
+Terminal=false
+Categories=X-BlackDevin-Dev;Development;

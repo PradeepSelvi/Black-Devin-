@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=SSLScan
+Comment=TLS/SSL cipher suite and certificate inspector
+Exec=xfce4-terminal -T 'SSLScan' -e "bash -lc 'sslscan --help 2>&1 || echo \"Install optional cyber profile for sslscan\"; exec bash'"
+Icon=network-wired
+Terminal=false
+Categories=X-BlackDevin-Net;X-BlackDevin-Sec;Network;

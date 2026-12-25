@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=mitmproxy TUI (:8080)
+Comment=Interactive terminal HTTP/HTTPS intercepting proxy on 127.0.0.1:8080
+Exec=xfce4-terminal -T 'mitmproxy :8080' -e "bash -lc 'mitmproxy --listen-host 127.0.0.1 --listen-port 8080; exec bash'"
+Icon=security-medium
+Terminal=false
+Categories=X-BlackDevin-Net;X-BlackDevin-Sec;Network;

@@ -105,6 +105,7 @@ cleanup_staged_assets() {
     fi
     rm -f "${WORK_DIR}/config/includes.chroot/tmp/android-studio-"*.tar.gz \
           "${WORK_DIR}/config/includes.chroot/tmp/rust-toolchain-cache.tar.gz" 2>/dev/null || true
+    rm -rf "${WORK_DIR}/config/includes.chroot/tmp/bd-toolchains" 2>/dev/null || true
 }
 trap cleanup_staged_assets EXIT
 
@@ -147,10 +148,66 @@ bash ./configure.sh
 
 # Stage cached Rust toolchain archive (if present) so chroot hooks skip slow/flaky CDN downloads
 TOOLCHAIN_CACHE="${WORK_DIR}/cache/black-devin-toolchains"
+mkdir -p "${TOOLCHAIN_CACHE}"
 if [[ -f "${TOOLCHAIN_CACHE}/rust.tar.gz" ]]; then
     mkdir -p "${WORK_DIR}/config/includes.chroot/tmp"
     echo "==> Staging cached Rust toolchain for chroot hook: rust.tar.gz"
     cp -f "${TOOLCHAIN_CACHE}/rust.tar.gz" "${WORK_DIR}/config/includes.chroot/tmp/rust-toolchain-cache.tar.gz"
+fi
+
+# Pre-fetch, SHA256-verify, cache, and stage all locked upstream toolchains
+fetch_verified_toolchain() {
+    local fname="$1"
+    local url="$2"
+    local expected_sha="$3"
+    local cache_path="${TOOLCHAIN_CACHE}/${fname}"
+    local stage_path="${WORK_DIR}/config/includes.chroot/tmp/bd-toolchains/${fname}"
+
+    if [[ -f "${cache_path}" ]]; then
+        local got_sha
+        got_sha="$(sha256sum "${cache_path}" | awk '{print $1}')"
+        if [[ "${got_sha}" == "${expected_sha}" ]]; then
+            echo "==> [cache hit] ${fname} (SHA256 verified)"
+            cp -f "${cache_path}" "${stage_path}"
+            return 0
+        fi
+        echo "WARN: Cached ${fname} SHA256 mismatch (${got_sha} != ${expected_sha}); re-downloading..." >&2
+        rm -f "${cache_path}"
+    fi
+
+    echo "==> Downloading ${fname}..."
+    curl -C - --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${url}" -o "${cache_path}.part"
+    local got_sha
+    got_sha="$(sha256sum "${cache_path}.part" | awk '{print $1}')"
+    if [[ "${got_sha}" != "${expected_sha}" ]]; then
+        rm -f "${cache_path}.part"
+        echo "ERROR: SHA256 mismatch for ${fname}! Expected ${expected_sha}, got ${got_sha}" >&2
+        exit 1
+    fi
+    mv -f "${cache_path}.part" "${cache_path}"
+    echo "==> Verified ${fname} (SHA256 OK)"
+    cp -f "${cache_path}" "${stage_path}"
+}
+
+LOCK_FILE="${WORK_DIR}/config/toolchains.lock"
+if [[ -f "${LOCK_FILE}" ]]; then
+    echo "==> Syncing SHA256-locked upstream toolchains from config/toolchains.lock..."
+    # shellcheck disable=SC1090
+    source "${LOCK_FILE}"
+    rm -rf "${WORK_DIR}/config/includes.chroot/tmp/bd-toolchains"
+    mkdir -p "${WORK_DIR}/config/includes.chroot/tmp/bd-toolchains"
+    cp -f "${LOCK_FILE}" "${WORK_DIR}/config/includes.chroot/tmp/bd-toolchains/toolchains.lock"
+    fetch_verified_toolchain "${GO_FILE}" "${GO_URL}" "${GO_SHA256}"
+    fetch_verified_toolchain "${ANDROID_CMDLINE_FILE}" "${ANDROID_CMDLINE_URL}" "${ANDROID_CMDLINE_SHA256}"
+    fetch_verified_toolchain "${GHIDRA_FILE}" "${GHIDRA_URL}" "${GHIDRA_SHA256}"
+    fetch_verified_toolchain "${JADX_FILE}" "${JADX_URL}" "${JADX_SHA256}"
+    fetch_verified_toolchain "${APKTOOL_JAR_FILE}" "${APKTOOL_JAR_URL}" "${APKTOOL_JAR_SHA256}"
+    fetch_verified_toolchain "${APKTOOL_WRAPPER_FILE}" "${APKTOOL_WRAPPER_URL}" "${APKTOOL_WRAPPER_SHA256}"
+    fetch_verified_toolchain "${GITLEAKS_FILE}" "${GITLEAKS_URL}" "${GITLEAKS_SHA256}"
+    fetch_verified_toolchain "${TRIVY_FILE}" "${TRIVY_URL}" "${TRIVY_SHA256}"
+    fetch_verified_toolchain "${RADARE2_FILE}" "${RADARE2_URL}" "${RADARE2_SHA256}"
+    fetch_verified_toolchain "${GEF_FILE}" "${GEF_URL}" "${GEF_SHA256}"
+    fetch_verified_toolchain "${CYBERCHEF_FILE}" "${CYBERCHEF_URL}" "${CYBERCHEF_SHA256}"
 fi
 
 # Build versioned black-devin-base .deb package into config/packages.chroot/

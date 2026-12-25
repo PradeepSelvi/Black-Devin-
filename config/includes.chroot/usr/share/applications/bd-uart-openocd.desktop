@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=UART & OpenOCD (Embedded)
+Comment=Serial console (picocom/minicom) and JTAG/SWD debugger (OpenOCD)
+Exec=xfce4-terminal -T 'Embedded UART / OpenOCD' -e "bash -lc 'echo \"=== Embedded / Hardware Debug ===\"; openocd --version 2>&1 | head -n2; echo \"UART: picocom -b 115200 /dev/ttyUSB0  |  minicom -s\"; exec bash'"
+Icon=utilities-terminal
+Terminal=false
+Categories=X-BlackDevin-Dev;X-BlackDevin-RE;Development;

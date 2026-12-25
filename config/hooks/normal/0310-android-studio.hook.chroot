@@ -64,13 +64,38 @@ else
 fi
 
 echo "==> [0310-android-studio] Installing official Android SDK command-line tools into /opt/android-sdk..."
-CMDLINE_URL="https://dl.google.com/android/repository/commandlinetools-linux_latest.zip"
-if curl --retry 5 --retry-delay 5 --connect-timeout 30 --max-time 300 -fL "${CMDLINE_URL}" -o "${TMP_DIR}/cmdline-tools.zip"; then
+LOCK_FILE="/tmp/bd-toolchains/toolchains.lock"
+if [[ -f "${LOCK_FILE}" ]]; then
+    # shellcheck disable=SC1091
+    source "${LOCK_FILE}"
+fi
+
+CMDLINE_ZIP="${TMP_DIR}/cmdline-tools.zip"
+CMDLINE_OK=0
+if [[ -n "${ANDROID_CMDLINE_FILE:-}" && -f "/tmp/bd-toolchains/${ANDROID_CMDLINE_FILE}" ]]; then
+    echo "==> [0310-android-studio] Using staged verified archive: ${ANDROID_CMDLINE_FILE}"
+    echo "${ANDROID_CMDLINE_SHA256}  /tmp/bd-toolchains/${ANDROID_CMDLINE_FILE}" | sha256sum -c -
+    cp -f "/tmp/bd-toolchains/${ANDROID_CMDLINE_FILE}" "${CMDLINE_ZIP}"
+    rm -f "/tmp/bd-toolchains/${ANDROID_CMDLINE_FILE}"
+    CMDLINE_OK=1
+elif [[ -n "${ANDROID_CMDLINE_URL:-}" && -n "${ANDROID_CMDLINE_SHA256:-}" ]]; then
+    curl --retry 5 --retry-delay 5 --connect-timeout 30 --max-time 300 -fL "${ANDROID_CMDLINE_URL}" -o "${CMDLINE_ZIP}"
+    echo "${ANDROID_CMDLINE_SHA256}  ${CMDLINE_ZIP}" | sha256sum -c -
+    CMDLINE_OK=1
+else
+    CMDLINE_URL="https://dl.google.com/android/repository/commandlinetools-linux_latest.zip"
+    if curl --retry 5 --retry-delay 5 --connect-timeout 30 --max-time 300 -fL "${CMDLINE_URL}" -o "${CMDLINE_ZIP}"; then
+        CMDLINE_OK=1
+    fi
+fi
+
+if [[ "${CMDLINE_OK}" -eq 1 ]]; then
     rm -rf /opt/android-sdk/cmdline-tools/latest
     mkdir -p /opt/android-sdk/cmdline-tools "${TMP_DIR}/cmdline-extract"
-    unzip -q "${TMP_DIR}/cmdline-tools.zip" -d "${TMP_DIR}/cmdline-extract"
+    unzip -q "${CMDLINE_ZIP}" -d "${TMP_DIR}/cmdline-extract"
     mv "${TMP_DIR}/cmdline-extract/cmdline-tools" /opt/android-sdk/cmdline-tools/latest
     chmod -R a+rX /opt/android-sdk
+    [[ -x /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager ]] || { echo "ERROR: sdkmanager missing after extract!" >&2; exit 1; }
     cat > /etc/profile.d/android-sdk.sh <<'EOF'
 # System-wide Android SDK command-line tools environment for Black Devin
 export ANDROID_HOME=/opt/android-sdk
@@ -89,7 +114,8 @@ EOF
     chmod 0644 /etc/profile.d/android-sdk.sh
     echo "==> [0310-android-studio] Android SDK cmdline-tools ready at /opt/android-sdk/cmdline-tools/latest."
 else
-    echo "WARN: [0310-android-studio] Failed to download Android SDK command-line tools."
+    echo "ERROR: [0310-android-studio] Failed to obtain Android SDK command-line tools." >&2
+    exit 1
 fi
 
 # Always ensure newly created users join kvm for Android Emulator acceleration

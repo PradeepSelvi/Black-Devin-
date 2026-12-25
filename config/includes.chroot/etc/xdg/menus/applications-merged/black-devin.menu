@@ -12,6 +12,8 @@
             <Filename>com.microsoft.VSCode.desktop</Filename>
             <Filename>com.microsoft.VSCodeInsiders.desktop</Filename>
             <Filename>android-studio.desktop</Filename>
+            <Filename>org.gnome.meld.desktop</Filename>
+            <Filename>sqlitebrowser.desktop</Filename>
         </Include>
     </Menu>
 
@@ -38,6 +40,7 @@
         <Include>
             <Category>X-BlackDevin-Sec</Category>
             <Filename>org.bleachbit.BleachBit.desktop</Filename>
+            <Filename>org.keepassxc.KeePassXC.desktop</Filename>
         </Include>
     </Menu>
 

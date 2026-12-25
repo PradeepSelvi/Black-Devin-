@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Start Intercepting Proxy (mitmweb :8080)
+Comment=Start mitmweb on 127.0.0.1:8080 — pairs with auto-proxy Firefox Cyber Lab
+Exec=xfce4-terminal -T 'mitmweb :8080' -e "bash -lc 'echo \"Starting mitmweb on 127.0.0.1:8080 — launch Firefox Cyber Lab to auto-proxy!\"; mitmweb --listen-host 127.0.0.1 --listen-port 8080; exec bash'"
+Icon=security-medium
+Terminal=false
+Categories=X-BlackDevin-Net;X-BlackDevin-Sec;Network;

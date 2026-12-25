@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Checksec
+Comment=Inspect binary exploit mitigations (RELRO, NX, PIE, Canary)
+Exec=xfce4-terminal -T 'Checksec' -e "bash -lc 'checksec --help 2>&1 || echo \"Install optional cyber profile for checksec\"; exec bash'"
+Icon=security-high
+Terminal=false
+Categories=X-BlackDevin-RE;Security;

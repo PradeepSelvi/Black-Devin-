@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Lazygit
+Comment=Simple terminal UI for Git commands
+Exec=xfce4-terminal -T 'Lazygit' -e "bash -lc 'lazygit; exec bash'"
+Icon=utilities-terminal
+Terminal=false
+Categories=X-BlackDevin-Dev;Development;
