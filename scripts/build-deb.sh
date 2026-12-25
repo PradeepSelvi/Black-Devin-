@@ -44,6 +44,7 @@ mkdir -p \
     "${PKG_ROOT}/etc/fail2ban/jail.d" \
     "${PKG_ROOT}/etc/xdg/menus/applications-merged" \
     "${PKG_ROOT}/etc/xdg/autostart" \
+    "${PKG_ROOT}/etc/skel/.config/Thunar" \
     "${PKG_ROOT}/etc/sysctl.d" \
     "${PKG_ROOT}/etc/environment.d" \
     "${PKG_ROOT}/etc/lightdm" \
@@ -108,6 +109,8 @@ install -m 0644 "${SRC_CHROOT}/usr/share/xsessions/black-devin-oobe.desktop" \
     "${PKG_ROOT}/usr/share/xsessions/black-devin-oobe.desktop"
 install -m 0644 "${SRC_CHROOT}/etc/xdg/autostart/black-devin-oobe.desktop" \
     "${PKG_ROOT}/etc/xdg/autostart/black-devin-oobe.desktop"
+install -m 0644 "${SRC_CHROOT}/etc/skel/.config/Thunar/uca.xml" \
+    "${PKG_ROOT}/etc/skel/.config/Thunar/uca.xml"
 
 # Install config files (0644)
 install -m 0644 "${SRC_CHROOT}/etc/sysctl.d/99-black-devin-privacy.conf" \

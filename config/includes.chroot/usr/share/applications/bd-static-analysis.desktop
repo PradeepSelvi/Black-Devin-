@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Static Analysis & Linters
+Comment=cppcheck, clang-tidy, clang-format, mypy, flake8 & shfmt suite
+Exec=xfce4-terminal -T 'Static Analysis Suite' -e "bash -lc 'echo \"Available: cppcheck, clang-tidy, clang-format, mypy, flake8, shfmt, ruff, shellcheck\"; echo; cppcheck --version; mypy --version; shfmt --version; exec bash'"
+Icon=utilities-system-monitor
+Terminal=false
+Categories=X-BlackDevin-Testing;Development;

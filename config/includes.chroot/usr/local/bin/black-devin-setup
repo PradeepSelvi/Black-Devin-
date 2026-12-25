@@ -4,7 +4,7 @@
 # and continues cleanly through remaining modules if any single module fails.
 set -uo pipefail
 
-TARGETS_LIST=(flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists playwright bruno k6 k8s)
+TARGETS_LIST=(flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists playwright bruno k6 k8s osint-pro dfir-pro tor-browser wine dbeaver creative)
 
 INVOKE_USER="${SUDO_USER:-${USER:-root}}"
 INVOKE_HOME="$(getent passwd "$INVOKE_USER" 2>/dev/null | cut -d: -f6 || echo "${HOME:-/root}")"
@@ -35,6 +35,12 @@ is_installed() {
         bruno)      command -v bruno >/dev/null 2>&1 || dpkg -s bruno >/dev/null 2>&1 ;;
         k6)         command -v k6 >/dev/null 2>&1 ;;
         k8s)        command -v kubectl >/dev/null 2>&1 && command -v helm >/dev/null 2>&1 && command -v k9s >/dev/null 2>&1 ;;
+        osint-pro)  [[ -x /usr/local/bin/maigret && -x /usr/local/bin/theHarvester ]] ;;
+        dfir-pro)   dpkg -s plaso >/dev/null 2>&1 && dpkg -s autopsy >/dev/null 2>&1 ;;
+        tor-browser) command -v flatpak >/dev/null 2>&1 && flatpak list --app 2>/dev/null | grep -q org.torproject.torbrowser-launcher ;;
+        wine)       command -v wine >/dev/null 2>&1 ;;
+        dbeaver)    command -v dbeaver-ce >/dev/null 2>&1 || dpkg -s dbeaver-ce >/dev/null 2>&1 ;;
+        creative)   command -v gimp >/dev/null 2>&1 && command -v inkscape >/dev/null 2>&1 && dpkg -s libreoffice-draw >/dev/null 2>&1 ;;
         *)          return 1 ;;
     esac
 }
@@ -57,6 +63,12 @@ describe() {
         bruno)      echo "Bruno offline Git-native API client (.deb)" ;;
         k6)         echo "Grafana k6 modern load testing CLI" ;;
         k8s)        echo "Kubernetes CLI bundle (kubectl, helm, k9s)" ;;
+        osint-pro)  echo "Extended OSINT dossier venv (maigret, theHarvester)" ;;
+        dfir-pro)   echo "Heavy DFIR suite (Plaso log2timeline + Autopsy)" ;;
+        tor-browser) echo "Tor Browser Launcher (Flathub Flatpak)" ;;
+        wine)       echo "Wine Windows compatibility layer (wine, wine64)" ;;
+        dbeaver)    echo "DBeaver Community universal database IDE (.deb)" ;;
+        creative)   echo "Creative & diagram suite (GIMP, Inkscape, LibreOffice Draw)" ;;
     esac
 }
 
@@ -328,6 +340,60 @@ install_k8s() {
     echo "==> Kubernetes CLI bundle ready (kubectl, helm, k9s)."
 }
 
+install_osint_pro() {
+    apt_update_once || return 1
+    DEBIAN_FRONTEND=noninteractive apt-get install -y python3-venv python3-pip git || return 1
+    mkdir -p /opt/adlab
+    python3 -m venv /opt/adlab/venv-osint || return 1
+    /opt/adlab/venv-osint/bin/pip install --no-cache-dir --upgrade pip maigret theHarvester || return 1
+    for bin in maigret theHarvester; do
+        if [[ -x "/opt/adlab/venv-osint/bin/${bin}" ]]; then
+            ln -sf "/opt/adlab/venv-osint/bin/${bin}" "/usr/local/bin/${bin}"
+        fi
+    done
+    chmod -R a+rX /opt/adlab/venv-osint
+    echo "==> OSINT Pro ready (maigret, theHarvester)."
+}
+
+install_dfir_pro() {
+    apt_update_once || return 1
+    DEBIAN_FRONTEND=noninteractive apt-get install -y plaso autopsy
+    echo "==> DFIR Pro ready (plaso, autopsy)."
+}
+
+install_tor_browser() {
+    install_flathub || return 1
+    flatpak install -y flathub org.torproject.torbrowser-launcher
+}
+
+install_wine() {
+    apt_update_once || return 1
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends wine wine64
+    echo "==> Wine ready (wine, wine64)."
+}
+
+install_dbeaver() {
+    apt_update_once || return 1
+    DEBIAN_FRONTEND=noninteractive apt-get install -y curl jq || return 1
+    local dl_url tmp_deb
+    dl_url="$(curl --retry 3 -fsSL -H 'User-Agent: Black-Devin-Setup' https://api.github.com/repos/dbeaver/dbeaver/releases/latest \
+        | jq -r '.assets[] | select(.name | test("amd64\\.deb$")) | .browser_download_url' | head -n1)"
+    if [[ -z "${dl_url}" || "${dl_url}" == "null" ]]; then
+        dl_url="https://dbeaver.io/files/dbeaver-ce_latest_amd64.deb"
+    fi
+    tmp_deb="$(mktemp /tmp/dbeaver-XXXXXX.deb)"
+    curl --retry 3 -fL "${dl_url}" -o "${tmp_deb}" || { rm -f "${tmp_deb}"; return 1; }
+    DEBIAN_FRONTEND=noninteractive apt-get install -y "${tmp_deb}" || { rm -f "${tmp_deb}"; return 1; }
+    rm -f "${tmp_deb}"
+    echo "==> DBeaver Community installed."
+}
+
+install_creative() {
+    apt_update_once || return 1
+    DEBIAN_FRONTEND=noninteractive apt-get install -y gimp inkscape libreoffice-draw
+    echo "==> Creative suite ready (GIMP, Inkscape, LibreOffice Draw)."
+}
+
 if [[ $# -eq 0 || "${1:-}" == "list" || "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
     cmd_list
     exit 0
@@ -365,6 +431,12 @@ for target in "$@"; do
         bruno)      install_bruno || rc=$? ;;
         k6)         install_k6 || rc=$? ;;
         k8s)        install_k8s || rc=$? ;;
+        osint-pro)  install_osint_pro || rc=$? ;;
+        dfir-pro)   install_dfir_pro || rc=$? ;;
+        tor-browser) install_tor_browser || rc=$? ;;
+        wine)       install_wine || rc=$? ;;
+        dbeaver)    install_dbeaver || rc=$? ;;
+        creative)   install_creative || rc=$? ;;
         *)
             echo "ERROR: Unknown setup module '${target}'." >&2
             rc=1 ;;

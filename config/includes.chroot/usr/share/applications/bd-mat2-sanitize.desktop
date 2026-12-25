@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=mat2 Metadata Sanitizer
+Comment=Strip EXIF, GPS, author & document metadata before sharing files
+Exec=xfce4-terminal -T 'mat2 Metadata Sanitizer' -e "bash -lc 'mat2 --version; echo; echo \"Examples:\"; echo \"  mat2 --show document.pdf\"; echo \"  mat2 --inplace photo.jpg\"; echo \"(Tip: Also available via Thunar right-click menu!)\"; exec bash'"
+Icon=edit-clear
+Terminal=false
+Categories=X-BlackDevin-Office;X-BlackDevin-Sec;Security;

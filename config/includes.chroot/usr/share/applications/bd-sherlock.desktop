@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Sherlock (Username OSINT)
+Comment=Discover public username digital footprint across 300+ platforms
+Exec=xfce4-terminal -T 'Sherlock OSINT' -e "bash -lc 'sherlock --version 2>&1 | head -n2; echo; echo \"Usage: sherlock <username>\"; exec bash'"
+Icon=system-search
+Terminal=false
+Categories=X-BlackDevin-DFIR;Security;

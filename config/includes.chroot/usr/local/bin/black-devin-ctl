@@ -783,26 +783,49 @@ cmd_doctor() {
     printf "  schema:  %s\n" "$(schemathesis --version 2>/dev/null | head -n1 || echo missing)"
     printf "  vol3:    %s\n" "$(vol --help >/dev/null 2>&1 && echo installed || echo missing)"
     printf "  testssl: %s\n" "$(command -v testssl >/dev/null 2>&1 && echo installed || echo missing)"
+    printf "  office:  %s\n" "$(libreoffice --version 2>/dev/null | head -n1 || echo missing)"
+    printf "  osint:   %s\n" "$(command -v sherlock >/dev/null 2>&1 && echo sherlock || echo missing)"
+    printf "  dfir:    %s\n" "$(command -v ewfinfo >/dev/null 2>&1 && echo ewf/guymager || echo missing)"
+    printf "  snitch:  %s\n" "$(command -v opensnitchd >/dev/null 2>&1 && echo installed || echo missing)"
+    printf "  cppchk:  %s\n" "$(cppcheck --version 2>/dev/null | head -n1 || echo missing)"
+    printf "  swtpm:   %s\n" "$(swtpm --version 2>/dev/null | head -n1 || echo missing)"
+    printf "  qemu-arm:%s\n" "$(command -v qemu-system-aarch64 >/dev/null 2>&1 && echo ' installed' || echo ' missing')"
     printf "  center:  %s\n" "$([[ -x /usr/local/bin/black-devin-center ]] && echo /usr/local/bin/black-devin-center || echo missing)"
 }
 
 cmd_sync_tools() {
     require_root sync-tools
-    echo "==> Updating APT package lists and installing Black Devin v1.8+ QA & DFIR packs..."
+    echo "==> Updating APT package lists and installing Black Devin v1.8+/v1.9+ tool packs..."
     apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         afl++ bats python3-pytest-cov python3-pytest-xdist python3-hypothesis \
         hyperfine wrk siege iperf3 stress-ng pre-commit just mkcert yq pgcli \
         testssl.sh termshark tcpflow ssldump python3-scapy traceroute \
         dnsrecon fierce nbtscan snmp arpwatch dc3dd gddrescue testdisk \
-        clamav suricata usbguard
+        clamav suricata usbguard \
+        libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 \
+        pdfarranger qpdf poppler-utils xournalpp cherrytree pandoc \
+        tesseract-ocr tesseract-ocr-eng ocrmypdf graphviz \
+        sherlock sublist3r recon-ng mediainfo \
+        ewf-tools afflib-tools guymager scalpel hashdeep ssdeep \
+        reglookup libhivex-bin chntpw pff-tools pst-utils dislocker \
+        readpe vbindiff wxhexeditor extundelete ext4magic \
+        wafw00f smbclient ldap-utils hping3 netdiscover rkhunter \
+        gocryptfs cryfs sirikali onionshare nyx seahorse pass opensnitch python3-opensnitch-ui \
+        cppcheck clang-tidy clang-format shfmt python3-mypy python3-flake8 \
+        lcov gcovr zzuf apache2-utils mariadb-client mycli buildah zoxide ncdu \
+        qemu-system-arm qemu-system-mips qemu-system-misc swtpm swtpm-tools
 
     echo "==> Disabling heavy/opt-in background daemons for lean idle RAM..."
     systemctl disable --now \
         clamav-daemon.service clamav-daemon.socket clamav-freshclam.service \
         clamav-freshclam-once.service clamav-freshclam-once.timer \
-        suricata.service usbguard.service usbguard-dbus.service arpwatch.service 2>/dev/null || true
-    rm -f /etc/systemd/system/dbus-org.usbguard.service
+        suricata.service usbguard.service usbguard-dbus.service arpwatch.service \
+        opensnitch.service opensnitchd.service 2>/dev/null || true
+    rm -f /etc/systemd/system/dbus-org.usbguard.service /etc/xdg/autostart/opensnitch_ui.desktop
+    if [[ -f /etc/default/rkhunter ]]; then
+        sed -i -e 's|^CRON_DAILY_RUN=.*|CRON_DAILY_RUN="no"|' -e 's|^CRON_DB_UPDATE=.*|CRON_DB_UPDATE="no"|' /etc/default/rkhunter
+    fi
 
     echo "==> Syncing QA/DFIR Python tools (ruff, schemathesis, volatility3) into /opt/adlab/venv-tools..."
     mkdir -p /opt/adlab
@@ -816,7 +839,7 @@ cmd_sync_tools() {
         fi
     done
 
-    badge_ok "Synced Black Devin v1.8+ QA & DFIR tool packs."
+    badge_ok "Synced Black Devin v1.9+ Office, OSINT/DFIR, Privacy, QA & Emulation tool packs."
 }
 
 cmd_upgrade() {

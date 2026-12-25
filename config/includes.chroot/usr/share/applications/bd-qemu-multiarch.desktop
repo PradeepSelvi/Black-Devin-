@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Multi-Arch QEMU & vTPM 2.0
+Comment=Emulate ARM, AArch64, MIPS, RISC-V systems and Windows 11 vTPM 2.0 VMs
+Exec=xfce4-terminal -T 'Multi-Arch QEMU & vTPM' -e "bash -lc 'echo \"Installed QEMU full-system emulators:\"; echo \"  qemu-system-x86_64, qemu-system-aarch64, qemu-system-arm, qemu-system-mips, qemu-system-riscv64\"; echo \"Virtual TPM 2.0: swtpm, swtpm_setup\"; echo; swtpm --version; exec bash'"
+Icon=qemu
+Terminal=false
+Categories=X-BlackDevin-Virt;System;

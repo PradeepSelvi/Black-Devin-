@@ -36,6 +36,12 @@ SETUP_MODULES: list[tuple[str, str, str]] = [
     ("bruno", "Bruno API Client", "Offline Git-native REST/GraphQL client"),
     ("k6", "Grafana k6", "Modern scripted HTTP load testing CLI"),
     ("k8s", "Kubernetes CLI Bundle", "kubectl, helm, and k9s"),
+    ("osint-pro", "OSINT Pro Bundle", "maigret & theHarvester in isolated venv"),
+    ("dfir-pro", "DFIR Pro Bundle", "Plaso log2timeline & Autopsy case platform"),
+    ("tor-browser", "Tor Browser", "Isolated Tor Browser Launcher (Flatpak)"),
+    ("wine", "Wine Compatibility", "Run & inspect Windows binaries (wine, wine64)"),
+    ("dbeaver", "DBeaver Community", "Universal GUI database IDE (.deb)"),
+    ("creative", "Creative & Diagrams", "GIMP, Inkscape & LibreOffice Draw"),
 ]
 
 
@@ -60,7 +66,7 @@ def _run_short(cmd: list[str], timeout: int = 3) -> str:
 
 
 def get_release_info() -> dict[str, str]:
-    info = {"name": "Black Devin", "version": "1.8.1", "base": "Debian 13 (trixie)", "commit": "local"}
+    info = {"name": "Black Devin", "version": "1.9.0", "base": "Debian 13 (trixie)", "commit": "local"}
     if RELEASE_FILE.is_file():
         for raw in RELEASE_FILE.read_text(encoding="utf-8", errors="replace").splitlines():
             if "=" in raw:
@@ -188,6 +194,12 @@ def get_toolchain_matrix() -> list[tuple[str, str]]:
         ("Ruff", ["ruff", "--version"]),
         ("Schemathesis", ["schemathesis", "--version"]),
         ("Volatility 3", None),
+        ("LibreOffice", ["libreoffice", "--version"]),
+        ("Sherlock OSINT", None),
+        ("Guymager / EWF", None),
+        ("OpenSnitch", None),
+        ("Cppcheck / Mypy", ["cppcheck", "--version"]),
+        ("QEMU ARM + vTPM", None),
     ]
     rows: list[tuple[str, str]] = []
     for name, cmd in probes:
@@ -197,6 +209,14 @@ def get_toolchain_matrix() -> list[tuple[str, str]]:
             val = "Ready (/opt/cyberchef/index.html)" if os.path.isfile("/opt/cyberchef/index.html") else "Not installed"
         elif name == "Volatility 3":
             val = "Ready (/usr/local/bin/vol)" if os.access("/usr/local/bin/vol", os.X_OK) else "Not installed"
+        elif name == "Sherlock OSINT":
+            val = "Ready (sherlock)" if _which("sherlock") else "Not installed"
+        elif name == "Guymager / EWF":
+            val = "Ready (guymager, ewfinfo)" if (_which("guymager") and _which("ewfinfo")) else "Not installed"
+        elif name == "OpenSnitch":
+            val = "Ready (opt-in daemon)" if _which("opensnitchd") else "Not installed"
+        elif name == "QEMU ARM + vTPM":
+            val = "Ready (aarch64, mips, riscv64, swtpm)" if (_which("qemu-system-aarch64") and _which("swtpm")) else "Not installed"
         else:
             out = _run_short(cmd or [])
             val = out[:64] if out else "Not installed"
@@ -222,6 +242,12 @@ def _is_module_installed(mod_id: str) -> bool:
         "bruno": lambda: shutil.which("bruno") is not None,
         "k6": lambda: shutil.which("k6") is not None,
         "k8s": lambda: all(shutil.which(b) is not None for b in ("kubectl", "helm", "k9s")),
+        "osint-pro": lambda: os.access("/usr/local/bin/maigret", os.X_OK) and os.access("/usr/local/bin/theHarvester", os.X_OK),
+        "dfir-pro": lambda: _which("log2timeline.py") is not None and _which("autopsy") is not None,
+        "tor-browser": lambda: bool(_which("flatpak")) and "org.torproject.torbrowser-launcher" in _run_short(["flatpak", "list", "--app"]),
+        "wine": lambda: _which("wine") is not None,
+        "dbeaver": lambda: _which("dbeaver-ce") is not None,
+        "creative": lambda: _which("gimp") is not None and _which("inkscape") is not None and os.path.isfile("/usr/share/applications/libreoffice-draw.desktop"),
     }
     fn = checks.get(mod_id)
     try:

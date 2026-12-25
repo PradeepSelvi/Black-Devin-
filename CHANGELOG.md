@@ -3,6 +3,29 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-25
+
+**Complete Office & Reporting Suite, Digital Footprint (OSINT) & Deep DFIR, Privacy Upgrade Pack, Dev Static Analysis/Coverage & Multi-Arch QEMU + vTPM 2.0.**
+
+### Added (Track 1 — Office, Reporting & Document Utilities)
+- **`office-docs.list.chroot`:** Added `libreoffice-writer`, `libreoffice-calc`, `libreoffice-impress`, `libreoffice-gtk3`, `pdfarranger`, `qpdf`, `poppler-utils`, `xournalpp`, `cherrytree`, `pandoc`, `tesseract-ocr`, `tesseract-ocr-eng`, `ocrmypdf`, and `graphviz`.
+- **`09 - Office & Reporting` Whisker Menu category** with `bd-pandoc-report`, `bd-ocrmypdf`, and `bd-mat2-sanitize` launchers.
+
+### Added (Track 2 — Digital Footprint / OSINT, Deep DFIR & Authorized Auditing)
+- **`dfir-osint.list.chroot`:** Added `sherlock`, `sublist3r`, `recon-ng`, `mediainfo`, `ewf-tools`, `afflib-tools`, `guymager`, `scalpel`, `hashdeep`, `ssdeep`, `reglookup`, `libhivex-bin`, `chntpw`, `pff-tools`, `pst-utils`, `dislocker`, `readpe`, `vbindiff`, `wxhexeditor`, `extundelete`, `ext4magic`, `wafw00f`, `smbclient`, `ldap-utils`, `hping3`, and `netdiscover`.
+- **`rkhunter` without MTA bloat:** Installed via `--no-install-recommends` in `0100-custom-setup.hook.chroot` (zero `exim4` pulled into the ISO) with cron alerts disabled.
+- **`10 - OSINT & Forensics (DFIR)` Whisker Menu category** with 9 new `bd-*.desktop` launchers and a 1-click **Kali Isolated Lab** button in Control Center.
+
+### Added (Track 3 — Privacy Upgrade Pack)
+- **Encrypted vaults, anonymous sharing & outbound app firewall (`custom.list.chroot`):** Added `gocryptfs`, `cryfs`, `sirikali`, `onionshare`, `nyx`, `seahorse`, `pass`, `opensnitch`, and `python3-opensnitch-ui` (`opensnitch`/`opensnitchd` disabled by default at boot and autostart desktop removed so users opt in via Control Center → Security).
+- **Thunar right-click actions (`etc/skel/.config/Thunar/uca.xml`):** Added **Sanitize Metadata (mat2)** and **Inspect Metadata (ExifTool)** right alongside **Open Terminal Here**.
+
+### Added (Track 4 — Dev Static Analysis, QA Coverage & Multi-Arch Emulation)
+- **`dev-testing.list.chroot`:** Added `cppcheck`, `clang-tidy`, `clang-format`, `shfmt`, `python3-mypy`, `python3-flake8`, `lcov`, `gcovr`, `zzuf`, `apache2-utils`, `mariadb-client`, `mycli`, `buildah`, `zoxide`, and `ncdu`.
+- **`lab-runtime.list.chroot`:** Added `qemu-system-arm`, `qemu-system-mips`, `qemu-system-misc`, `swtpm`, and `swtpm-tools` (Windows 11 / measured-boot vTPM 2.0 + ARM/AArch64/MIPS/RISC-V full-system emulation).
+- **6 new `black-devin-setup` on-demand modules (`22` total):** `osint-pro` (`maigret`, `theHarvester`), `dfir-pro` (`plaso`, `autopsy`), `tor-browser`, `wine`, `dbeaver`, and `creative` (`gimp`, `inkscape`, `libreoffice-draw`).
+- **Upgraded `black-devin-ctl sync-tools` / `upgrade --full` & `doctor`:** Syncs all `v1.9` packs in-place onto existing VMs with zero daemon bloat.
+
 ## [1.8.1] - 2026-12-25
 
 **Live-VM Polish Release — Centered LightDM Login Screen, Dark Control Center UI, Non-Root CLI Fixes, System-Wide Rust/Go GUI Env & One-Command Tool Sync.**

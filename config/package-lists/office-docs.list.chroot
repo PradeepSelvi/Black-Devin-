@@ -1,0 +1,15 @@
+# Black Devin - Office Suite, PDF Utilities, Diagrams & Audit Reporting (Debian 13 trixie)
+libreoffice-writer
+libreoffice-calc
+libreoffice-impress
+libreoffice-gtk3
+pdfarranger
+qpdf
+poppler-utils
+xournalpp
+cherrytree
+pandoc
+tesseract-ocr
+tesseract-ocr-eng
+ocrmypdf
+graphviz

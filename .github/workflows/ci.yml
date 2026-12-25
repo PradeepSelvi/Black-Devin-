@@ -123,6 +123,7 @@ jobs:
               'config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml',
               'config/includes.chroot/etc/xdg/xfce4/panel/default.xml',
               'config/includes.chroot/etc/xdg/menus/applications-merged/black-devin.menu',
+              'config/includes.chroot/etc/skel/.config/Thunar/uca.xml',
               'config/includes.chroot/etc/libvirt/qemu/networks/lab-isolated.xml',
               'config/includes.chroot/usr/share/polkit-1/actions/org.blackdevin.oobe.policy',
               'config/includes.chroot/usr/share/polkit-1/actions/org.blackdevin.ctl.policy',

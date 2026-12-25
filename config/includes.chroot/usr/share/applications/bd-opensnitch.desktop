@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=OpenSnitch App Firewall
+Comment=Start interactive per-application outbound firewall daemon & UI
+Exec=sh -c 'pkexec systemctl start opensnitch && exec opensnitch-ui'
+Icon=security-medium
+Terminal=false
+Categories=X-BlackDevin-DFIR;X-BlackDevin-Sec;Security;

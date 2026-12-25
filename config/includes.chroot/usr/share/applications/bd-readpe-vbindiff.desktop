@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=ReadPE & VBinDiff Triage
+Comment=PE32/PE64 malware header inspection, visual binary diff & media metadata
+Exec=xfce4-terminal -T 'ReadPE & VBinDiff' -e "bash -lc 'echo \"Available tools: readpe, pescan, pestr, vbindiff, mediainfo\"; echo; echo \"Examples:\"; echo \"  readpe sample.exe\"; echo \"  vbindiff old.bin new.bin\"; echo \"  mediainfo clip.mp4\"; exec bash'"
+Icon=utilities-file-archiver
+Terminal=false
+Categories=X-BlackDevin-DFIR;X-BlackDevin-RE;Security;

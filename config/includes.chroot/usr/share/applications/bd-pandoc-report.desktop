@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Pandoc Report Builder
+Comment=Convert Markdown notes to PDF, DOCX, HTML & Graphviz diagrams
+Exec=xfce4-terminal -T 'Pandoc Report Builder' -e "bash -lc 'pandoc --version | head -n2; echo; echo \"Examples:\"; echo \"  pandoc report.md -o report.docx\"; echo \"  pandoc report.md -o report.pdf\"; echo \"  dot -Tpng arch.dot -o arch.png\"; exec bash'"
+Icon=x-office-document
+Terminal=false
+Categories=X-BlackDevin-Office;Office;

@@ -20,3 +20,22 @@ just
 mkcert
 yq
 pgcli
+
+# Static Analysis, Code Coverage & Fuzzing
+cppcheck
+clang-tidy
+clang-format
+shfmt
+python3-mypy
+python3-flake8
+lcov
+gcovr
+zzuf
+apache2-utils
+
+# Databases, OCI Builds & CLI Ergonomics
+mariadb-client
+mycli
+buildah
+zoxide
+ncdu

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Windows Registry & BitLocker DFIR
+Comment=Parse Windows Registry hives, Outlook PST/OST archives & BitLocker volumes
+Exec=xfce4-terminal -T 'Windows DFIR Suite' -e "bash -lc 'echo \"Available tools: reglookup, hivexsh, chntpw, pffinfo, readpst, dislocker\"; echo; echo \"Examples:\"; echo \"  reglookup SYSTEM | head\"; echo \"  hivexsh NTUSER.DAT\"; echo \"  dislocker -V /dev/sdX1 -p<RECOVERY_KEY> -- /mnt/bitlocker\"; exec bash'"
+Icon=security-high
+Terminal=false
+Categories=X-BlackDevin-DFIR;Security;

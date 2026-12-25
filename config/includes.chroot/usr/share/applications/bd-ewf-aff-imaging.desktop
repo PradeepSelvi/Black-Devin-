@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=EWF / AFF Forensic Imaging
+Comment=Mount and verify EnCase (.E01), AFF & raw forensic disk images
+Exec=xfce4-terminal -T 'EWF & AFF Imaging' -e "bash -lc 'echo \"Available tools: ewfinfo, ewfmount, affinfo, scalpel, extundelete, ext4magic, dc3dd\"; echo; echo \"Examples:\"; echo \"  ewfinfo evidence.E01\"; echo \"  scalpel -c /etc/scalpel/scalpel.conf -o carved/ image.dd\"; exec bash'"
+Icon=drive-harddisk
+Terminal=false
+Categories=X-BlackDevin-DFIR;Security;

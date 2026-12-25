@@ -83,6 +83,34 @@
         </Include>
     </Menu>
 
+    <Menu>
+        <Name>BlackDevin-09-Office</Name>
+        <Directory>black-devin-09-office.directory</Directory>
+        <Include>
+            <Category>X-BlackDevin-Office</Category>
+            <Filename>libreoffice-writer.desktop</Filename>
+            <Filename>libreoffice-calc.desktop</Filename>
+            <Filename>libreoffice-impress.desktop</Filename>
+            <Filename>com.github.jeromerobert.pdfarranger.desktop</Filename>
+            <Filename>com.github.xournalpp.xournalpp.desktop</Filename>
+            <Filename>cherrytree.desktop</Filename>
+            <Filename>org.gnome.Evince.desktop</Filename>
+        </Include>
+    </Menu>
+
+    <Menu>
+        <Name>BlackDevin-10-DFIR</Name>
+        <Directory>black-devin-10-dfir.directory</Directory>
+        <Include>
+            <Category>X-BlackDevin-DFIR</Category>
+            <Filename>guymager.desktop</Filename>
+            <Filename>wxHexEditor.desktop</Filename>
+            <Filename>org.onionshare.OnionShare.desktop</Filename>
+            <Filename>org.gnome.seahorse.Application.desktop</Filename>
+            <Filename>io.github.mhogomchungu.sirikali.desktop</Filename>
+        </Include>
+    </Menu>
+
     <Layout>
         <Menuname>BlackDevin-01-Dev</Menuname>
         <Menuname>BlackDevin-02-RE</Menuname>
@@ -92,6 +120,8 @@
         <Menuname>BlackDevin-06-Virt</Menuname>
         <Menuname>BlackDevin-07-Control</Menuname>
         <Menuname>BlackDevin-08-Testing</Menuname>
+        <Menuname>BlackDevin-09-Office</Menuname>
+        <Menuname>BlackDevin-10-DFIR</Menuname>
         <Separator/>
         <Merge type="menus"/>
         <Merge type="files"/>

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=OCRmyPDF & Tesseract
+Comment=Add searchable OCR text layer to scanned PDFs and extract text from images
+Exec=xfce4-terminal -T 'OCRmyPDF & Tesseract' -e "bash -lc 'ocrmypdf --version; tesseract --version | head -n1; echo; echo \"Examples:\"; echo \"  ocrmypdf scan.pdf searchable.pdf\"; echo \"  tesseract screenshot.png stdout\"; exec bash'"
+Icon=scanner
+Terminal=false
+Categories=X-BlackDevin-Office;Office;

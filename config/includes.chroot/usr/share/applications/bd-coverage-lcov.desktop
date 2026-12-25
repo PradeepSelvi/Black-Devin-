@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Coverage & HTTP Bench
+Comment=lcov, gcovr code coverage reports, ApacheBench (ab) & zzuf fuzzer
+Exec=xfce4-terminal -T 'Coverage & Bench' -e "bash -lc 'echo \"Available: lcov, genhtml, gcovr, ab, zzuf, hyperfine, wrk, siege\"; echo; lcov --version | head -n1; gcovr --version | head -n1; ab -V | head -n1; exec bash'"
+Icon=utilities-system-monitor
+Terminal=false
+Categories=X-BlackDevin-Testing;Development;

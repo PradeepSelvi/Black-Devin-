@@ -11,3 +11,10 @@ libvirt-clients
 virt-manager
 bridge-utils
 iproute2
+
+# Multi-Arch Full-System Emulation & Virtual TPM 2.0
+qemu-system-arm
+qemu-system-mips
+qemu-system-misc
+swtpm
+swtpm-tools

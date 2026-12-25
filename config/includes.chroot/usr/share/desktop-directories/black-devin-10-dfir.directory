@@ -1,0 +1,6 @@
+[Desktop Entry]
+Version=1.0
+Type=Directory
+Name=10 - OSINT & Forensics (DFIR)
+Comment=Digital footprint OSINT, forensic imaging, Windows Registry/BitLocker, hashing & app firewall
+Icon=security-high

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actions>
+<action>
+	<icon>utilities-terminal</icon>
+	<name>Open Terminal Here</name>
+	<submenu></submenu>
+	<unique-id>1700000000000001-1</unique-id>
+	<command>exo-open --working-directory %f --launch TerminalEmulator</command>
+	<description>Open terminal in the selected folder</description>
+	<range></range>
+	<patterns>*</patterns>
+	<startup-notify/>
+	<directories/>
+</action>
+<action>
+	<icon>edit-clear</icon>
+	<name>Sanitize Metadata (mat2)</name>
+	<submenu></submenu>
+	<unique-id>1700000000000002-2</unique-id>
+	<command>xfce4-terminal -T 'mat2 Metadata Sanitizer' -e "bash -lc 'mat2 --inplace %F; echo; echo \"Sanitized metadata with mat2.\"; read -r -p \"Press Enter to close...\" _'"</command>
+	<description>Strip EXIF, GPS, author, and document metadata in-place using mat2</description>
+	<range></range>
+	<patterns>*</patterns>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
+<action>
+	<icon>dialog-information</icon>
+	<name>Inspect Metadata (ExifTool)</name>
+	<submenu></submenu>
+	<unique-id>1700000000000003-3</unique-id>
+	<command>xfce4-terminal -T 'ExifTool Metadata' -e "bash -lc 'exiftool %F; echo; read -r -p \"Press Enter to close...\" _'"</command>
+	<description>Inspect embedded metadata with ExifTool</description>
+	<range></range>
+	<patterns>*</patterns>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
+</actions>

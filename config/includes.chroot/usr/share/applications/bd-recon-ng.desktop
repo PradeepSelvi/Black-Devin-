@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Recon-ng Framework
+Comment=Modular web reconnaissance and OSINT framework
+Exec=xfce4-terminal -T 'Recon-ng' -e "bash -lc 'exec recon-ng'"
+Icon=applications-internet
+Terminal=false
+Categories=X-BlackDevin-DFIR;Security;

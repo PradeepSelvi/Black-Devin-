@@ -65,7 +65,7 @@ complete -F _black_devin_ctl black-devin-ctl
 
 _black_devin_setup() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
-    COMPREPLY=( $(compgen -W "list flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists playwright bruno k6 k8s --help" -- "$cur") )
+    COMPREPLY=( $(compgen -W "list flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists playwright bruno k6 k8s osint-pro dfir-pro tor-browser wine dbeaver creative --help" -- "$cur") )
 }
 complete -F _black_devin_setup black-devin-setup
 

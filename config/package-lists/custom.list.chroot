@@ -72,6 +72,15 @@ macchanger
 gnupg
 bleachbit
 mat2
+gocryptfs
+cryfs
+sirikali
+onionshare
+nyx
+seahorse
+pass
+opensnitch
+python3-opensnitch-ui
 
 # --- Developer, network & system diagnostics ---
 openssh-client

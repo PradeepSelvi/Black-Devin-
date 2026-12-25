@@ -1,0 +1,33 @@
+# Black Devin - Digital Footprint (OSINT), Deep DFIR & Authorized Auditing (Debian 13 trixie)
+
+# Digital Footprint & Passive OSINT
+sherlock
+sublist3r
+recon-ng
+mediainfo
+
+# Deep DFIR, Disk/Image Forensics, Registry & Mail Analysis
+ewf-tools
+afflib-tools
+guymager
+scalpel
+hashdeep
+ssdeep
+reglookup
+libhivex-bin
+chntpw
+pff-tools
+pst-utils
+dislocker
+readpe
+vbindiff
+wxhexeditor
+extundelete
+ext4magic
+
+# Authorized Network, WAF, SMB & LDAP Auditing
+wafw00f
+smbclient
+ldap-utils
+hping3
+netdiscover

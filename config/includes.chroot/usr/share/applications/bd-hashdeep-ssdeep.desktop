@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Hashdeep & SSDeep Hashing
+Comment=Recursive cryptographic hashing and fuzzy malware similarity hashing
+Exec=xfce4-terminal -T 'Hashdeep & SSDeep' -e "bash -lc 'hashdeep -V | head -n1; ssdeep -V 2>&1 | head -n1; echo; echo \"Examples:\"; echo \"  sha256deep -r ./evidence > sha256.txt\"; echo \"  ssdeep -r ./samples > fuzzy.txt\"; exec bash'"
+Icon=dialog-password
+Terminal=false
+Categories=X-BlackDevin-DFIR;Security;

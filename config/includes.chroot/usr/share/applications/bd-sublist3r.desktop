@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Sublist3r (Subdomain OSINT)
+Comment=Passive subdomain and attack-surface enumeration
+Exec=xfce4-terminal -T 'Sublist3r OSINT' -e "bash -lc 'sublist3r -h 2>&1 | head -n20; echo; echo \"Usage: sublist3r -d example.com\"; exec bash'"
+Icon=network-workgroup
+Terminal=false
+Categories=X-BlackDevin-DFIR;Security;

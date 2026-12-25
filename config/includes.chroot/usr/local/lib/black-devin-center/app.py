@@ -203,6 +203,21 @@ class ControlCenterWindow(Adw.ApplicationWindow):
             trow.append(b)
         tools.append(trow)
         box.append(tools)
+
+        priv = _make_card("Privacy, Vaults & App Firewall", "Opt-in outbound firewall and encrypted workspace utilities")
+        prow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        for label, cb in [
+            ("Start OpenSnitch UI", lambda: _launch_detached(["sh", "-c", "pkexec systemctl start opensnitch && exec opensnitch-ui"])),
+            ("Stop OpenSnitch", lambda: _run_in_terminal("Stop OpenSnitch", "sudo systemctl disable --now opensnitch opensnitchd")),
+            ("SiriKali Vaults", lambda: _launch_detached(["sirikali"])),
+            ("OnionShare", lambda: _launch_detached(["onionshare"])),
+            ("Seahorse GPG", lambda: _launch_detached(["seahorse"])),
+        ]:
+            b = Gtk.Button(label=label)
+            b.connect("clicked", lambda *_, fn=cb: fn())
+            prow.append(b)
+        priv.append(prow)
+        box.append(priv)
         return self._wrap_scroll(box)
 
     def _build_dev_page(self) -> Gtk.Widget:
@@ -215,6 +230,7 @@ class ControlCenterWindow(Adw.ApplicationWindow):
             ("Start mitmweb :8080", lambda: _run_in_terminal("mitmweb :8080", "mitmweb --listen-host 127.0.0.1 --listen-port 8080")),
             ("Adlab Status", lambda: _run_in_terminal("Adlab Status", "adlab status")),
             ("Android AVD Lab", lambda: _run_in_terminal("Android AVD", "adlab-avd status")),
+            ("Kali Isolated Lab", lambda: _run_in_terminal("Kali Isolated Lab", "black-devin-ctl lab create pentest --image kali --isolated || true; black-devin-ctl lab enter pentest")),
             ("Sync QA & DFIR Packs", lambda: _run_in_terminal("Sync QA & DFIR Packs", "sudo black-devin-ctl sync-tools")),
         ]:
             b = Gtk.Button(label=label)

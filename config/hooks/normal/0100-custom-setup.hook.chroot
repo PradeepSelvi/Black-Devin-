@@ -203,8 +203,8 @@ done
 # - tor stays installed for opt-in use via `sudo systemctl start tor` / torsocks
 systemctl disable avahi-daemon.service avahi-daemon.socket 2>/dev/null || true
 systemctl disable tor.service tor@default.service 2>/dev/null || true
-systemctl disable clamav-daemon.service clamav-daemon.socket clamav-freshclam.service clamav-freshclam-once.service clamav-freshclam-once.timer suricata.service usbguard.service usbguard-dbus.service arpwatch.service 2>/dev/null || true
-rm -f /etc/systemd/system/dbus-org.usbguard.service
+systemctl disable clamav-daemon.service clamav-daemon.socket clamav-freshclam.service clamav-freshclam-once.service clamav-freshclam-once.timer suricata.service usbguard.service usbguard-dbus.service arpwatch.service opensnitch.service opensnitchd.service 2>/dev/null || true
+rm -f /etc/systemd/system/dbus-org.usbguard.service /etc/xdg/autostart/opensnitch_ui.desktop
 
 # 5b. Lynis hardening: password aging/hashing, shell umask, UFW log_martians, legal banners & audit daemons
 if [[ -f /etc/login.defs ]]; then
@@ -260,6 +260,14 @@ for svc in sysstat.service acct.service fail2ban.service; do
     fi
 done
 
+# Install rkhunter without Recommends so default-mta (exim4) is never pulled into the ISO
+if ! dpkg -s rkhunter >/dev/null 2>&1; then
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends rkhunter || true
+fi
+if [[ -f /etc/default/rkhunter ]]; then
+    sed -i -e 's|^CRON_DAILY_RUN=.*|CRON_DAILY_RUN="no"|' -e 's|^CRON_DB_UPDATE=.*|CRON_DB_UPDATE="no"|' /etc/default/rkhunter
+fi
+
 # 6. Configure UFW firewall defaults (deny incoming, allow outgoing)
 if command -v ufw >/dev/null 2>&1; then
     ufw default deny incoming || true
@@ -299,7 +307,7 @@ chmod 644 /etc/systemd/resolved.conf.d/* 2>/dev/null || true
 chmod 644 /etc/systemd/system/systemd-resolved.service.d/* 2>/dev/null || true
 chmod 644 /etc/lightdm/lightdm-gtk-greeter.conf /etc/lightdm/slick-greeter.conf /etc/lightdm/lightdm.conf.d/* 2>/dev/null || true
 chmod 644 /etc/skel/.bashrc /etc/skel/.bash_aliases /etc/skel/.profile /etc/skel/.zshrc 2>/dev/null || true
-chmod 644 /etc/skel/.config/fastfetch/* /etc/skel/.config/picom/* /etc/skel/.config/rofi/* /etc/skel/.config/gtk-3.0/* /etc/skel/.config/starship.toml 2>/dev/null || true
+chmod 644 /etc/skel/.config/fastfetch/* /etc/skel/.config/picom/* /etc/skel/.config/rofi/* /etc/skel/.config/gtk-3.0/* /etc/skel/.config/starship.toml /etc/skel/.config/Thunar/uca.xml 2>/dev/null || true
 chmod 644 /etc/xdg/autostart/black-devin-*.desktop 2>/dev/null || true
 chmod 644 /etc/polkit-1/rules.d/50-black-devin-tiers.rules 2>/dev/null || true
 chmod 644 /etc/security/faillock.conf /etc/security/pwquality.conf.d/* /etc/black-devin-sudo-banner /etc/profile.d/90-black-devin-umask.sh 2>/dev/null || true

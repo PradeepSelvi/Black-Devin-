@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=WAF / SMB / LDAP Auditor
+Comment=Authorized wafw00f, SMB, LDAP, hping3, netdiscover & rkhunter auditing
+Exec=xfce4-terminal -T 'Authorized Auditor' -e "bash -lc 'echo \"Available tools: wafw00f, smbclient, ldapsearch, hping3, netdiscover, rkhunter\"; echo; echo \"Examples:\"; echo \"  wafw00f https://target.local\"; echo \"  sudo netdiscover -r 10.99.0.0/24\"; echo \"  sudo rkhunter --check --skip-keypress\"; exec bash'"
+Icon=network-wired
+Terminal=false
+Categories=X-BlackDevin-DFIR;X-BlackDevin-Net;Security;
