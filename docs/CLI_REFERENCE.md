@@ -42,6 +42,8 @@ Complete command reference for **Black Devin `v2.0.0`** — unified control plan
 | `sudo black-devin-ctl usbguard-init` | `sudo` | Generates USB allowlist from currently connected devices (non-empty check) and enables `usbguard` |
 | `black-devin-ctl hardware-privacy [status\|cam-off\|cam-on\|mic-mute\|mic-unmute]` | User / `sudo` | Toggles `uvcvideo` webcam driver and default microphone mute |
 | `black-devin-ctl panic` | User | Runs `black-devin-panic` (drop `sudo`, clear clipboard, unmount FUSE vaults, lock screen) |
+| `black-devin-ctl battery-cap [status\|set <60\|80\|100>]` | User / `sudo` | Manages laptop battery charge threshold via TLP drop-in |
+| `black-devin-ctl repair [network\|audio\|disk\|printing-on\|printing-off]` | User / `sudo` | One-command Quick Repair for Wi-Fi/DNS, PipeWire audio, disk cleanup & opt-in CUPS printing |
 
 ### Authentication, Auditing, Signing, Snapshots & Labs
 
@@ -68,12 +70,13 @@ Complete command reference for **Black Devin `v2.0.0`** — unified control plan
 
 Run `black-devin-setup list` to view live status, or `sudo black-devin-setup <mod1> [mod2 ...]`:
 
-| Category | Modules (`22` total) |
+| Category | Modules (`25` total) |
 | --- | --- |
 | **App Store & IDEs** | `flathub`, `vscodium`, `vscode`, `dbeaver` |
 | **Dev Toolchains, QA & Cloud** | `rust`, `go`, `node`, `docker`, `playwright`, `bruno`, `k6`, `k8s` (`kubectl`, `helm`, `k9s`) |
 | **Cybersecurity, OSINT & DFIR** | `mitmproxy`, `ghidra`, `burp`, `zaproxy`, `seclists`, `osint-pro` (`maigret`, `theHarvester`), `dfir-pro` (`plaso`, `autopsy`) |
 | **Privacy, Compatibility & Creative** | `tor-browser`, `wine`, `creative` (`gimp`, `inkscape`, `libreoffice-draw`) |
+| **AI, GPU & Gaming (Opt-In)** | `local-ai` (Ollama, disabled at boot), `nvidia` (Debian non-free driver), `gaming` (Flathub Steam + ProtonUp-Qt) |
 
 ---
 
@@ -85,6 +88,10 @@ Run `black-devin-setup list` to view live status, or `sudo black-devin-setup <mo
 | `black-devin-oobe` | 9-step First-Boot OOBE Setup Wizard (also runs as isolated `bd-oobe` kiosk on fresh installs) |
 | `black-devin-provision [--status]` | Background root provisioner reconciling `/var/lib/black-devin/software-profile.json` |
 | `black-devin-panic` | Drops `sudo -K`, scrubs X11/clipman clipboards, unmounts user FUSE vaults, locks screen |
+| `black-devin-webapp create\|list\|remove` | Builds lightweight cookie-isolated Firefox ESR desktop web apps (no Electron bloat) |
+| `black-devin-pre-upgrade-snapshot` | Automatic debounced Timeshift pre-upgrade snapshot hook for `apt` and `black-devin-ctl upgrade` |
+| `uv` / `uvx` & `mise` | Fast Python package manager (`uv 0.14.0`) & polyglot version manager (`mise v2026.12.19`) |
+| `gnome-software` | GUI App Store with Flathub Flatpak integration (autostart removed for lean RAM) |
 | `adlab status\|init-net\|demo-up\|up\|test\|capture\|audit\|reset` | Unified defensive dev, SAST/SCA & air-gapped lab orchestrator |
 | `adlab-avd status\|init\|start\|frida-setup` | Isolated Android AVD + Frida dynamic analysis lab |
 | `firefox-lab` | Isolated Firefox ESR profile auto-detecting local proxy `127.0.0.1:8080` |

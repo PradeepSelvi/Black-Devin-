@@ -1,10 +1,10 @@
 # Black Devin
 
 [![CI](https://github.com/PradeepSelvi/Black-Devin-/actions/workflows/ci.yml/badge.svg)](https://github.com/PradeepSelvi/Black-Devin-/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Release-v2.0.0-0ea5e9?logo=github)](https://github.com/PradeepSelvi/Black-Devin-/releases/tag/v2.0.0)
+[![Release](https://img.shields.io/badge/Release-v2.1.0-0ea5e9?logo=github)](https://github.com/PradeepSelvi/Black-Devin-/releases/tag/v2.1.0)
 [![Debian 13](https://img.shields.io/badge/Debian-13%20(trixie)-A81D33?logo=debian&logoColor=white)](https://www.debian.org/)
 [![Linux 6.12 LTS](https://img.shields.io/badge/Kernel-6.12%20LTS-FCC624?logo=linux&logoColor=black)](https://kernel.org/)
-[![SBOM](https://img.shields.io/badge/SBOM-CycloneDX%201.5%20%E2%80%A2%203%2C207%20pkgs-16a34a)](SECURITY.md#verifying-build-artifacts)
+[![SBOM](https://img.shields.io/badge/SBOM-CycloneDX%201.5%20%E2%80%A2%203%2C273%20pkgs-16a34a)](SECURITY.md#verifying-build-artifacts)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0e7490.svg)](LICENSE)
 
 **Black Devin** is a reproducible, privacy-hardened, user-sovereign **Debian 13 (`trixie`, `amd64`)** hybrid BIOS + UEFI Live & Installable OS built for **software engineering**, **QA testing**, **reverse engineering**, **OSINT/DFIR**, and **daily-driver productivity** — engineered with Debian `live-build`, zero Snap, zero telemetry defaults, zero `exim4` MTA, zero `geoclue-2.0`, offline-capable Calamares 3.3 installation, and a unified control plane.
@@ -13,11 +13,19 @@
 
 ---
 
+## Visual Showcase
+
+| UEFI Boot Menu | First-Boot OOBE Kiosk (`v2.1.0`) | Centered Login Backdrop |
+| :---: | :---: | :---: |
+| ![Black Devin UEFI Boot Menu](docs/screenshots/uefi-boot.png) | ![Black Devin First-Boot OOBE Wizard](docs/screenshots/oobe-wizard.png) | ![Black Devin Login Backdrop](docs/screenshots/login-screen.png) |
+
+---
+
 ## Architecture Overview
 
 ```mermaid
 flowchart LR
-    T["config/toolchains.lock<br/>(11 SHA256-locked upstreams)"] --> B["build.sh<br/>(ext4 staging + cache/)"]
+    T["config/toolchains.lock<br/>(13 SHA256-locked upstreams)"] --> B["build.sh<br/>(ext4 staging + cache/)"]
     A["configure.sh<br/>(PROFILE / DESKTOP / DIST)"] --> B
     D["scripts/build-deb.sh<br/>(black-devin-base_*.deb)"] --> B
     B --> L["live-build<br/>(Debian 13 trixie)"]
@@ -28,10 +36,10 @@ flowchart LR
 
 ---
 
-## Key Capabilities (`v2.0.0`)
+## Key Capabilities (`v2.1.0`)
 
-- **Complete Dev, QA Testing, RE, Office & DFIR Workstation (~`6.0 GiB` ISO, `3,207` SBOM components):**
-  - **Languages & IDEs:** VS Code, VS Code Insiders, `.NET 8`, Java 21 & 25, C/C++ (`gcc`, `clang`, `clangd`, `cmake`, `ninja`, `lldb`, `valgrind`), Python 3, Node.js/npm, Rust (`/opt/rust`), Go `1.27.5`, `neovim`, `gh`, `lazygit`, `meld`, `sqlitebrowser`, `pgcli`, `mycli`, `mariadb-client`, `postgresql-client`, `redis-tools`, `buildah`, `openocd`/`picocom`, `adb`/`fastboot`.
+- **Complete Dev, QA Testing, RE, Office & DFIR Workstation (~`6.1 GiB` ISO, `3,273` SBOM components):**
+  - **Languages & IDEs:** VS Code, VS Code Insiders, `.NET 8`, Java 21 & 25, C/C++ (`gcc`, `clang`, `clangd`, `cmake`, `ninja`, `lldb`, `valgrind`), Python 3, **`uv 0.14.0` + `uvx`**, **`mise v2026.12.19`**, Node.js/npm, Rust (`/opt/rust`), Go `1.27.5`, `neovim`, `gh`, `lazygit`, `meld`, `sqlitebrowser`, `pgcli`, `mycli`, `mariadb-client`, `postgresql-client`, `redis-tools`, `buildah`, `openocd`/`picocom`, `adb`/`fastboot`.
   - **QA Testing & Static Analysis:** `afl++`, `bats`, `pytest-cov`/`xdist`/`hypothesis`, `schemathesis`, `locust`, `hyperfine`, `wrk`, `siege`, `iperf3`, `stress-ng`, `pre-commit`, `just`, `mkcert`, `yq`, `ruff`, `cppcheck`, `clang-tidy`, `clang-format`, `shfmt`, `mypy`, `flake8`, `lcov`, `gcovr`, `zzuf`, `ab`, `zoxide`, `ncdu`.
   - **Reverse Engineering, OSINT & Deep DFIR:** **Ghidra 12.2 (JDK 25)**, JADX, Apktool, `radare2`, `gdb-multiarch` + GEF, `frida-tools`, `binwalk`, `checksec`, `yara`, **Offline CyberChef `11.7.0`**, **`mitmproxy`/`mitmweb`**, `gitleaks`, `trivy`, `semgrep`, `bandit`, `testssl.sh`, `termshark`, `tcpflow`, `scapy`, `sherlock`, `sublist3r`, `recon-ng`, `dnsrecon`, `fierce`, `mediainfo`, `ewf-tools`, `afflib-tools`, `guymager`, `scalpel`, `hashdeep`, `ssdeep`, `reglookup`, `libhivex-bin`, `chntpw`, `pff-tools`, `pst-utils`, `dislocker`, `readpe`, `vbindiff`, `wxhexeditor`, `extundelete`, `ext4magic`, `volatility3`, `dc3dd`, `gddrescue`, `testdisk`, `wafw00f`, `smbclient`, `ldap-utils`, `hping3`, `netdiscover`, `clamav`, `suricata`, `usbguard`, `chkrootkit`, `rkhunter`.
   - **Office & Reporting:** LibreOffice (`writer`, `calc`, `impress`, `gtk3`), `pdfarranger`, `qpdf`, `poppler-utils`, `xournalpp`, `cherrytree`, `pandoc`, `tesseract-ocr`, `ocrmypdf`, `graphviz`.
@@ -39,11 +47,11 @@ flowchart LR
 - **Furious Glassmorphic Desktop & Control Center:**
   - Centered `1920x1080` `slick-greeter` login screen, `Orchis-Dark-Compact` + `Papirus-Dark` + `breeze_cursors`, `Inter` + `JetBrains Mono`, `picom`, floating dock, **Rofi Spotlight** (`Super + Space`), Windows-11 snap shortcuts, Starship prompt, and **VMware/SPICE/QEMU guest tools**.
   - Dark-glass GTK4/Libadwaita **`black-devin-center` Control Center GUI** (`Overview`, `Security`, `Dev & Labs`, `Auth & RBAC`, `Modules`).
-  - **10 Kali-style Whisker Menu categories (`01`–`10`)** with **72** custom `bd-*.desktop` launchers + Thunar right-click **`mat2` Metadata Sanitizer** and **ExifTool** actions.
-- **Daily-Driver Essentials:** `blueman` (privacy default `AutoEnable=false`), `arandr`, `redshift-gtk` (no geolocation daemon), `flameshot`, `evince`, `ristretto`, `mpv`, `xarchiver`, `xclip`, `rfkill`, `libnotify-bin`, and encrypted `/home` backups (`borgbackup`, `vorta`, `restic`).
+  - **10 Kali-style Whisker Menu categories (`01`–`10`)** with **74** custom `bd-*.desktop` launchers + Thunar right-click **`mat2` Metadata Sanitizer** and **ExifTool** actions.
+- **Daily-Driver Essentials & Safety Net:** `gnome-software` + Flatpak GUI App Store (autostart disabled for lean RAM), **automatic pre-upgrade Timeshift snapshots** (`black-devin-pre-upgrade-snapshot`), isolated **Web-App Builder (`black-devin-webapp`)**, `blueman` (privacy default `AutoEnable=false`), `libspa-0.2-bluetooth` PipeWire audio, `ffmpeg` & GStreamer codecs, opt-in `cups`/`system-config-printer`, `arandr`, `redshift-gtk` (no geolocation daemon), `flameshot`, `evince`, `ristretto`, `mpv`, `xarchiver`, `xclip`, `rfkill`, `libnotify-bin`, laptop **battery charge cap (`battery-cap`)**, **Quick Repair**, and encrypted `/home` backups (`borgbackup`, `vorta`, `restic`).
 - **Pre-Desktop First-Boot OOBE & Declarative Provisioning:**
   - Isolated fullscreen 9-step setup wizard (`bd-oobe`) creates your personal owner account, removes default live `user` & passwordless `sudo`, locks `bd-oobe`, and transitions straight to your personalized desktop.
-  - **22 synced `black-devin-setup` modules** + **5 role presets** (`minimal`, `developer`, `cyber-pro`, `full-workstation`, `custom`) persisted in `/var/lib/black-devin/software-profile.json`.
+  - **25 synced `black-devin-setup` modules** (incl. opt-in **`local-ai` Ollama**, **`nvidia`**, and **`gaming` Steam/Proton**) + **5 role presets** (`minimal`, `developer`, `cyber-pro`, `full-workstation`, `custom`) persisted in `/var/lib/black-devin/software-profile.json`.
   - Background root provisioner (`black-devin-provision.service`) installs selected apps with **zero password prompts**; anything skipped/offline/failed catches up automatically on **`sudo black-devin-ctl upgrade --full`**.
 - **P0–P2 Privacy, Security & User Sovereignty:**
   - **Zero telemetry defaults:** `DO_NOT_TRACK=1`, `DOTNET_CLI_TELEMETRY_OPTOUT=1`, `GOTELEMETRY=off`, `GOTOOLCHAIN=local`, `SEMGREP_SEND_METRICS=off`, `TRIVY_DISABLE_TELEMETRY=true`, `NEXT_TELEMETRY_DISABLED=1`, plus user-editable VS Code / Insiders telemetry-off `settings.json`.
@@ -90,7 +98,7 @@ sudo PROFILE=dev ./build.sh           # Dev-only ISO
 sudo DESKTOP=cli PROFILE=core ./build.sh
 ```
 
-`build.sh` automatically stages builds on native ext4 (`/var/tmp/black-devin-build`) when run from `/mnt/*`, caches & SHA256-verifies all 12 upstream toolchain archives in `cache/black-devin-toolchains/`, builds `black-devin-base_*.deb`, and exports the ISO, `.sha256`, `.packages.txt`, and CycloneDX 1.5 `.sbom.cdx.json`.
+`build.sh` automatically stages builds on native ext4 (`/var/tmp/black-devin-build`) when run from `/mnt/*`, caches & SHA256-verifies all 14 upstream toolchain archives in `cache/black-devin-toolchains/`, builds `black-devin-base_*.deb`, and exports the ISO, `.sha256`, `.packages.txt`, and CycloneDX 1.5 `.sbom.cdx.json`.
 
 ### Automated QEMU Verification (`test-iso.sh`)
 
@@ -150,13 +158,13 @@ sudo black-devin-ctl upgrade --full --require-sig
 │   ├── package-lists/        # 9 modular Debian 13 package lists
 │   ├── preseed/              # Non-interactive debconf preseeds
 │   ├── profiles/             # Modular dev.list & cyber.list
-│   └── toolchains.lock       # 11 SHA256-pinned upstream toolchain archives
+│   └── toolchains.lock       # 13 SHA256-pinned upstream toolchain archives
 ├── packages/black-devin-base/# Debian package metadata & conffiles
 ├── scripts/build-deb.sh      # Builds versioned black-devin-base_*.deb
 ├── build.sh                  # Reproducible build wrapper + cache + SBOM/manifest export
 ├── configure.sh              # live-build config & PROFILE/DESKTOP/DIST toggles
 ├── test-iso.sh               # QEMU BIOS / UEFI / Secure Boot / smoke & smoke-gui tester
-├── VERSION                   # Semantic release version (2.0.0)
+├── VERSION                   # Semantic release version (2.1.0)
 ├── CHANGELOG.md              # Release history
 ├── CODE_OF_CONDUCT.md        # Contributor Covenant v2.1
 ├── CONTRIBUTING.md           # Standards & local CI validation guide
