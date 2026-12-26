@@ -1,0 +1,6 @@
+{
+  "telemetry.telemetryLevel": "off",
+  "workbench.enableExperiments": false,
+  "redhat.telemetry.enabled": false,
+  "update.showReleaseNotes": false
+}

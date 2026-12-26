@@ -172,7 +172,8 @@ class ControlCenterWindow(Adw.ApplicationWindow):
             ("Run Doctor", "Black Devin Doctor", "sudo black-devin-ctl doctor"),
             ("Check OS Upgrade", "Check Upgrade", "black-devin-ctl upgrade --check"),
             ("Upgrade Base OS", "Upgrade Black Devin", "sudo black-devin-ctl upgrade --full"),
-            ("Sync QA/DFIR Packs", "Sync QA & DFIR Packs", "sudo black-devin-ctl sync-tools"),
+            ("Privacy Audit", "Privacy & Sovereignty Audit", "black-devin-ctl privacy-audit"),
+            ("Panic Lock & Scrub", "Panic Lock", "/usr/local/bin/black-devin-panic"),
             ("Lynis Quick Audit", "Lynis Audit", "sudo lynis audit system --quick"),
         ]:
             btn = Gtk.Button(label=label)
@@ -201,6 +202,7 @@ class ControlCenterWindow(Adw.ApplicationWindow):
             ("daily", "Switch to DAILY (strict default-deny)"),
             ("lab", "Switch to LAB (allow 10.99.0.0/24)"),
             ("tor", "Switch to TOR (SOCKS5 127.0.0.1:9050)"),
+            ("airgap", "Switch to AIRGAP (zero outbound + radios off)"),
         ]:
             btn = Gtk.Button(label=mode.upper())
             btn.set_tooltip_text(desc)
@@ -231,14 +233,28 @@ class ControlCenterWindow(Adw.ApplicationWindow):
         for label, cb in [
             ("Start OpenSnitch UI", lambda: _launch_detached(["sh", "-c", "pkexec systemctl start opensnitch && exec opensnitch-ui"])),
             ("Stop OpenSnitch", lambda: _run_in_terminal("Stop OpenSnitch", "sudo systemctl disable --now opensnitch opensnitchd")),
+            ("Safe Enable USBGuard", lambda: _run_in_terminal("USBGuard Setup", "sudo black-devin-ctl usbguard-init")),
+            ("VPN Kill-Switch", lambda: _run_in_terminal("VPN Kill-Switch", "black-devin-ctl vpn-killswitch status")),
             ("SiriKali Vaults", lambda: _launch_detached(["sirikali"])),
-            ("OnionShare", lambda: _launch_detached(["onionshare"])),
-            ("Seahorse GPG", lambda: _launch_detached(["seahorse"])),
+            ("Vorta Backups", lambda: _launch_detached(["vorta"])),
         ]:
             b = Gtk.Button(label=label)
             b.connect("clicked", lambda *_, fn=cb: fn())
             prow.append(b)
         priv.append(prow)
+        hwrow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        for label, cb in [
+            ("Cam Off", lambda: _run_in_terminal("Webcam Off", "sudo black-devin-ctl hardware-privacy cam-off")),
+            ("Cam On", lambda: _run_in_terminal("Webcam On", "sudo black-devin-ctl hardware-privacy cam-on")),
+            ("Mic Mute", lambda: _run_in_terminal("Mic Mute", "black-devin-ctl hardware-privacy mic-mute")),
+            ("Mic Unmute", lambda: _run_in_terminal("Mic Unmute", "black-devin-ctl hardware-privacy mic-unmute")),
+            ("OnionShare", lambda: _launch_detached(["onionshare"])),
+            ("Seahorse GPG", lambda: _launch_detached(["seahorse"])),
+        ]:
+            b = Gtk.Button(label=label)
+            b.connect("clicked", lambda *_, fn=cb: fn())
+            hwrow.append(b)
+        priv.append(hwrow)
         box.append(priv)
         return self._wrap_scroll(box)
 

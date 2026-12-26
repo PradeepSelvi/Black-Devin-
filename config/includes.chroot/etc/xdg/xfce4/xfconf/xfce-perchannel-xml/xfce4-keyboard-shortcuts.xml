@@ -16,6 +16,7 @@
       <property name="&lt;Primary&gt;&lt;Alt&gt;t" type="string" value="exo-open --launch TerminalEmulator"/>
       <property name="&lt;Super&gt;e" type="string" value="thunar"/>
       <property name="&lt;Super&gt;l" type="string" value="xfce4-screensaver-command -l"/>
+      <property name="&lt;Super&gt;&lt;Shift&gt;l" type="string" value="/usr/local/bin/black-devin-panic"/>
       <property name="&lt;Primary&gt;&lt;Alt&gt;l" type="string" value="xfce4-screensaver-command -l"/>
       <property name="&lt;Super&gt;&lt;Shift&gt;s" type="string" value="xfce4-screenshooter -r"/>
       <property name="&lt;Super&gt;r" type="string" value="xfce4-appfinder -c">

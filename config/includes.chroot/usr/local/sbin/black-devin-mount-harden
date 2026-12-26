@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Black Devin safe runtime mount hardening
+# Hardens /dev/shm, standalone /tmp, and /proc without failing restricted environments.
+set -uo pipefail
+
+if mountpoint -q /dev/shm 2>/dev/null; then
+    mount -o remount,nodev,nosuid,noexec /dev/shm 2>/dev/null || true
+fi
+
+if mountpoint -q /tmp 2>/dev/null; then
+    mount -o remount,nodev,nosuid /tmp 2>/dev/null || true
+fi
+
+if getent group proc >/dev/null 2>&1; then
+    PROC_GID="$(getent group proc | cut -d: -f3)"
+    if [[ -n "${PROC_GID}" ]]; then
+        mount -o "remount,hidepid=invisible,gid=${PROC_GID}" /proc 2>/dev/null \
+            || mount -o "remount,hidepid=2,gid=${PROC_GID}" /proc 2>/dev/null \
+            || true
+    fi
+fi
+
+exit 0

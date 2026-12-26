@@ -62,6 +62,7 @@
             <Filename>virt-manager.desktop</Filename>
             <Filename>gparted.desktop</Filename>
             <Filename>timeshift-gtk.desktop</Filename>
+            <Filename>com.borgbase.Vorta.desktop</Filename>
         </Include>
     </Menu>
 

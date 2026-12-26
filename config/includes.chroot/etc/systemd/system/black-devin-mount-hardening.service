@@ -1,0 +1,13 @@
+[Unit]
+Description=Black Devin Runtime Mount Hardening (/dev/shm, /tmp, /proc hidepid)
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target display-manager.service lightdm.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/black-devin-mount-harden
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Panic Lock & Scrub
+Comment=Drop sudo, clear clipboard, unmount encrypted vaults & lock screen (Super+Shift+L)
+Exec=/usr/local/bin/black-devin-panic
+Icon=system-lock-screen
+Terminal=false
+Categories=X-BlackDevin-Sec;Security;

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Privacy & Sovereignty Audit
+Comment=Verify telemetry opt-outs, DNS-over-TLS, mounts, ports, encryption & signing key
+Exec=xfce4-terminal -T 'Black Devin Privacy Audit' -e "bash -lc 'black-devin-ctl privacy-audit; echo; read -r -p \"Press Enter to close...\" _'"
+Icon=security-high
+Terminal=false
+Categories=X-BlackDevin-Sec;Security;

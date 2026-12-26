@@ -47,10 +47,16 @@ mkdir -p \
     "${PKG_ROOT}/etc/skel/.config/Thunar" \
     "${PKG_ROOT}/etc/sysctl.d" \
     "${PKG_ROOT}/etc/environment.d" \
+    "${PKG_ROOT}/etc/logrotate.d" \
+    "${PKG_ROOT}/etc/firefox-esr/policies" \
+    "${PKG_ROOT}/etc/skel/.config/Code/User" \
+    "${PKG_ROOT}/etc/skel/.config/Code - Insiders/User" \
     "${PKG_ROOT}/etc/lightdm" \
     "${PKG_ROOT}/usr/share/backgrounds" \
     "${PKG_ROOT}/etc/nftables.d" \
     "${PKG_ROOT}/etc/systemd/system" \
+    "${PKG_ROOT}/etc/systemd/system/polkit.service.d" \
+    "${PKG_ROOT}/etc/systemd/system/systemd-logind.service.d" \
     "${PKG_ROOT}/etc/systemd/journald.conf.d" \
     "${PKG_ROOT}/etc/systemd/system.conf.d" \
     "${PKG_ROOT}/etc/udev/rules.d" \
@@ -71,10 +77,10 @@ mkdir -p \
 SRC_CHROOT="${REPO_ROOT}/config/includes.chroot"
 
 # Install executables (0755)
-for f in black-devin-ctl black-devin-setup black-devin-panel-status black-devin-oobe black-devin-oobe-session black-devin-center adlab adlab-avd firefox-lab install-black-devin; do
+for f in black-devin-ctl black-devin-setup black-devin-panel-status black-devin-oobe black-devin-oobe-session black-devin-center black-devin-panic adlab adlab-avd firefox-lab install-black-devin; do
     install -m 0755 "${SRC_CHROOT}/usr/local/bin/${f}" "${PKG_ROOT}/usr/local/bin/${f}"
 done
-for f in black-devin-bootloader-config black-devin-postinstall black-devin-oobe-apply black-devin-oobe-handoff-cleanup black-devin-provision; do
+for f in black-devin-bootloader-config black-devin-postinstall black-devin-oobe-apply black-devin-oobe-handoff-cleanup black-devin-provision black-devin-mount-harden; do
     install -m 0755 "${SRC_CHROOT}/usr/local/sbin/${f}" "${PKG_ROOT}/usr/local/sbin/${f}"
 done
 
@@ -117,6 +123,16 @@ install -m 0644 "${SRC_CHROOT}/etc/sysctl.d/99-black-devin-privacy.conf" \
     "${PKG_ROOT}/etc/sysctl.d/99-black-devin-privacy.conf"
 install -m 0644 "${SRC_CHROOT}/etc/environment.d/50-black-devin-toolchains.conf" \
     "${PKG_ROOT}/etc/environment.d/50-black-devin-toolchains.conf"
+install -m 0644 "${SRC_CHROOT}/etc/environment.d/60-black-devin-privacy.conf" \
+    "${PKG_ROOT}/etc/environment.d/60-black-devin-privacy.conf"
+install -m 0644 "${SRC_CHROOT}/etc/logrotate.d/black-devin-sudo-io" \
+    "${PKG_ROOT}/etc/logrotate.d/black-devin-sudo-io"
+install -m 0644 "${SRC_CHROOT}/etc/firefox-esr/policies/policies.json" \
+    "${PKG_ROOT}/etc/firefox-esr/policies/policies.json"
+install -m 0644 "${SRC_CHROOT}/etc/skel/.config/Code/User/settings.json" \
+    "${PKG_ROOT}/etc/skel/.config/Code/User/settings.json"
+install -m 0644 "${SRC_CHROOT}/etc/skel/.config/Code - Insiders/User/settings.json" \
+    "${PKG_ROOT}/etc/skel/.config/Code - Insiders/User/settings.json"
 install -m 0644 "${SRC_CHROOT}/etc/lightdm/slick-greeter.conf" \
     "${PKG_ROOT}/etc/lightdm/slick-greeter.conf"
 install -m 0644 "${SRC_CHROOT}/usr/share/backgrounds/black-devin-login.png" \
@@ -133,6 +149,14 @@ install -m 0644 "${SRC_CHROOT}/etc/systemd/system/black-devin-oobe-cleanup.servi
     "${PKG_ROOT}/etc/systemd/system/black-devin-oobe-cleanup.service"
 install -m 0644 "${SRC_CHROOT}/etc/systemd/system/black-devin-provision.service" \
     "${PKG_ROOT}/etc/systemd/system/black-devin-provision.service"
+install -m 0644 "${SRC_CHROOT}/etc/systemd/system/black-devin-mount-hardening.service" \
+    "${PKG_ROOT}/etc/systemd/system/black-devin-mount-hardening.service"
+install -m 0644 "${SRC_CHROOT}/etc/systemd/system/black-devin-aide-init.service" \
+    "${PKG_ROOT}/etc/systemd/system/black-devin-aide-init.service"
+install -m 0644 "${SRC_CHROOT}/etc/systemd/system/polkit.service.d/10-hidepid.conf" \
+    "${PKG_ROOT}/etc/systemd/system/polkit.service.d/10-hidepid.conf"
+install -m 0644 "${SRC_CHROOT}/etc/systemd/system/systemd-logind.service.d/10-hidepid.conf" \
+    "${PKG_ROOT}/etc/systemd/system/systemd-logind.service.d/10-hidepid.conf"
 install -m 0644 "${SRC_CHROOT}/etc/xdg/xfce4/panel/genmon-6.rc" \
     "${PKG_ROOT}/etc/xdg/xfce4/panel/genmon-6.rc"
 install -m 0644 "${SRC_CHROOT}/etc/sysctl.d/99-adlab-hardening.conf" \
@@ -153,6 +177,8 @@ install -m 0644 "${SRC_CHROOT}/etc/NetworkManager/conf.d/10-privacy-mac.conf" \
     "${PKG_ROOT}/etc/NetworkManager/conf.d/10-privacy-mac.conf"
 install -m 0644 "${SRC_CHROOT}/etc/NetworkManager/conf.d/20-dns-resolved.conf" \
     "${PKG_ROOT}/etc/NetworkManager/conf.d/20-dns-resolved.conf"
+install -m 0644 "${SRC_CHROOT}/etc/NetworkManager/conf.d/30-disable-connectivity-check.conf" \
+    "${PKG_ROOT}/etc/NetworkManager/conf.d/30-disable-connectivity-check.conf"
 install -m 0644 "${SRC_CHROOT}/etc/systemd/resolved.conf.d/10-black-devin-privacy.conf" \
     "${PKG_ROOT}/etc/systemd/resolved.conf.d/10-black-devin-privacy.conf"
 install -m 0644 "${SRC_CHROOT}/etc/audit/rules.d/99-black-devin.rules" \

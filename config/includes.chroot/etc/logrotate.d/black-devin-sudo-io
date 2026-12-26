@@ -1,0 +1,15 @@
+/var/log/sudo.log {
+    weekly
+    rotate 4
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0600 root root
+    postrotate
+        if [ -d /var/log/sudo-io ]; then
+            find /var/log/sudo-io -type f -mtime +14 -delete 2>/dev/null || true
+            find /var/log/sudo-io -type d -empty -delete 2>/dev/null || true
+        fi
+    endscript
+}

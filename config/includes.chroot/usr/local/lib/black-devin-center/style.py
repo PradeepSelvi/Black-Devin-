@@ -129,6 +129,15 @@ window.bd-center-window headerbar button:checked {
     font-weight: 700;
 }
 
+.bd-pill-airgap {
+    background: rgba(239, 68, 68, 0.20);
+    border: 1px solid rgba(239, 68, 68, 0.65);
+    color: #fca5a5;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-weight: 700;
+}
+
 .bd-warn {
     color: #f87171;
     font-weight: 700;

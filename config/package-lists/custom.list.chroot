@@ -72,6 +72,13 @@ macchanger
 gnupg
 bleachbit
 mat2
+minisign
+xclip
+rfkill
+libnotify-bin
+borgbackup
+vorta
+restic
 gocryptfs
 cryfs
 sirikali
@@ -124,6 +131,5 @@ apt-show-versions
 apt-listchanges
 acct
 sysstat
-chkrootkit
 aide
 fail2ban

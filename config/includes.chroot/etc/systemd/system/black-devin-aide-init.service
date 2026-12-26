@@ -1,0 +1,14 @@
+[Unit]
+Description=Black Devin Initial AIDE File Integrity Baseline (installed OS only)
+ConditionPathExists=!/var/lib/aide/aide.db
+ConditionPathExists=!/run/live/medium
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/aideinit -y -f
+Nice=19
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

@@ -54,11 +54,13 @@ jobs:
             config/includes.chroot/usr/local/bin/black-devin-ctl \
             config/includes.chroot/usr/local/bin/black-devin-setup \
             config/includes.chroot/usr/local/bin/black-devin-panel-status \
+            config/includes.chroot/usr/local/bin/black-devin-panic \
             config/includes.chroot/usr/local/bin/adlab \
             config/includes.chroot/usr/local/bin/adlab-avd \
             config/includes.chroot/usr/local/sbin/black-devin-bootloader-config \
             config/includes.chroot/usr/local/sbin/black-devin-postinstall \
             config/includes.chroot/usr/local/sbin/black-devin-provision \
+            config/includes.chroot/usr/local/sbin/black-devin-mount-harden \
             config/includes.chroot/etc/bash_completion.d/black-devin; do
             bash -n "$s"
           done
@@ -85,6 +87,7 @@ jobs:
             config/includes.chroot/usr/local/bin/black-devin-ctl \
             config/includes.chroot/usr/local/bin/black-devin-setup \
             config/includes.chroot/usr/local/bin/black-devin-panel-status \
+            config/includes.chroot/usr/local/bin/black-devin-panic \
             config/includes.chroot/usr/local/bin/adlab \
             config/includes.chroot/usr/local/bin/adlab-avd \
             config/includes.chroot/usr/local/bin/black-devin-oobe-session \
@@ -93,6 +96,7 @@ jobs:
             config/includes.chroot/usr/local/sbin/black-devin-bootloader-config \
             config/includes.chroot/usr/local/sbin/black-devin-postinstall \
             config/includes.chroot/usr/local/sbin/black-devin-provision \
+            config/includes.chroot/usr/local/sbin/black-devin-mount-harden \
             config/includes.chroot/usr/local/sbin/black-devin-oobe-handoff-cleanup \
             config/includes.chroot/lib/live/config/9991-black-devin-groups \
             config/includes.chroot/lib/live/config/9992-black-devin-oobe
@@ -116,6 +120,8 @@ jobs:
           for jf in [
               'config/includes.chroot/etc/firefox-esr/policies/policies.json',
               'config/includes.chroot/etc/skel/.config/fastfetch/config.jsonc',
+              'config/includes.chroot/etc/skel/.config/Code/User/settings.json',
+              'config/includes.chroot/etc/skel/.config/Code - Insiders/User/settings.json',
           ]:
               json.load(open(jf, encoding='utf-8'))
           for xf in [

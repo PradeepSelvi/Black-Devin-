@@ -3,10 +3,12 @@
     "DisableTelemetry": true,
     "DisableFirefoxStudies": true,
     "DisablePocket": true,
-    "DisableFirefoxAccounts": true,
+    "DisableFirefoxAccounts": false,
     "DisableFormHistory": true,
     "OfferToSaveLogins": false,
     "PasswordManagerEnabled": false,
+    "SearchSuggestEnabled": false,
+    "NetworkPrediction": false,
     "OverrideFirstRunPage": "",
     "OverridePostUpdatePage": "",
     "DontCheckDefaultBrowser": true,
@@ -17,6 +19,22 @@
       "Fingerprinting": true
     },
     "HTTPSOnlyMode": "enabled",
+    "Preferences": {
+      "media.peerconnection.ice.default_address_only": {
+        "Value": true,
+        "Status": "default"
+      },
+      "network.cookie.cookieBehavior": {
+        "Value": 5,
+        "Status": "default"
+      }
+    },
+    "ExtensionSettings": {
+      "uBlock0@raymondhill.net": {
+        "installation_mode": "normal_installed",
+        "install_url": "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
+      }
+    },
     "FirefoxHome": {
       "Search": true,
       "TopSites": true,

@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Black Devin Panic Lock & Scrub
+# Drops sudo credentials, clears clipboards, unmounts encrypted user vaults, and locks the screen.
+set -uo pipefail
+
+# 1. Drop cached sudo credentials immediately
+command -v sudo >/dev/null 2>&1 && sudo -K >/dev/null 2>&1 || true
+
+# 2. Clear X11 clipboard & primary selection + clipman history
+if command -v xclip >/dev/null 2>&1 && [[ -n "${DISPLAY:-}" ]]; then
+    xclip -selection clipboard < /dev/null >/dev/null 2>&1 || true
+    xclip -selection primary < /dev/null >/dev/null 2>&1 || true
+fi
+if command -v xfce4-clipman-history >/dev/null 2>&1; then
+    pkill -x xfce4-clipman >/dev/null 2>&1 || true
+fi
+rm -f "${HOME}/.cache/xfce4/clipman/textsrc" 2>/dev/null || true
+
+# 3. Unmount user FUSE / encrypted vaults (gocryptfs, cryfs, encfs, sirikali) under $HOME
+FUSE_UMOUNT=""
+if command -v fusermount3 >/dev/null 2>&1; then
+    FUSE_UMOUNT="fusermount3"
+elif command -v fusermount >/dev/null 2>&1; then
+    FUSE_UMOUNT="fusermount"
+fi
+if [[ -n "${FUSE_UMOUNT}" && -n "${HOME:-}" && -r /proc/mounts ]]; then
+    awk -v h="${HOME}" '$3 ~ /^fuse\.(gocryptfs|cryfs|encfs)$/ && index($2, h) == 1 {print $2}' /proc/mounts \
+        | while IFS= read -r mnt; do
+            "${FUSE_UMOUNT}" -u "${mnt}" >/dev/null 2>&1 || true
+        done
+fi
+
+# 4. Lock the screen immediately
+if command -v xfce4-screensaver-command >/dev/null 2>&1 && [[ -n "${DISPLAY:-}" ]]; then
+    xfce4-screensaver-command -l >/dev/null 2>&1 || true
+elif command -v loginctl >/dev/null 2>&1; then
+    loginctl lock-session >/dev/null 2>&1 || true
+fi
+exit 0

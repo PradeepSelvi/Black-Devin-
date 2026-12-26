@@ -3,6 +3,35 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-26
+
+**Privacy, Sovereignty, Cryptographic Trust & Daily-Driver Essentials Edition (All P0–P2 Hardening Implemented).**
+
+### Added / Hardened (P0 — Zero-Telemetry, Browser/Network Privacy & Cryptographic Signing)
+- **System-wide zero-telemetry env (`etc/environment.d/60-black-devin-privacy.conf`):** `DO_NOT_TRACK=1`, `DOTNET_CLI_TELEMETRY_OPTOUT=1`, `GOTELEMETRY=off`, `GOTOOLCHAIN=local`, `SEMGREP_SEND_METRICS=off`, `TRIVY_DISABLE_TELEMETRY=true`, `NEXT_TELEMETRY_DISABLED=1`, `POWERSHELL_TELEMETRY_OPTOUT=1`, `HOMEBREW_NO_ANALYTICS=1`, `SAM_CLI_TELEMETRY=0`.
+- **VS Code & VS Code Insiders default privacy settings:** Disabled telemetry, experiments, RedHat telemetry, and release notes in `/etc/skel/.config/Code{, - Insiders}/User/settings.json` (user-editable).
+- **NetworkManager privacy:** Disabled DHCP hostname broadcasting (`ipv4/ipv6.dhcp-send-hostname=false`) and periodic connectivity pings (`30-disable-connectivity-check.conf`).
+- **Firefox ESR policy upgrade:** Disabled SearchSuggest & NetworkPrediction, protected WebRTC local IP leakage, enabled Total Cookie Protection (default), allowed user-choice Firefox Accounts, and added user-removable uBlock Origin policy.
+- **Minisign cryptographic release signing:** Added `minisign`, `black-devin-ctl signing-key [status|generate|trust]`, optional `--require-sig` verification in `black-devin-ctl upgrade`, and GitHub Actions signing hook in `release.yml`.
+
+### Added / Hardened (P1 — Zero-MTA, Kernel/DMA/Mount Hardening & Sovereignty Controls)
+- **Zero `exim4` MTA & zero `geoclue-2.0`:** Moved `chkrootkit` (alongside `rkhunter` and `redshift-gtk`) to `--no-install-recommends` in `0100-custom-setup.hook.chroot`.
+- **Boot & DMA hardening:** Added `init_on_free=1 intel_iommu=on amd_iommu=on iommu=pt` (VMware/QEMU-safe) to GRUB & Live cmdline and blacklisted `thunderbolt`.
+- **Safe runtime mount hardening (`black-devin-mount-harden` + `black-devin-mount-hardening.service`):** Remounts `/dev/shm` `nodev,nosuid,noexec`, standalone `/tmp` `nodev,nosuid`, and `/proc` `hidepid=invisible,gid=proc` with `polkitd`/`systemd-logind`/`lightdm`/`bd-oobe` `proc` group drop-ins.
+- **New `black-devin-ctl` sovereignty commands & Control Center buttons:**
+  - `mode airgap` (default-deny IN & OUT + `rfkill block all`)
+  - `vpn-killswitch [status | enable <iface> | disable]`
+  - `usbguard-init` (safe policy generation from connected devices before enabling)
+  - `hardware-privacy [status | cam-off | cam-on | mic-mute | mic-unmute]`
+  - `privacy-audit` (live telemetry, network, mount, `exim4`, encryption, port & signing report)
+  - `black-devin-panic` (`Super+Shift+L` & Control Center button: drop `sudo`, clear clipboard/clipman, unmount FUSE vaults, lock screen)
+
+### Added (P2 — Encrypted User Backups, Integrity Init & Daily-Driver Essentials)
+- **Encrypted `/home` backups:** `borgbackup`, `vorta` (GUI), and `restic` (with Vorta in menu & Control Center).
+- **Daily-driver essentials:** `blueman` (with privacy default `AutoEnable=false` in `/etc/bluetooth/main.conf`), `arandr`, `redshift-gtk` (no geolocation daemon), `xclip`, `rfkill`, `libnotify-bin`.
+- **AIDE baseline & `sudo-io` retention:** `black-devin-aide-init.service` (installed OS only, skipped on Live ISO) and `/etc/logrotate.d/black-devin-sudo-io` (4-week log rotation + 14-day I/O pruning).
+- **New menu launchers:** `bd-privacy-audit.desktop` and `bd-panic-lock.desktop`.
+
 ## [1.9.1] - 2026-12-25
 
 **Setup-Time Root Provisioning & Declarative Upgrade Reconciliation — Fixes All 3 OOBE/Upgrade Software Gaps (Option 2).**

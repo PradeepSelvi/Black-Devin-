@@ -74,7 +74,15 @@ if systemctl list-unit-files apparmor.service >/dev/null 2>&1; then
     systemctl enable apparmor.service || true
 fi
 systemctl enable zramswap.service tlp.service thermald.service fstrim.timer 2>/dev/null || true
-systemctl enable auditd.service systemd-timesyncd.service earlyoom.service black-devin-oobe-cleanup.service black-devin-provision.service 2>/dev/null || true
+systemctl enable auditd.service systemd-timesyncd.service earlyoom.service black-devin-oobe-cleanup.service black-devin-provision.service black-devin-mount-hardening.service black-devin-aide-init.service 2>/dev/null || true
+
+# Create system 'proc' group for /proc hidepid visibility of system auth daemons
+groupadd --system -f proc || true
+for u in polkitd lightdm; do
+    if id "$u" >/dev/null 2>&1; then
+        usermod -aG proc "$u" 2>/dev/null || true
+    fi
+done
 
 # On-demand KVM virtualization (socket activation saves idle RAM & boot time)
 systemctl disable libvirtd.service virtlockd.service virtlogd.service libvirt-guests.service 2>/dev/null || true
@@ -125,7 +133,7 @@ if ! id bd-oobe >/dev/null 2>&1; then
     useradd --system --create-home --home-dir /var/lib/black-devin-oobe \
         --shell /bin/sh --comment "Black Devin First-Boot Setup" bd-oobe
     passwd -l bd-oobe >/dev/null 2>&1 || true
-    usermod -aG netdev,video,audio bd-oobe 2>/dev/null || true
+    usermod -aG netdev,video,audio,proc bd-oobe 2>/dev/null || true
 fi
 
 # Restrict `su` to members of the `sudo` group (Tier 1 admins only)
@@ -260,12 +268,25 @@ for svc in sysstat.service acct.service fail2ban.service; do
     fi
 done
 
-# Install rkhunter without Recommends so default-mta (exim4) is never pulled into the ISO
-if ! dpkg -s rkhunter >/dev/null 2>&1; then
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends rkhunter || true
-fi
+# Install chkrootkit, rkhunter & redshift-gtk without Recommends (zero exim4 MTA or geoclue-2.0!)
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends chkrootkit rkhunter redshift-gtk || true
 if [[ -f /etc/default/rkhunter ]]; then
     sed -i -e 's|^CRON_DAILY_RUN=.*|CRON_DAILY_RUN="no"|' -e 's|^CRON_DB_UPDATE=.*|CRON_DB_UPDATE="no"|' /etc/default/rkhunter
+fi
+
+# Purge exim4 MTA pulled via cron Recommends (zero unintended mail daemon in hardened OS)
+DEBIAN_FRONTEND=noninteractive apt-get purge -y exim4-daemon-light exim4-base exim4-config bsd-mailx 2>/dev/null || true
+DEBIAN_FRONTEND=noninteractive apt-get autoremove -y 2>/dev/null || true
+
+# Keep Bluetooth silent at boot by default (edits bluez-owned /etc/bluetooth/main.conf cleanly post-unpack)
+if [[ -f /etc/bluetooth/main.conf ]]; then
+    if grep -qE '^#?AutoEnable=' /etc/bluetooth/main.conf; then
+        sed -i -r 's|^#?AutoEnable=.*|AutoEnable=false|' /etc/bluetooth/main.conf
+    elif grep -q '^\[Policy\]' /etc/bluetooth/main.conf; then
+        sed -i '/^\[Policy\]/a AutoEnable=false' /etc/bluetooth/main.conf
+    else
+        printf '\n[Policy]\nAutoEnable=false\n' >> /etc/bluetooth/main.conf
+    fi
 fi
 
 # 6. Configure UFW firewall defaults (deny incoming, allow outgoing)
@@ -285,13 +306,15 @@ fi
 # 8. Normalize file permissions on custom configs and executables
 chmod 644 /etc/NetworkManager/conf.d/* 2>/dev/null || true
 chmod 644 /etc/sysctl.d/* 2>/dev/null || true
-chmod 644 /etc/environment.d/* 2>/dev/null || true
+chmod 644 /etc/environment.d/* /etc/bluetooth/main.conf /etc/logrotate.d/black-devin-sudo-io 2>/dev/null || true
 chmod 644 /usr/share/backgrounds/black-devin-*.png 2>/dev/null || true
 chmod 644 /etc/default/earlyoom 2>/dev/null || true
 chmod 644 /etc/udev/rules.d/60-black-devin-iosched.rules 2>/dev/null || true
 chmod 644 /etc/systemd/journald.conf.d/10-black-devin.conf 2>/dev/null || true
 chmod 644 /etc/systemd/system.conf.d/10-black-devin-fast-shutdown.conf 2>/dev/null || true
-chmod 644 /etc/systemd/system/black-devin-oobe-cleanup.service /etc/systemd/system/black-devin-provision.service 2>/dev/null || true
+chmod 644 /etc/systemd/system/black-devin-oobe-cleanup.service /etc/systemd/system/black-devin-provision.service /etc/systemd/system/black-devin-mount-hardening.service /etc/systemd/system/black-devin-aide-init.service 2>/dev/null || true
+chmod 644 /etc/systemd/system/polkit.service.d/10-hidepid.conf /etc/systemd/system/systemd-logind.service.d/10-hidepid.conf 2>/dev/null || true
+chmod 644 /etc/skel/.config/Code/User/settings.json "/etc/skel/.config/Code - Insiders/User/settings.json" 2>/dev/null || true
 chmod 644 /etc/xdg/xfce4/panel/genmon-6.rc /etc/skel/.config/xfce4/panel/genmon-6.rc 2>/dev/null || true
 chmod 644 /etc/modprobe.d/99-black-devin-hardening.conf 2>/dev/null || true
 chmod 644 /etc/security/limits.d/99-black-devin-hardening.conf 2>/dev/null || true

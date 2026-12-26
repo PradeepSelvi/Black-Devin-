@@ -79,7 +79,7 @@ def _run_short(cmd: list[str], timeout: int = 3) -> str:
 
 
 def get_release_info() -> dict[str, str]:
-    info = {"name": "Black Devin", "version": "1.9.1", "base": "Debian 13 (trixie)", "commit": "local"}
+    info = {"name": "Black Devin", "version": "2.0.0", "base": "Debian 13 (trixie)", "commit": "local"}
     if RELEASE_FILE.is_file():
         for raw in RELEASE_FILE.read_text(encoding="utf-8", errors="replace").splitlines():
             if "=" in raw:
@@ -99,7 +99,7 @@ def get_release_info() -> dict[str, str]:
 def get_active_mode() -> str:
     if MODE_FILE.is_file():
         val = MODE_FILE.read_text(encoding="utf-8", errors="replace").strip().lower()
-        if val in {"daily", "lab", "tor"}:
+        if val in {"daily", "lab", "tor", "airgap"}:
             return val
     return "daily"
 

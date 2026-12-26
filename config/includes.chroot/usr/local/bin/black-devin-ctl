@@ -29,11 +29,16 @@ Black Devin Control Plane (black-devin-ctl)
 Usage:
   black-devin-ctl status
   black-devin-ctl doctor
-  black-devin-ctl upgrade [--check | --full]
+  black-devin-ctl upgrade [--check | --full | --require-sig]
   black-devin-ctl sync-tools
   black-devin-ctl profile [status | set-preset <minimal|developer|cyber-pro|full-workstation> | apply]
-  black-devin-ctl grub-password
-  black-devin-ctl mode <daily|lab|tor>
+  black-devin-ctl mode <daily|lab|tor|airgap>
+  black-devin-ctl vpn-killswitch [status | enable <iface> | disable]
+  black-devin-ctl usbguard-init
+  black-devin-ctl hardware-privacy [status | cam-off | cam-on | mic-mute | mic-unmute]
+  black-devin-ctl signing-key [status | generate | trust <pubkey_file>]
+  black-devin-ctl privacy-audit
+  black-devin-ctl panic
   black-devin-ctl mac [status | refresh <iface>]
   black-devin-ctl lab create <name> [--image kali|debian|ubuntu|alpine|<img_ref>] [--isolated]
   black-devin-ctl lab enter <name>
@@ -199,8 +204,8 @@ cmd_status() {
 
 cmd_mode() {
     local target="${1:-}"
-    if [[ "$target" != "daily" && "$target" != "lab" && "$target" != "tor" ]]; then
-        echo "ERROR: Mode must be 'daily', 'lab', or 'tor'." >&2
+    if [[ "$target" != "daily" && "$target" != "lab" && "$target" != "tor" && "$target" != "airgap" ]]; then
+        echo "ERROR: Mode must be 'daily', 'lab', 'tor', or 'airgap'." >&2
         exit 1
     fi
     require_root mode "$target"
@@ -209,6 +214,7 @@ cmd_mode() {
     case "$target" in
         daily)
             echo "==> Switching to 'daily' privacy mode..."
+            command -v rfkill >/dev/null 2>&1 && rfkill unblock all >/dev/null 2>&1 || true
             if command -v ufw >/dev/null 2>&1; then
                 ufw --force delete allow from 10.99.0.0/24 >/dev/null 2>&1 || true
                 ufw --force delete allow from 192.168.122.0/24 >/dev/null 2>&1 || true
@@ -224,6 +230,7 @@ cmd_mode() {
             ;;
         lab)
             echo "==> Switching to 'lab' cyber range mode..."
+            command -v rfkill >/dev/null 2>&1 && rfkill unblock all >/dev/null 2>&1 || true
             if command -v ufw >/dev/null 2>&1; then
                 ufw default deny incoming >/dev/null || true
                 ufw default allow outgoing >/dev/null || true
@@ -236,9 +243,15 @@ cmd_mode() {
             ;;
         tor)
             echo "==> Switching to 'tor' opt-in anonymity mode..."
+            command -v rfkill >/dev/null 2>&1 && rfkill unblock all >/dev/null 2>&1 || true
             if ! systemctl list-unit-files tor.service >/dev/null 2>&1; then
                 echo "ERROR: tor.service is not installed." >&2
                 exit 1
+            fi
+            if command -v ufw >/dev/null 2>&1; then
+                ufw default deny incoming >/dev/null || true
+                ufw default allow outgoing >/dev/null || true
+                ufw --force enable >/dev/null || true
             fi
             systemctl start tor.service
             local ready=0
@@ -256,6 +269,21 @@ cmd_mode() {
                 badge_warn "Tor started; SOCKS port 9050 not listening yet (check: sudo journalctl -u tor)."
             fi
             echo "  Use: torsocks <cmd>   or   proxychains4 <cmd>"
+            ;;
+        airgap)
+            echo "==> Switching to 'airgap' zero-outbound isolation mode..."
+            if command -v ufw >/dev/null 2>&1; then
+                ufw default deny incoming >/dev/null || true
+                ufw default deny outgoing >/dev/null || true
+                ufw --force enable >/dev/null || true
+            fi
+            if systemctl is-active --quiet tor.service 2>/dev/null; then
+                systemctl stop tor.service || true
+            fi
+            command -v rfkill >/dev/null 2>&1 && rfkill block all >/dev/null 2>&1 || true
+            echo "airgap" > "${MODE_FILE}"
+            badge_ok "Mode set to 'airgap' (default-deny IN & OUT, Tor stopped, radios blocked)."
+            echo "  Restore normal networking anytime with: sudo black-devin-ctl mode daily"
             ;;
     esac
 }
@@ -462,7 +490,7 @@ cmd_audit() {
         fi
     done
 
-    for flag in apparmor=1 init_on_alloc=1 slab_nomerge pti=on vsyscall=none randomize_kstack_offset=on; do
+    for flag in apparmor=1 init_on_alloc=1 init_on_free=1 slab_nomerge pti=on vsyscall=none randomize_kstack_offset=on; do
         if [[ " ${cmdline} " == *" ${flag} "* ]]; then
             badge_ok "bootflag ${flag}"
         else
@@ -813,6 +841,7 @@ cmd_sync_tools() {
         readpe vbindiff wxhexeditor extundelete ext4magic \
         wafw00f smbclient ldap-utils hping3 netdiscover rkhunter \
         gocryptfs cryfs sirikali onionshare nyx seahorse pass opensnitch python3-opensnitch-ui \
+        minisign xclip rfkill libnotify-bin borgbackup vorta restic blueman arandr chkrootkit redshift-gtk \
         cppcheck clang-tidy clang-format shfmt python3-mypy python3-flake8 \
         lcov gcovr zzuf apache2-utils mariadb-client mycli buildah zoxide ncdu \
         qemu-system-arm qemu-system-mips qemu-system-misc swtpm swtpm-tools
@@ -912,12 +941,14 @@ PYEOF
 cmd_upgrade() {
     local check_only=0
     local full_sync=0
+    local require_sig="${BLACK_DEVIN_REQUIRE_SIG:-0}"
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --check) check_only=1 ;;
-            --full)  full_sync=1 ;;
+            --check)       check_only=1 ;;
+            --full)        full_sync=1 ;;
+            --require-sig) require_sig=1 ;;
             *)
-                echo "ERROR: Unknown upgrade option '${1}'. Use: black-devin-ctl upgrade [--check | --full]" >&2
+                echo "ERROR: Unknown upgrade option '${1}'. Use: black-devin-ctl upgrade [--check | --full | --require-sig]" >&2
                 exit 1
                 ;;
         esac
@@ -956,6 +987,8 @@ cmd_upgrade() {
     latest_ver="${latest_tag#v}"
     deb_url="$(printf '%s' "${rel_json}" | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name'].endswith('.deb')), ''))")"
     sums_url="$(printf '%s' "${rel_json}" | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name']=='SHA256SUMS'), ''))")"
+    local sig_url
+    sig_url="$(printf '%s' "${rel_json}" | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name']=='SHA256SUMS.minisig'), ''))")"
 
     if [[ -z "${latest_ver}" || -z "${deb_url}" || -z "${sums_url}" ]]; then
         echo "ERROR: Release metadata missing tag, .deb asset, or SHA256SUMS." >&2
@@ -1012,6 +1045,24 @@ cmd_upgrade() {
         exit 1
     }
 
+    local pubkey="/etc/black-devin/release-signing.pub"
+    if [[ -n "${sig_url}" ]]; then
+        curl --retry 3 --connect-timeout 20 -fL "${sig_url}" -o "${tmp_dir}/SHA256SUMS.minisig"
+    fi
+    if [[ -f "${pubkey}" && -f "${tmp_dir}/SHA256SUMS.minisig" ]] && command -v minisign >/dev/null 2>&1; then
+        echo "==> Verifying Minisign cryptographic release signature..."
+        minisign -V -p "${pubkey}" -m "${tmp_dir}/SHA256SUMS" -x "${tmp_dir}/SHA256SUMS.minisig" || {
+            echo "ERROR: Minisign signature verification FAILED! Aborting upgrade." >&2
+            exit 1
+        }
+        badge_ok "Minisign signature verified against ${pubkey}."
+    elif [[ "${require_sig}" == "1" ]]; then
+        echo "ERROR: --require-sig requested, but trusted pubkey (${pubkey}) or SHA256SUMS.minisig is missing." >&2
+        exit 1
+    else
+        badge_warn "No Minisign signature verified (trust pubkey with: sudo black-devin-ctl signing-key trust <key.pub>)."
+    fi
+
     echo "==> Installing ${deb_name}..."
     DEBIAN_FRONTEND=noninteractive apt-get install -y "${tmp_dir}/${deb_name}"
     badge_ok "Upgraded black-devin-base to v$(dpkg-query -W -f='${Version}' black-devin-base)."
@@ -1060,23 +1111,229 @@ EOF
     badge_ok "GRUB password protection enabled (superuser: root)."
 }
 
+cmd_vpn_killswitch() {
+    local sub="${1:-status}"
+    shift || true
+    local ks_file="/var/lib/black-devin/vpn-killswitch"
+    case "${sub}" in
+        status)
+            if [[ -f "${ks_file}" ]]; then
+                badge_ok "VPN kill-switch ACTIVE (interface: $(cat "${ks_file}"))"
+            else
+                badge_warn "VPN kill-switch inactive (enable with: sudo black-devin-ctl vpn-killswitch enable <wg0|tun0>)"
+            fi
+            ;;
+        enable)
+            local iface="${1:-}"
+            if [[ ! "${iface}" =~ ^[a-zA-Z0-9_.-]{2,15}$ ]]; then
+                echo "ERROR: Valid interface required (e.g. wg0 or tun0)." >&2
+                exit 1
+            fi
+            require_root vpn-killswitch enable "${iface}"
+            ufw default deny outgoing >/dev/null
+            ufw allow out on lo comment 'bd-vpn-ks' >/dev/null
+            ufw allow out on "${iface}" comment 'bd-vpn-ks' >/dev/null
+            ufw allow out to 192.168.0.0/16 comment 'bd-vpn-ks-lan' >/dev/null
+            ufw allow out to 10.0.0.0/8 comment 'bd-vpn-ks-lan' >/dev/null
+            ufw --force enable >/dev/null
+            mkdir -p /var/lib/black-devin
+            echo "${iface}" > "${ks_file}"
+            badge_ok "VPN kill-switch enabled (outbound restricted to ${iface}, loopback & local RFC1918 LAN)."
+            ;;
+        disable)
+            require_root vpn-killswitch disable
+            if command -v ufw >/dev/null 2>&1; then
+                local rule_nums
+                rule_nums="$(ufw status numbered 2>/dev/null | awk '/bd-vpn-ks/ {match($0, /\[ *([0-9]+)\]/, a); if (a[1]) print a[1]}' | sort -rn || true)"
+                for n in ${rule_nums}; do
+                    yes | ufw delete "${n}" >/dev/null 2>&1 || true
+                done
+                ufw default allow outgoing >/dev/null
+                ufw --force enable >/dev/null
+            fi
+            rm -f "${ks_file}"
+            badge_ok "VPN kill-switch disabled; normal outbound routing restored."
+            ;;
+        *)
+            echo "ERROR: Use: vpn-killswitch [status | enable <iface> | disable]" >&2
+            exit 1
+            ;;
+    esac
+}
+
+cmd_usbguard_init() {
+    require_root usbguard-init
+    if ! command -v usbguard >/dev/null 2>&1; then
+        echo "ERROR: usbguard is not installed." >&2
+        exit 1
+    fi
+    echo "==> Generating USBGuard allowlist from currently connected USB devices..."
+    local tmp_rules
+    tmp_rules="$(mktemp /tmp/usbguard-rules-XXXXXX)"
+    usbguard generate-policy > "${tmp_rules}" || { rm -f "${tmp_rules}"; echo "ERROR: Failed to generate USBGuard policy." >&2; exit 1; }
+    if [[ ! -s "${tmp_rules}" ]]; then
+        rm -f "${tmp_rules}"
+        echo "ERROR: Generated USBGuard policy is empty! Aborting to prevent locking out USB keyboard/mouse." >&2
+        exit 1
+    fi
+    mkdir -p /etc/usbguard
+    install -m 0600 "${tmp_rules}" /etc/usbguard/rules.conf
+    rm -f "${tmp_rules}"
+    systemctl enable --now usbguard.service
+    badge_ok "USBGuard policy generated (/etc/usbguard/rules.conf) and service enabled safely."
+}
+
+cmd_hardware_privacy() {
+    local sub="${1:-status}"
+    case "${sub}" in
+        status)
+            if lsmod | grep -q '^uvcvideo '; then
+                badge_warn "Webcam driver (uvcvideo): LOADED"
+            else
+                badge_ok "Webcam driver (uvcvideo): unloaded/blocked"
+            fi
+            if command -v pactl >/dev/null 2>&1; then
+                echo "  Mic mute: $(pactl get-source-mute @DEFAULT_SOURCE@ 2>/dev/null || echo unknown)"
+            else
+                echo "  Mic mute: pactl unavailable"
+            fi
+            ;;
+        cam-off)
+            require_root hardware-privacy cam-off
+            modprobe -r uvcvideo 2>/dev/null || true
+            badge_ok "Webcam driver (uvcvideo) unloaded."
+            ;;
+        cam-on)
+            require_root hardware-privacy cam-on
+            modprobe uvcvideo 2>/dev/null || true
+            badge_ok "Webcam driver (uvcvideo) loaded."
+            ;;
+        mic-mute)
+            command -v pactl >/dev/null 2>&1 || { echo "ERROR: pactl not installed." >&2; exit 1; }
+            pactl set-source-mute @DEFAULT_SOURCE@ 1
+            badge_ok "Default microphone muted."
+            ;;
+        mic-unmute)
+            command -v pactl >/dev/null 2>&1 || { echo "ERROR: pactl not installed." >&2; exit 1; }
+            pactl set-source-mute @DEFAULT_SOURCE@ 0
+            badge_ok "Default microphone unmuted."
+            ;;
+        *)
+            echo "ERROR: Use: hardware-privacy [status | cam-off | cam-on | mic-mute | mic-unmute]" >&2
+            exit 1
+            ;;
+    esac
+}
+
+cmd_signing_key() {
+    local sub="${1:-status}"
+    shift || true
+    local pubkey="/etc/black-devin/release-signing.pub"
+    case "${sub}" in
+        status)
+            if [[ -f "${pubkey}" ]]; then
+                badge_ok "Trusted Minisign release key installed: ${pubkey}"
+                cat "${pubkey}"
+            else
+                badge_warn "No Minisign public key trusted at ${pubkey} yet."
+                echo "  Trust one with: sudo black-devin-ctl signing-key trust <release-signing.pub>"
+            fi
+            ;;
+        generate)
+            require_root signing-key generate
+            command -v minisign >/dev/null 2>&1 || { echo "ERROR: minisign is not installed." >&2; exit 1; }
+            mkdir -p /etc/black-devin /root/.minisign
+            chmod 700 /root/.minisign
+            minisign -G -p "${pubkey}" -s /root/.minisign/black-devin-release.key
+            chmod 0644 "${pubkey}"
+            chmod 0600 /root/.minisign/black-devin-release.key
+            badge_ok "Generated keypair. Keep /root/.minisign/black-devin-release.key secret (add to GitHub secret MINISIGN_SECRET_KEY)."
+            ;;
+        trust)
+            local src="${1:-}"
+            [[ -f "${src}" ]] || { echo "ERROR: Public key file not found: '${src}'." >&2; exit 1; }
+            require_root signing-key trust "${src}"
+            mkdir -p /etc/black-devin
+            install -m 0644 "${src}" "${pubkey}"
+            badge_ok "Trusted Minisign public key installed at ${pubkey}."
+            ;;
+        *)
+            echo "ERROR: Use: signing-key [status | generate | trust <pubkey_file>]" >&2
+            exit 1
+            ;;
+    esac
+}
+
+cmd_privacy_audit() {
+    echo -e "${C_CYAN}=== Black Devin Privacy & Sovereignty Audit ===${C_RESET}"
+    echo "-- Telemetry Opt-Outs --"
+    if [[ -f /etc/environment.d/60-black-devin-privacy.conf ]]; then
+        badge_ok "System-wide zero-telemetry env present (60-black-devin-privacy.conf)"
+    else
+        badge_warn "Missing /etc/environment.d/60-black-devin-privacy.conf"
+    fi
+    if [[ -f /etc/skel/.config/Code/User/settings.json ]] && grep -q '"telemetry.telemetryLevel": "off"' /etc/skel/.config/Code/User/settings.json; then
+        badge_ok "VS Code default telemetry disabled in /etc/skel"
+    else
+        badge_warn "VS Code default telemetry opt-out missing in /etc/skel"
+    fi
+
+    echo
+    echo "-- Network & Browser Privacy --"
+    grep -qs 'ipv4.dhcp-send-hostname=false' /etc/NetworkManager/conf.d/10-privacy-mac.conf && badge_ok "NM DHCP hostname leak disabled" || badge_warn "NM DHCP hostname leak NOT disabled"
+    grep -qs 'enabled=false' /etc/NetworkManager/conf.d/30-disable-connectivity-check.conf && badge_ok "NM connectivity pings disabled" || badge_warn "NM connectivity pings NOT disabled"
+    grep -qs 'DNSOverTLS=' /etc/systemd/resolved.conf.d/10-black-devin-privacy.conf && badge_ok "DNS-over-TLS configured ($(grep -m1 '^DNSOverTLS=' /etc/systemd/resolved.conf.d/10-black-devin-privacy.conf))" || badge_warn "DNS-over-TLS drop-in missing"
+    grep -qs 'uBlock0@raymondhill.net' /etc/firefox-esr/policies/policies.json && badge_ok "Firefox ESR hardened (WebRTC/SearchSuggest/uBlock policy)" || badge_warn "Firefox uBlock policy missing"
+    [[ -f /etc/bluetooth/main.conf ]] && grep -qs 'AutoEnable=false' /etc/bluetooth/main.conf && badge_ok "Bluetooth silent at boot (AutoEnable=false)" || badge_warn "Bluetooth AutoEnable policy missing"
+
+    echo
+    echo "-- Mounts, Attack Surface & Signing --"
+    findmnt -no OPTIONS /dev/shm 2>/dev/null | grep -q 'noexec' && badge_ok "/dev/shm mounted noexec" || badge_warn "/dev/shm missing noexec"
+    findmnt -no OPTIONS /proc 2>/dev/null | grep -q 'hidepid=' && badge_ok "/proc mounted with hidepid" || badge_warn "/proc hidepid not active"
+    if command -v dpkg >/dev/null 2>&1 && dpkg -s exim4-base >/dev/null 2>&1; then
+        badge_warn "exim4-base MTA is installed"
+    else
+        badge_ok "Zero exim4 MTA attack surface"
+    fi
+    [[ -f /etc/black-devin/release-signing.pub ]] && badge_ok "Minisign release key trusted" || badge_warn "Minisign release key not trusted yet"
+    systemctl is-active --quiet opensnitch.service 2>/dev/null && badge_ok "OpenSnitch outbound app firewall: active" || badge_warn "OpenSnitch outbound firewall: opt-in/inactive"
+
+    echo
+    echo "-- Disk / Swap Encryption (lsblk) --"
+    lsblk -o NAME,FSTYPE,SIZE,MOUNTPOINT 2>/dev/null | head -n 20 || true
+
+    echo
+    echo "-- Listening Ports (ss -tulnp) --"
+    ss -tulnp 2>/dev/null | head -n 20 || true
+}
+
+cmd_panic() {
+    exec /usr/local/bin/black-devin-panic
+}
+
 shift || true
 case "$ACTION" in
-    status)        cmd_status "$@" ;;
-    doctor)        cmd_doctor "$@" ;;
-    upgrade)       cmd_upgrade "$@" ;;
-    sync-tools)    cmd_sync_tools "$@" ;;
-    profile)       cmd_profile "$@" ;;
-    grub-password) cmd_grub_password "$@" ;;
-    mode)          cmd_mode "$@" ;;
-    mac)          cmd_mac "$@" ;;
-    lab)          cmd_lab "$@" ;;
-    net)          cmd_net "$@" ;;
-    audit)        cmd_audit "$@" ;;
-    snapshot)     cmd_snapshot "$@" ;;
-    auth)         cmd_auth "$@" ;;
-    user)         cmd_user "$@" ;;
-    oobe)         cmd_oobe "$@" ;;
+    status)           cmd_status "$@" ;;
+    doctor)           cmd_doctor "$@" ;;
+    upgrade)          cmd_upgrade "$@" ;;
+    sync-tools)       cmd_sync_tools "$@" ;;
+    profile)          cmd_profile "$@" ;;
+    grub-password)    cmd_grub_password "$@" ;;
+    mode)             cmd_mode "$@" ;;
+    vpn-killswitch)   cmd_vpn_killswitch "$@" ;;
+    usbguard-init)    cmd_usbguard_init "$@" ;;
+    hardware-privacy) cmd_hardware_privacy "$@" ;;
+    signing-key)      cmd_signing_key "$@" ;;
+    privacy-audit)    cmd_privacy_audit "$@" ;;
+    panic)            cmd_panic "$@" ;;
+    mac)              cmd_mac "$@" ;;
+    lab)              cmd_lab "$@" ;;
+    net)              cmd_net "$@" ;;
+    audit)            cmd_audit "$@" ;;
+    snapshot)         cmd_snapshot "$@" ;;
+    auth)             cmd_auth "$@" ;;
+    user)             cmd_user "$@" ;;
+    oobe)             cmd_oobe "$@" ;;
     -h|--help|help)
         usage ;;
     *)
