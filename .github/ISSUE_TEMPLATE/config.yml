@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a Security Vulnerability (Private)
+    url: https://github.com/PradeepSelvi/Black-Devin-/security/advisories/new
+    about: Please report security issues privately — do not open public issues for vulnerabilities.
+  - name: Architecture Reference
+    url: https://github.com/PradeepSelvi/Black-Devin-/blob/main/docs/ARCHITECTURE.md
+    about: 3-plane isolation, First-Boot OOBE lifecycle, provisioning, and supply-chain design.
+  - name: CLI & Operator Reference
+    url: https://github.com/PradeepSelvi/Black-Devin-/blob/main/docs/CLI_REFERENCE.md
+    about: Complete guide to black-devin-ctl, black-devin-setup, adlab, and shortcuts.

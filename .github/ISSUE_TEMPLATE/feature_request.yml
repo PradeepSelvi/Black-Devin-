@@ -1,5 +1,5 @@
 name: Feature Request
-description: Propose a new tool, profile module, hardening rule, or UX improvement
+description: Propose a new tool, profile module, privacy/hardening rule, or UX improvement
 title: "[Feature]: "
 labels: [ "enhancement" ]
 body:
@@ -8,18 +8,32 @@ body:
     attributes:
       label: Target Area
       options:
+        - "Privacy, Telemetry & Sovereignty"
         - "Core OS & Hardening"
-        - "Dev Profile"
-        - "Cyber Lab Profile"
+        - "Dev, QA Testing & Emulation"
+        - "Cybersecurity, OSINT & DFIR"
+        - "Office & Reporting Utilities"
+        - "OOBE, Control Center GUI & Provisioner"
         - "black-devin-ctl / black-devin-setup"
         - "Installer / Bootloader / Branding"
-        - "Build Pipeline / CI"
+        - "Build Pipeline / CI / Docs"
+    validations:
+      required: true
+  - type: dropdown
+    id: delivery
+    attributes:
+      label: Preferred Delivery Target
+      options:
+        - "Pre-installed in base ISO (Debian 13 trixie package)"
+        - "On-demand module in black-devin-setup"
+        - "CLI / Control Center feature (black-devin-base.deb)"
+        - "Not sure yet"
     validations:
       required: true
   - type: textarea
     id: summary
     attributes:
       label: Proposal
-      description: Describe the feature, why it matters, and whether it belongs in the base ISO or `black-devin-setup`.
+      description: Describe the feature, why it matters, and any Debian 13 (trixie) package name or upstream release link.
     validations:
       required: true

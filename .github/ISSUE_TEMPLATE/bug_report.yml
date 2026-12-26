@@ -1,12 +1,19 @@
 name: Bug Report
-description: Report a build failure, boot issue, installer problem, or security bug
+description: Report a build failure, boot issue, installer problem, or desktop/CLI bug
 title: "[Bug]: "
 labels: [ "bug" ]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting an issue with **Black Devin**. Please include as much detail as possible so we can reproduce it.
+        Thanks for reporting an issue with **Black Devin**. Please include details from `black-devin-ctl doctor` or `build.log` so we can reproduce it.
+  - type: input
+    id: version
+    attributes:
+      label: Black Devin Version
+      placeholder: "e.g. v2.0.0"
+    validations:
+      required: true
   - type: dropdown
     id: profile
     attributes:
@@ -27,21 +34,22 @@ body:
         - "UEFI (hardware)"
         - "UEFI Secure Boot (hardware)"
         - "Legacy BIOS (hardware)"
+        - "VMware / VirtualBox"
         - "QEMU (test-iso.sh)"
         - "Calamares Installed System"
-        - "Build host (WSL / Linux)"
+        - "Build host (WSL2 / Linux)"
     validations:
       required: true
   - type: textarea
     id: description
     attributes:
       label: What happened?
-      description: Clear description of the bug and expected behavior.
+      description: Clear description of the bug, steps to reproduce, and expected behavior.
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
       label: Relevant Logs / Output
-      description: Paste relevant lines from `build.log`, `black-devin-ctl status`, or serial boot logs.
+      description: Paste relevant output from `black-devin-ctl doctor`, `black-devin-ctl privacy-audit`, `/var/log/black-devin-provision.log`, or `build.log`.
       render: shell

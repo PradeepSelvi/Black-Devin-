@@ -4,30 +4,41 @@ Thank you for contributing to **Black Devin**!
 
 ## Development Standards
 
-- **Unix LF Line Endings:** Every text, script, and config file must use LF (`\n`). `.gitattributes` enforces this automatically; verify on Windows/WSL before committing.
-- **Keep Base ISO Lean:** Add core tools to `config/package-lists/custom.list.chroot`, profile-specific tools to `config/profiles/{dev,cyber}.list`, and heavy IDEs/SDKs/wordlists to `config/includes.chroot/usr/local/bin/black-devin-setup`.
-- **Single Source of Truth:** When adding or editing files owned by `black-devin-base`, update `scripts/build-deb.sh` and `packages/black-devin-base/DEBIAN/conffiles` accordingly.
+- **Unix LF Line Endings:** Every text, script, YAML, JSON, XML, and Markdown file must use LF (`\n`). `.gitattributes` enforces this automatically; verify before committing and remove any `__pycache__` directories.
+- **Keep Base ISO Lean & Modular:** Put core packages in `config/package-lists/custom.list.chroot`, domain packs in their dedicated `.list.chroot` files (`dev-languages`, `dev-testing`, `office-docs`, `dfir-osint`, `lab-runtime`, `reverse-engineering`, `security-observability`, `ides-desktop`), profile tools in `config/profiles/{dev,cyber}.list`, and heavy optional suites in `config/includes.chroot/usr/local/bin/black-devin-setup`.
+- **Zero Unwanted Daemons:** Packages whose `Recommends:` pull in MTAs (`exim4`) or geolocation services (`geoclue-2.0`) must be installed with `--no-install-recommends` inside `config/hooks/normal/0100-custom-setup.hook.chroot` (and heavy/opt-in services disabled at boot).
+- **Supply-Chain Pinning:** Pin upstream archives downloaded during ISO builds inside `config/toolchains.lock` with exact 64-hex SHA256 checksums.
+- **No Distro-Owned File Collisions in `black-devin-base`:** Never package files owned by upstream Debian packages (such as `/etc/calamares/modules/welcome.conf` or `/etc/bluetooth/main.conf`) inside `scripts/build-deb.sh`. Edit them idempotently in chroot hooks instead.
+- **Never Commit Large Binaries:** Never commit `*.iso`, `*.sha256`, `*.sbom.cdx.json`, `*.packages.txt`, `*.qcow2`, `*.deb`, or `build.log`.
 
 ## Running Local Validation
 
-Before opening a pull request, run the same checks as CI:
+Before opening a pull request, run the same checks enforced by `.github/workflows/ci.yml`:
 
 ```bash
-# Shell syntax & lint
-bash -n build.sh configure.sh test-iso.sh scripts/build-deb.sh \
-  config/hooks/normal/0100-custom-setup.hook.chroot \
-  config/includes.chroot/usr/local/bin/black-devin-ctl \
-  config/includes.chroot/usr/local/bin/black-devin-setup \
+# 1. Shell syntax & lint
+bash -n build.sh configure.sh test-iso.sh scripts/build-deb.sh config/toolchains.lock \
+  config/hooks/normal/*.hook.chroot \
+  config/includes.chroot/usr/local/bin/{black-devin-ctl,black-devin-setup,black-devin-panel-status,black-devin-panic,adlab,adlab-avd} \
+  config/includes.chroot/usr/local/sbin/{black-devin-bootloader-config,black-devin-postinstall,black-devin-provision,black-devin-mount-harden} \
   config/includes.chroot/etc/bash_completion.d/black-devin
-sh -n config/includes.chroot/usr/local/bin/install-black-devin \
-  config/includes.chroot/usr/local/bin/firefox-lab \
-  config/includes.chroot/lib/live/config/9991-black-devin-groups
-shellcheck -S error build.sh configure.sh test-iso.sh scripts/build-deb.sh
 
-# Build & inspect .deb package
-bash ./scripts/build-deb.sh dist
-dpkg-deb --info dist/black-devin-base_*.deb
-dpkg-deb --contents dist/black-devin-base_*.deb
+shellcheck -S error build.sh configure.sh test-iso.sh scripts/build-deb.sh config/toolchains.lock \
+  config/hooks/normal/*.hook.chroot \
+  config/includes.chroot/usr/local/bin/{black-devin-ctl,black-devin-setup,black-devin-panel-status,black-devin-panic,adlab,adlab-avd,black-devin-oobe-session,install-black-devin,firefox-lab} \
+  config/includes.chroot/usr/local/sbin/{black-devin-bootloader-config,black-devin-postinstall,black-devin-provision,black-devin-mount-harden,black-devin-oobe-handoff-cleanup}
+
+# 2. Python syntax & headless GUI self-tests
+PYTHONPATH=config/includes.chroot/usr/local/lib/black-devin-oobe \
+  python3 config/includes.chroot/usr/local/bin/black-devin-oobe --check
+PYTHONPATH=config/includes.chroot/usr/local/lib/black-devin-center \
+  python3 config/includes.chroot/usr/local/bin/black-devin-center --check
+python3 config/includes.chroot/usr/local/sbin/black-devin-oobe-apply --self-test
+
+# 3. Build & inspect black-devin-base .deb
+bash ./scripts/build-deb.sh /tmp/bd-deb-check
+dpkg-deb --info /tmp/bd-deb-check/black-devin-base_*.deb
+rm -rf /tmp/bd-deb-check
 ```
 
 ## Full ISO Testing (Linux / WSL2)
@@ -35,14 +46,11 @@ dpkg-deb --contents dist/black-devin-base_*.deb
 ```bash
 sudo ./build.sh
 sudo ./test-iso.sh smoke
+sudo ./test-iso.sh smoke-gui
 ```
 
-For interactive installer testing on a virtual disk:
+Both `smoke` and `smoke-gui` must pass with **zero `[FAILED]` systemd units**.
 
-```bash
-sudo ./test-iso.sh uefi --disk ./test-install.qcow2
-```
+## Code of Conduct
 
-## Commit Guidelines
-
-Use clear, concise commit messages describing *what* changed and *why*. Never commit `*.iso`, `*.sha256`, `*.sbom.cdx.json`, `*.packages.txt`, `*.qcow2`, `*.deb`, or `build.log`.
+Participation in this project is governed by our [Code of Conduct](CODE_OF_CONDUCT.md).

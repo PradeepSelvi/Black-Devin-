@@ -1,11 +1,15 @@
 # Black Devin
 
 [![CI](https://github.com/PradeepSelvi/Black-Devin-/actions/workflows/ci.yml/badge.svg)](https://github.com/PradeepSelvi/Black-Devin-/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/badge/Release-v2.0.0-0ea5e9?logo=github)](https://github.com/PradeepSelvi/Black-Devin-/releases/tag/v2.0.0)
 [![Debian 13](https://img.shields.io/badge/Debian-13%20(trixie)-A81D33?logo=debian&logoColor=white)](https://www.debian.org/)
 [![Linux 6.12 LTS](https://img.shields.io/badge/Kernel-6.12%20LTS-FCC624?logo=linux&logoColor=black)](https://kernel.org/)
+[![SBOM](https://img.shields.io/badge/SBOM-CycloneDX%201.5%20%E2%80%A2%203%2C207%20pkgs-16a34a)](SECURITY.md#verifying-build-artifacts)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0e7490.svg)](LICENSE)
 
-**Black Devin** is a reproducible, privacy-hardened **Debian 13 (`trixie`)** hybrid BIOS + UEFI Live & Installable OS built for **software development** and **cybersecurity labs** — engineered with Debian `live-build`, zero Snap, offline-capable Calamares 3.3 installation, modular profiles, and a unified CLI control plane.
+**Black Devin** is a reproducible, privacy-hardened, user-sovereign **Debian 13 (`trixie`, `amd64`)** hybrid BIOS + UEFI Live & Installable OS built for **software engineering**, **QA testing**, **reverse engineering**, **OSINT/DFIR**, and **daily-driver productivity** — engineered with Debian `live-build`, zero Snap, zero telemetry defaults, zero `exim4` MTA, zero `geoclue-2.0`, offline-capable Calamares 3.3 installation, and a unified control plane.
+
+**[Architecture](docs/ARCHITECTURE.md)** • **[CLI Reference](docs/CLI_REFERENCE.md)** • **[Security Policy](SECURITY.md)** • **[Contributing](CONTRIBUTING.md)** • **[Changelog](CHANGELOG.md)**
 
 ---
 
@@ -13,27 +17,39 @@
 
 ```mermaid
 flowchart LR
-    A["configure.sh<br/>(PROFILE / DESKTOP / DIST)"] --> B["scripts/build-deb.sh<br/>(black-devin-base.deb)"]
-    A --> C["live-build<br/>(Debian 13 trixie)"]
-    B --> C
-    C --> D["Hybrid BIOS + UEFI ISO<br/>(Syslinux + GRUB + Plymouth)"]
-    C --> E["Release Artifacts<br/>(SHA256 + CycloneDX SBOM + Manifest + GPG)"]
-    D --> F["test-iso.sh<br/>(QEMU SeaBIOS / OVMF / Secure Boot / Serial)"]
+    T["config/toolchains.lock<br/>(11 SHA256-locked upstreams)"] --> B["build.sh<br/>(ext4 staging + cache/)"]
+    A["configure.sh<br/>(PROFILE / DESKTOP / DIST)"] --> B
+    D["scripts/build-deb.sh<br/>(black-devin-base_*.deb)"] --> B
+    B --> L["live-build<br/>(Debian 13 trixie)"]
+    L --> I["Hybrid BIOS + UEFI ISO<br/>(Syslinux + GRUB + Plymouth)"]
+    L --> S["Supply Chain Artifacts<br/>(SHA256 + Minisign + CycloneDX 1.5 SBOM)"]
+    I --> Q["test-iso.sh<br/>(QEMU smoke + smoke-gui)"]
 ```
 
 ---
 
-## Highlights
+## Key Capabilities (`v2.0.0`)
 
-- **Modern Base OS:** Debian 13 (`trixie`, `amd64`), **Linux 6.12 LTS**, **XFCE 4.20**, **PipeWire 1.4**, **Calamares 3.3**, `fastfetch`, `7zip`, and targeted x86 GPU/Wi-Fi/audio firmware + Intel/AMD CPU microcode.
-- **Full Dev, QA Testing, RE & Kali-Class Security Pro Stack (`v1.8.0`):** Pre-bundles VS Code, VS Code Insiders, `.NET 8`, Java 21 & 25, C/C++, Python, Node.js/npm, Rust & Go, **`gh`, `lazygit`, `meld`, `sqlitebrowser`, `flameshot`, `evince`, `mpv`, `openocd`/`picocom`**, **QA & Dev Ergonomics (`afl++`, `pytest-cov`/`xdist`/`hypothesis`, `schemathesis`, `ruff`, `pre-commit`, `bats`, `hyperfine`, `wrk`, `siege`, `iperf3`, `stress-ng`, `just`, `mkcert`, `yq`, `pgcli`)**, **DFIR & Network Auditing (`testssl.sh`, `termshark`, `tcpflow`, `scapy`, `dnsrecon`, `fierce`, `volatility3`, `dc3dd`, `testdisk`, `clamav`, `suricata`, `usbguard`)**, **Android SDK CLI + isolated KVM AVD/Frida lab**, **Ghidra 12.2 (JDK 25)**, JADX, Apktool, GEF, `radare2`, **Offline CyberChef `11.7.0`**, **`mitmproxy`/`mitmweb`**, `semgrep`/`bandit`/`gitleaks`/`trivy`/`locust`/`frida-tools`, plus on-demand `playwright`/`bruno`/`k6`/`k8s`.
-- **Furious Glassmorphic UI, Control Center & Kali-Style Menu (`v1.8.0`):** Frosted `slick-greeter` login screen, `Orchis-Dark-Compact` + `Papirus-Dark` + `breeze_cursors`, `Inter 10` + `JetBrains Mono 10`, `picom` compositor, translucent top bar with live `[DAILY]/[LAB]/[TOR]` pill & low-disk alert (`≥90%`), **GTK4 `black-devin-center` Control Center GUI**, **`black-devin-ctl upgrade`** in-place SHA256-verified upgrader, **8 numbered Kali-style Whisker Menu categories (`01`–`08`, incl. `08 - Software Testing & QA`)** with **55** custom tool launchers, floating glass dock, **Rofi Spotlight** (`Super + Space`), Windows-11 snap shortcuts, VM guest display tools, and **Starship** prompt.
-- **Pre-Desktop First-Boot OOBE Kiosk (`black-devin-oobe`):** Just like Windows 11 OOBE and Ubuntu OEM (`gnome-initial-setup --mode=new-user`), fresh boots (both Live ISO and installed disk) launch directly into an **isolated fullscreen 9-step setup wizard** under a hidden system account (`bd-oobe`, zero default Debian `user` desktop behind it) covering Live/Install choice, language/keyboard/timezone, live Wi-Fi + MAC/DNS-over-TLS privacy, storage/ZRAM/Timeshift, `daily|lab|tor` firewall mode, **mandatory personal account & hostname creation** (RBAC tier + `pwquality`), theme/dock/shell, and optional dev/cyber toolchains — then removes the default live `user`, permanently locks `bd-oobe`, and transitions straight into your personalized desktop.
-- **Enterprise 4-Tier Authentication:** **Tier 1 (`bd-admin`/`sudo`)**, scoped **Tier 2 (`bd-operator`)**, **Tier 3 (`bd-standard`, `pam_wheel` blocks `su`)**, Windows-UAC-style non-cached Polkit prompts, `sudo` `timestamp_timeout=5` + full I/O logging, `pam_faillock` brute-force lockout (5 tries / 15m), `libpam-pwquality` (`minlen=12, minclass=3`), `libpam-tmpdir`, `umask 027`, `YESCRYPT`, and one-command **TOTP** & **FIDO2/YubiKey** MFA enrollment.
-- **Offline-Capable Installer (`v1.6.3`):** Branded Calamares 3.3 (**32 GiB minimum disk / 2 GiB RAM guard**, `${ROOT}` expansion, sanitized `TMPDIR=/tmp` against `libpam-tmpdir`, suppressed `needrestart`/`debconf` in chroot, BIOS `grub-pc` preseed, and safe `try_remove` cleanup) with a bundled 14-`.deb` offline APT pool (`/var/lib/black-devin-calamares-pool`) for BIOS, UEFI, Secure Boot (`shim-signed`), and LUKS installs, plus Btrfs `@` / `@home` (`compress=zstd:1`) subvolumes for **Timeshift** snapshots.
-- **Privacy & Kernel Hardening (`v1.6.4`):** AppArmor + extra profiles, default-deny UFW, `systemd-resolved` DNS-over-TLS (`opportunistic`, Quad9 fallback, no LLMNR/mDNS), NetworkManager MAC randomization, IPv6 privacy extensions, hardened `sysctl` (incl. `log_martians=1`), `auditd`, `acct`, `sysstat`, `fail2ban`, `chkrootkit`, `aide`, `debsums`, `apt-listchanges`, `apt-show-versions`, authorized-use banners, hardened `login.defs` aging/rounds, sandboxed custom systemd units, `black-devin-ctl doctor` & `grub-password`, auto-proxy **Firefox Cyber Lab**, **Ghidra 12.2 on OpenJDK 25**, Firefox ESR privacy policies, `avahi-daemon` & `tor` disabled at boot, and live-only passwordless `sudo`.
-- **Reliability & Process Optimization (`v1.6.0`):** `systemd-timesyncd` automatic NTP clock sync, `earlyoom` desktop freeze protection, ZRAM-tuned VM sysctls (`swappiness=100`, `page-cluster=0`, `sched_autogroup_enabled=1`), NVMe/SSD/HDD udev I/O schedulers, bounded `journald`, fast systemd start/stop timeouts, on-demand KVM socket activation, trimmed boot services, `tlp`, `thermald`, `smartmontools`, `nvme-cli`, `unattended-upgrades`, and `needrestart`.
-- **Supply Chain & Packaging:** Versioned `black-devin-base_*.deb` package (with `conffiles`), `/etc/black-devin-release`, package manifest, **CycloneDX 1.5 JSON SBOM**, portable SHA256 checksums, and optional GPG detached signatures.
+- **Complete Dev, QA Testing, RE, Office & DFIR Workstation (~`6.0 GiB` ISO, `3,207` SBOM components):**
+  - **Languages & IDEs:** VS Code, VS Code Insiders, `.NET 8`, Java 21 & 25, C/C++ (`gcc`, `clang`, `clangd`, `cmake`, `ninja`, `lldb`, `valgrind`), Python 3, Node.js/npm, Rust (`/opt/rust`), Go `1.27.5`, `neovim`, `gh`, `lazygit`, `meld`, `sqlitebrowser`, `pgcli`, `mycli`, `mariadb-client`, `postgresql-client`, `redis-tools`, `buildah`, `openocd`/`picocom`, `adb`/`fastboot`.
+  - **QA Testing & Static Analysis:** `afl++`, `bats`, `pytest-cov`/`xdist`/`hypothesis`, `schemathesis`, `locust`, `hyperfine`, `wrk`, `siege`, `iperf3`, `stress-ng`, `pre-commit`, `just`, `mkcert`, `yq`, `ruff`, `cppcheck`, `clang-tidy`, `clang-format`, `shfmt`, `mypy`, `flake8`, `lcov`, `gcovr`, `zzuf`, `ab`, `zoxide`, `ncdu`.
+  - **Reverse Engineering, OSINT & Deep DFIR:** **Ghidra 12.2 (JDK 25)**, JADX, Apktool, `radare2`, `gdb-multiarch` + GEF, `frida-tools`, `binwalk`, `checksec`, `yara`, **Offline CyberChef `11.7.0`**, **`mitmproxy`/`mitmweb`**, `gitleaks`, `trivy`, `semgrep`, `bandit`, `testssl.sh`, `termshark`, `tcpflow`, `scapy`, `sherlock`, `sublist3r`, `recon-ng`, `dnsrecon`, `fierce`, `mediainfo`, `ewf-tools`, `afflib-tools`, `guymager`, `scalpel`, `hashdeep`, `ssdeep`, `reglookup`, `libhivex-bin`, `chntpw`, `pff-tools`, `pst-utils`, `dislocker`, `readpe`, `vbindiff`, `wxhexeditor`, `extundelete`, `ext4magic`, `volatility3`, `dc3dd`, `gddrescue`, `testdisk`, `wafw00f`, `smbclient`, `ldap-utils`, `hping3`, `netdiscover`, `clamav`, `suricata`, `usbguard`, `chkrootkit`, `rkhunter`.
+  - **Office & Reporting:** LibreOffice (`writer`, `calc`, `impress`, `gtk3`), `pdfarranger`, `qpdf`, `poppler-utils`, `xournalpp`, `cherrytree`, `pandoc`, `tesseract-ocr`, `ocrmypdf`, `graphviz`.
+  - **Multi-Arch Emulation & Labs:** `qemu-kvm`, `libvirt`, `virt-manager`, `qemu-system-arm`, `qemu-system-mips`, `qemu-system-misc`, `swtpm`/`swtpm-tools` (Windows 11 / vTPM 2.0), `podman`, `distrobox`, and isolated **Android AVD + Frida (`adlab-avd`)**.
+- **Furious Glassmorphic Desktop & Control Center:**
+  - Centered `1920x1080` `slick-greeter` login screen, `Orchis-Dark-Compact` + `Papirus-Dark` + `breeze_cursors`, `Inter` + `JetBrains Mono`, `picom`, floating dock, **Rofi Spotlight** (`Super + Space`), Windows-11 snap shortcuts, Starship prompt, and **VMware/SPICE/QEMU guest tools**.
+  - Dark-glass GTK4/Libadwaita **`black-devin-center` Control Center GUI** (`Overview`, `Security`, `Dev & Labs`, `Auth & RBAC`, `Modules`).
+  - **10 Kali-style Whisker Menu categories (`01`–`10`)** with **72** custom `bd-*.desktop` launchers + Thunar right-click **`mat2` Metadata Sanitizer** and **ExifTool** actions.
+- **Daily-Driver Essentials:** `blueman` (privacy default `AutoEnable=false`), `arandr`, `redshift-gtk` (no geolocation daemon), `flameshot`, `evince`, `ristretto`, `mpv`, `xarchiver`, `xclip`, `rfkill`, `libnotify-bin`, and encrypted `/home` backups (`borgbackup`, `vorta`, `restic`).
+- **Pre-Desktop First-Boot OOBE & Declarative Provisioning:**
+  - Isolated fullscreen 9-step setup wizard (`bd-oobe`) creates your personal owner account, removes default live `user` & passwordless `sudo`, locks `bd-oobe`, and transitions straight to your personalized desktop.
+  - **22 synced `black-devin-setup` modules** + **5 role presets** (`minimal`, `developer`, `cyber-pro`, `full-workstation`, `custom`) persisted in `/var/lib/black-devin/software-profile.json`.
+  - Background root provisioner (`black-devin-provision.service`) installs selected apps with **zero password prompts**; anything skipped/offline/failed catches up automatically on **`sudo black-devin-ctl upgrade --full`**.
+- **P0–P2 Privacy, Security & User Sovereignty:**
+  - **Zero telemetry defaults:** `DO_NOT_TRACK=1`, `DOTNET_CLI_TELEMETRY_OPTOUT=1`, `GOTELEMETRY=off`, `GOTOOLCHAIN=local`, `SEMGREP_SEND_METRICS=off`, `TRIVY_DISABLE_TELEMETRY=true`, `NEXT_TELEMETRY_DISABLED=1`, plus user-editable VS Code / Insiders telemetry-off `settings.json`.
+  - **Network & browser privacy:** MAC randomization, DHCP hostname leak blocked, NM connectivity pings disabled, DNS-over-TLS (`systemd-resolved`), hardened Firefox ESR (`SearchSuggest`/WebRTC/Total Cookie Protection/uBlock Origin), `avahi`/`tor`/`opensnitch`/`usbguard`/`clamav`/`suricata` off by default.
+  - **Kernel, DMA, mount & MTA hardening:** `init_on_alloc=1 init_on_free=1 intel_iommu=on amd_iommu=on iommu=pt slab_nomerge pti=on vsyscall=none randomize_kstack_offset=on`, `thunderbolt` & FireWire blacklists, `/dev/shm` `noexec,nosuid,nodev`, `/proc` `hidepid=invisible,gid=proc` (`polkitd`/`logind`/`lightdm`/`bd-oobe` drop-ins), **zero `exim4` MTA**, **zero `geoclue-2.0`**, AIDE baseline (installed OS), and `sudo-io` logrotate retention.
+  - **Sovereignty controls:** `mode airgap`, `vpn-killswitch`, safe `usbguard-init`, `hardware-privacy` (cam/mic), `privacy-audit`, **`black-devin-panic` (`Super + Shift + L`)**, 4-tier RBAC + TOTP/FIDO2 MFA, and **Minisign cryptographic release signing**.
 
 ---
 
@@ -41,134 +57,80 @@ flowchart LR
 
 | Profile | Included Stack | Use Case |
 | --- | --- | --- |
-| `core` | Hardened XFCE 4.20 desktop, privacy/DNS/firewall, `zram`, `tlp`, `timeshift`, `flatpak`, offline Calamares | Lean everyday privacy workstation |
-| `dev` | `core` + rootless **Podman/Distrobox**, **QEMU/KVM/libvirt/virt-manager**, `cmake`/`ninja`/`gdb`/`valgrind`/`linux-perf`, DB clients, `neovim`/`zsh`/`fzf`/`bat`/`eza`/`btop`/`git-delta`/`httpie`/`direnv` | Software & systems engineering |
-| `cyber` | `core` + non-root **Wireshark/tshark**, `masscan`/`socat`/`proxychains4`, `sqlmap`/`gobuster`/`ffuf`/`sslscan`/`whatweb`/`hydra`/`john`/`aircrack-ng`, `gdb-multiarch`/`binwalk`/`checksec`/`pwntools`, `yara`/`sleuthkit`/`exiftool`/`lynis`/`auditd`, `keepassxc`/`age`, **Firefox Cyber Lab** proxy profile | Penetration testing, RE & forensics labs |
-| `full` *(default)* | `core` + `dev` + `cyber` (**~2.12 GiB ISO**) | Complete Dev & Cybersecurity Lab OS |
+| `core` | Hardened XFCE 4.20 desktop, privacy/DNS/firewall, backups, daily-driver apps, offline Calamares | Lean privacy workstation |
+| `dev` | `core` + Podman/Distrobox, QEMU/KVM/libvirt, compilers, build/profiling tools, DB clients, modern CLI | Software & systems engineering |
+| `cyber` | `core` + Wireshark/tshark, recon/web/credential auditing, RE/binary analysis, forensics, `lynis`/`auditd`, `firefox-lab` | Authorized security & DFIR labs |
+| `full` *(default)* | `core` + `dev` + `cyber` + Office + OSINT/DFIR + QA Testing + Multi-Arch QEMU (**~`6.0 GiB` ISO**) | Complete all-in-one workstation |
+| `DESKTOP=cli` | Headless minimal CLI build (with chosen `PROFILE`) | Servers, CI runners & sandboxes |
 
 ---
 
-## Prerequisites & Build (Linux or Ubuntu WSL2)
+## Quick Start
 
-Install build dependencies once:
+### In-Place Upgrade (Existing Installed VMs)
+
+Upgrade from `v1.8+` without reinstalling or losing `/home` files:
+
+```bash
+sudo black-devin-ctl upgrade --full          # Base .deb + core APT/venv packs + pending profile modules + Flatpak
+black-devin-ctl privacy-audit                # Verify P0-P2 privacy, telemetry, mounts & signing key
+```
+
+### Build the ISO (Linux or Ubuntu WSL2)
 
 ```bash
 sudo apt-get update && sudo apt-get install -y \
   live-build debootstrap xorriso squashfs-tools isolinux \
   syslinux-utils grub-efi-amd64-bin grub-pc-bin dosfstools \
-  mtools rsync dpkg qemu-system-x86 qemu-utils ovmf
-```
+  mtools rsync dpkg qemu-system-x86 qemu-utils ovmf shellcheck
 
-Build the ISO:
-
-```bash
 sudo ./build.sh                       # Default: Debian 13 (trixie), PROFILE=full, XFCE
 sudo ./build.sh --purge               # Full clean rebuild including APT/debootstrap cache
-sudo PROFILE=dev ./build.sh           # Dev-only image
-sudo PROFILE=cyber ./build.sh         # Cyber Lab-only image
-sudo DESKTOP=cli PROFILE=core ./build.sh  # Minimal headless CLI image
-sudo GPG_KEY_ID=<KEY> ./build.sh      # Also emit detached GPG signature (.sha256.asc)
+sudo PROFILE=dev ./build.sh           # Dev-only ISO
+sudo DESKTOP=cli PROFILE=core ./build.sh
 ```
 
-`build.sh` automatically stages builds on native ext4 (`/var/tmp/black-devin-build`) when invoked from `/mnt/*`, normalizes NTFS permissions, builds `black-devin-base_*.deb` into `config/packages.chroot/`, preserves APT cache between rebuilds (auto-purging if `DEBIAN_DIST` changes), verifies the portable SHA256 checksum, and exports:
-- `live-image-amd64.hybrid.iso`
-- `live-image-amd64.hybrid.iso.sha256`
-- `live-image-amd64.hybrid.iso.packages.txt`
-- `live-image-amd64.hybrid.iso.sbom.cdx.json` (CycloneDX 1.5)
-- `live-image-amd64.hybrid.iso.sha256.asc` (when `GPG_KEY_ID` is set)
+`build.sh` automatically stages builds on native ext4 (`/var/tmp/black-devin-build`) when run from `/mnt/*`, caches & SHA256-verifies all 12 upstream toolchain archives in `cache/black-devin-toolchains/`, builds `black-devin-base_*.deb`, and exports the ISO, `.sha256`, `.packages.txt`, and CycloneDX 1.5 `.sbom.cdx.json`.
 
----
-
-## Testing with QEMU (`test-iso.sh`)
+### Automated QEMU Verification (`test-iso.sh`)
 
 ```bash
-sudo ./test-iso.sh smoke                          # 8-check BIOS + UEFI + Secure Boot + GRUB + serial boot
-sudo ./test-iso.sh smoke-gui                      # Headless graphical.target + LightDM/OOBE kiosk check
-sudo ./test-iso.sh bios                           # Interactive Legacy BIOS (SeaBIOS)
-sudo ./test-iso.sh uefi --disk ./install.qcow2    # Interactive UEFI + 20G virtual disk for Calamares tests
-sudo ./test-iso.sh secureboot                     # Verify UEFI Secure Boot (OVMF MS keys + shim-signed)
+sudo ./test-iso.sh smoke                          # 8 checks: BIOS, UEFI, Secure Boot, GRUB cmdline, serial boot, 0 failed units
+sudo ./test-iso.sh smoke-gui                      # 4 checks: graphical.target, LightDM/OOBE kiosk, 0 failed units
+sudo ./test-iso.sh uefi --disk ./install.qcow2    # Interactive UEFI + virtual disk for Calamares tests
+sudo ./test-iso.sh secureboot                     # Interactive UEFI Secure Boot (OVMF MS keys)
 ```
 
 ---
 
-## Control Plane (`black-devin-ctl`) & On-Demand Setup (`black-devin-setup`)
+## Control Plane Quickstart
+
+See **[docs/CLI_REFERENCE.md](docs/CLI_REFERENCE.md)** for the full command handbook.
 
 ```bash
-# System & security status dashboard
-black-devin-ctl status
-
-# Switch operational firewall/network mode
-sudo black-devin-ctl mode daily      # Strict firewall, lab subnets closed, Tor stopped
-sudo black-devin-ctl mode lab        # External deny, lab subnets (10.99.0.0/24, 192.168.122.0/24) allowed
-sudo black-devin-ctl mode tor        # Start opt-in Tor SOCKS5 proxy (127.0.0.1:9050)
-
-# Disposable Podman / Distrobox lab containers
-black-devin-ctl lab create triage --image alpine --isolated   # Air-gapped (--network=none)
-black-devin-ctl lab create kali --image kali                  # Distrobox Kali container
-black-devin-ctl lab enter triage
-black-devin-ctl lab list
-black-devin-ctl lab destroy triage [--purge]
-
-# On-demand air-gapped KVM cyber range network (10.99.0.0/24, no internet forward)
-sudo black-devin-ctl net start|stop|status
-
-# MAC randomization, security audit & Timeshift snapshots
-sudo black-devin-ctl mac refresh wlan0
-sudo black-devin-ctl audit
-sudo black-devin-ctl snapshot create "pre-upgrade"
-
-# 4-Tier Auth, RBAC users & MFA (TOTP / FIDO2 hardware key)
-black-devin-ctl auth status
-sudo black-devin-ctl auth unlock alice
-sudo black-devin-ctl auth enable-totp alice
-sudo black-devin-ctl auth enable-fido2 alice
-black-devin-ctl user list
-sudo black-devin-ctl user create alice --tier operator
-
-# Dual Firefox ESR profiles
-firefox-esr   # Hardened daily browsing (default-esr)
-firefox-lab   # Isolated AppSec proxy profile (127.0.0.1:8080)
-
-# Launch / reset the First-Boot OOBE setup wizard anytime
-black-devin-ctl oobe
-black-devin-ctl oobe --reset
-
-# Unified defensive dev/SAST/SCA & air-gapped lab CLI (adlab) + isolated Android AVD/Frida lab
-adlab status
-adlab init-net && adlab demo-up
-adlab test ./my-project
-adlab capture 30
-adlab android status|init|start|frida-setup
-
-# Install heavy optional toolchains on demand
-black-devin-setup list
-sudo black-devin-setup flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists
+black-devin-ctl status                                   # System & security dashboard
+black-devin-ctl doctor                                   # Disk, failed units, nftables & toolchains
+black-devin-ctl privacy-audit                            # Telemetry, leaks, mounts, ports & signing audit
+sudo black-devin-ctl mode <daily|lab|tor|airgap>         # Firewall / anonymity / zero-outbound switch
+sudo black-devin-ctl vpn-killswitch enable wg0           # Outbound kill-switch bound to VPN interface
+sudo black-devin-ctl usbguard-init                       # Safe USB allowlist from connected devices
+sudo black-devin-ctl profile set-preset full-workstation # Set declarative software preset
+sudo black-devin-ctl profile apply                       # Install pending optional modules
+black-devin-ctl panic                                    # Drop sudo, scrub clipboard, unmount vaults & lock
 ```
 
 ---
 
-## USB Persistence Setup
-
-Both BIOS and UEFI boot menus include **`Boot Black Devin (amd64 persistent USB)`** (`persistence` kernel parameter). To enable persistence on a USB drive written with the ISO:
-
-1. Create an `ext4` partition on the remaining free USB space with label `persistence`.
-2. Mount it and write `/ union` to `persistence.conf`:
-   ```bash
-   sudo mkfs.ext4 -L persistence /dev/sdX3
-   sudo mount /dev/sdX3 /mnt
-   echo "/ union" | sudo tee /mnt/persistence.conf
-   sudo umount /mnt
-   ```
-3. Boot the USB and select **persistent USB**.
-
----
-
-## Verifying Artifacts
+## Verifying Releases & Artifacts
 
 ```bash
+# Verify ISO checksum
 sha256sum -c live-image-amd64.hybrid.iso.sha256
-# Optional, if signed with GPG_KEY_ID:
-gpg --verify live-image-amd64.hybrid.iso.sha256.asc live-image-amd64.hybrid.iso.sha256
+
+# Optional Minisign cryptographic verification on black-devin-base releases
+minisign -V -p /etc/black-devin/release-signing.pub -m SHA256SUMS -x SHA256SUMS.minisig
+# Or enforce strictly during upgrade:
+sudo black-devin-ctl upgrade --full --require-sig
 ```
 
 ---
@@ -177,23 +139,28 @@ gpg --verify live-image-amd64.hybrid.iso.sha256.asc live-image-amd64.hybrid.iso.
 
 ```text
 .
-├── .github/                  # CI workflow, issue forms & PR template
+├── .github/                  # CI, Release + Minisign signing, Dependabot, CODEOWNERS, templates
+├── docs/
+│   ├── ARCHITECTURE.md       # 3-plane isolation, OOBE lifecycle, supply chain & hook order
+│   └── CLI_REFERENCE.md      # Full operator handbook & keyboard shortcuts
 ├── config/
 │   ├── bootloaders/          # Branded GRUB (UEFI) & Syslinux (BIOS) menus + splashes
-│   ├── hooks/normal/         # Chroot customization & offline Calamares pool hook
+│   ├── hooks/normal/         # Chroot hooks (0100..0330)
 │   ├── includes.chroot/      # Rootfs overlays (XFCE, Plymouth, Calamares, CLIs, hardening)
-│   ├── package-lists/        # Core package list (custom.list.chroot)
-│   ├── preseed/              # Non-root Wireshark debconf preseed
-│   └── profiles/             # Modular dev.list & cyber.list
-├── packages/black-devin-base/# Debian package control & conffiles metadata
+│   ├── package-lists/        # 9 modular Debian 13 package lists
+│   ├── preseed/              # Non-interactive debconf preseeds
+│   ├── profiles/             # Modular dev.list & cyber.list
+│   └── toolchains.lock       # 11 SHA256-pinned upstream toolchain archives
+├── packages/black-devin-base/# Debian package metadata & conffiles
 ├── scripts/build-deb.sh      # Builds versioned black-devin-base_*.deb
-├── build.sh                  # Reproducible build wrapper + SBOM/manifest/GPG export
-├── configure.sh              # live-build configuration + PROFILE/DESKTOP/DIST toggles
-├── test-iso.sh               # QEMU BIOS / UEFI / Secure Boot / headless smoke tester
-├── VERSION                   # Semantic release version (1.6.0)
-├── CHANGELOG.md              # Release notes
-├── CONTRIBUTING.md           # Contributor & validation guide
-├── SECURITY.md               # Security architecture & disclosure policy
+├── build.sh                  # Reproducible build wrapper + cache + SBOM/manifest export
+├── configure.sh              # live-build config & PROFILE/DESKTOP/DIST toggles
+├── test-iso.sh               # QEMU BIOS / UEFI / Secure Boot / smoke & smoke-gui tester
+├── VERSION                   # Semantic release version (2.0.0)
+├── CHANGELOG.md              # Release history
+├── CODE_OF_CONDUCT.md        # Contributor Covenant v2.1
+├── CONTRIBUTING.md           # Standards & local CI validation guide
+├── SECURITY.md               # Security architecture & private disclosure policy
 └── LICENSE                   # MIT License
 ```
 
