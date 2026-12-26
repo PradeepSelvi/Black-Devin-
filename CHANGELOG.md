@@ -3,6 +3,19 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-26
+
+**Developer & Mainstream Adoption Pack — Auto-Rollback Snapshots, GUI App Store, `uv` + `mise`, Opt-In Local AI / NVIDIA / Gaming, Quick Repair & Visual Showcase.**
+
+### Added
+- **SHA256-locked `uv 0.14.0` & `mise v2026.12.19` (`config/toolchains.lock` — `13` pins):** Installed system-wide into `/usr/local/bin/{uv,uvx,mise}` via `0300-languages-rust-go.hook.chroot` with `bd-uv-mise.desktop`.
+- **Automatic pre-upgrade Timeshift snapshots (`black-devin-pre-upgrade-snapshot` + `80-black-devin-timeshift-autosnap`):** Safely snapshots configured Timeshift hosts before `apt` upgrades and `black-devin-ctl upgrade` (debounced 30m, silently skipped on Live ISOs or unconfigured Timeshift).
+- **GUI App Store, PipeWire Bluetooth Audio, Media Codecs & Opt-In Printing (`ides-desktop.list.chroot`):** Added `gnome-software`, `gnome-software-plugin-flatpak` (autostart removed for lean RAM), `libspa-0.2-bluetooth`, `ffmpeg`, `gstreamer1.0-libav`, `gstreamer1.0-plugins-good`, `cups`, and `system-config-printer` (`cups.*` disabled at boot).
+- **Isolated Web-App Builder (`black-devin-webapp` + `bd-webapp-builder.desktop`):** Turns websites into lightweight cookie-isolated Firefox ESR desktop apps (zero Electron bloat).
+- **3 New Opt-In `black-devin-setup` Modules (`25` total, synced across OOBE & Control Center):** `local-ai` (Ollama, disabled at boot), `nvidia` (Debian 13 `non-free` driver + CUDA/Vulkan), and `gaming` (Flathub Steam + ProtonUp-Qt).
+- **Laptop Ergonomics & Quick Repair:** Added `black-devin-ctl battery-cap [status|set <60|80|100>]`, `black-devin-ctl repair [network|audio|disk|printing-on|printing-off]`, and a **Quick Repair & Daily Tools** card inside Control Center Overview.
+- **Visual Showcase:** Real screenshots added to `docs/screenshots/` and embedded in `README.md`.
+
 ## [2.0.0] - 2026-12-26
 
 **Privacy, Sovereignty, Cryptographic Trust & Daily-Driver Essentials Edition (All P0–P2 Hardening Implemented).**

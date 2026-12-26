@@ -4,7 +4,7 @@
 # and continues cleanly through remaining modules if any single module fails.
 set -uo pipefail
 
-TARGETS_LIST=(flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists playwright bruno k6 k8s osint-pro dfir-pro tor-browser wine dbeaver creative)
+TARGETS_LIST=(flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists playwright bruno k6 k8s osint-pro dfir-pro tor-browser wine dbeaver creative local-ai nvidia gaming)
 
 INVOKE_USER="${SUDO_USER:-${USER:-root}}"
 INVOKE_HOME="$(getent passwd "$INVOKE_USER" 2>/dev/null | cut -d: -f6 || echo "${HOME:-/root}")"
@@ -41,6 +41,9 @@ is_installed() {
         wine)       command -v wine >/dev/null 2>&1 ;;
         dbeaver)    command -v dbeaver-ce >/dev/null 2>&1 || dpkg -s dbeaver-ce >/dev/null 2>&1 ;;
         creative)   command -v gimp >/dev/null 2>&1 && command -v inkscape >/dev/null 2>&1 && dpkg -s libreoffice-draw >/dev/null 2>&1 ;;
+        local-ai)   command -v ollama >/dev/null 2>&1 ;;
+        nvidia)     command -v nvidia-smi >/dev/null 2>&1 ;;
+        gaming)     command -v flatpak >/dev/null 2>&1 && flatpak list --app 2>/dev/null | grep -q com.valvesoftware.Steam ;;
         *)          return 1 ;;
     esac
 }
@@ -69,6 +72,9 @@ describe() {
         wine)       echo "Wine Windows compatibility layer (wine, wine64)" ;;
         dbeaver)    echo "DBeaver Community universal database IDE (.deb)" ;;
         creative)   echo "Creative & diagram suite (GIMP, Inkscape, LibreOffice Draw)" ;;
+        local-ai)   echo "Private offline LLM engine (Ollama, disabled at boot)" ;;
+        nvidia)     echo "NVIDIA proprietary driver & CUDA/Vulkan runtime (Debian non-free)" ;;
+        gaming)     echo "Steam + ProtonUp-Qt via Flathub (zero host multiarch bloat)" ;;
     esac
 }
 
@@ -394,6 +400,30 @@ install_creative() {
     echo "==> Creative suite ready (GIMP, Inkscape, LibreOffice Draw)."
 }
 
+install_local_ai() {
+    apt_update_once || return 1
+    DEBIAN_FRONTEND=noninteractive apt-get install -y curl || return 1
+    curl --retry 3 -fsSL https://ollama.com/install.sh | sh || return 1
+    systemctl disable ollama.service >/dev/null 2>&1 || true
+    echo "==> Ollama installed (opt-in privacy default: disabled at boot)."
+    echo "    Start anytime: sudo systemctl start ollama && ollama run qwen2.5-coder:7b"
+}
+
+install_nvidia() {
+    if [[ -f /etc/apt/sources.list ]] && ! grep -qE '^deb .* trixie.*\bnon-free(\s|$)' /etc/apt/sources.list; then
+        sed -i -E 's/^(deb(-src)?\s+\S+\s+trixie\S*\s+main.*non-free-firmware)/\1 non-free/' /etc/apt/sources.list
+    fi
+    apt-get update && APT_UPDATED=1
+    DEBIAN_FRONTEND=noninteractive apt-get install -y nvidia-driver firmware-misc-nonfree
+    echo "==> NVIDIA driver installed (reboot required to activate)."
+}
+
+install_gaming() {
+    install_flathub || return 1
+    flatpak install -y flathub com.valvesoftware.Steam net.davidotek.pupgui2
+    echo "==> Steam + ProtonUp-Qt installed via Flathub."
+}
+
 record_desired_module() {
     local mod="$1"
     python3 - "${mod}" "${INVOKE_USER}" <<'PYEOF' || true
@@ -463,6 +493,9 @@ for target in "$@"; do
         wine)       install_wine || rc=$? ;;
         dbeaver)    install_dbeaver || rc=$? ;;
         creative)   install_creative || rc=$? ;;
+        local-ai)   install_local_ai || rc=$? ;;
+        nvidia)     install_nvidia || rc=$? ;;
+        gaming)     install_gaming || rc=$? ;;
         *)
             echo "ERROR: Unknown setup module '${target}'." >&2
             rc=1 ;;

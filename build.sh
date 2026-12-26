@@ -208,6 +208,8 @@ if [[ -f "${LOCK_FILE}" ]]; then
     fetch_verified_toolchain "${RADARE2_FILE}" "${RADARE2_URL}" "${RADARE2_SHA256}"
     fetch_verified_toolchain "${GEF_FILE}" "${GEF_URL}" "${GEF_SHA256}"
     fetch_verified_toolchain "${CYBERCHEF_FILE}" "${CYBERCHEF_URL}" "${CYBERCHEF_SHA256}"
+    fetch_verified_toolchain "${UV_FILE}" "${UV_URL}" "${UV_SHA256}"
+    fetch_verified_toolchain "${MISE_FILE}" "${MISE_URL}" "${MISE_SHA256}"
 fi
 
 # Build versioned black-devin-base .deb package into config/packages.chroot/

@@ -11,3 +11,11 @@ mpv
 xarchiver
 blueman
 arandr
+gnome-software
+gnome-software-plugin-flatpak
+libspa-0.2-bluetooth
+ffmpeg
+gstreamer1.0-libav
+gstreamer1.0-plugins-good
+cups
+system-config-printer

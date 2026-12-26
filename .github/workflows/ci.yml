@@ -55,12 +55,14 @@ jobs:
             config/includes.chroot/usr/local/bin/black-devin-setup \
             config/includes.chroot/usr/local/bin/black-devin-panel-status \
             config/includes.chroot/usr/local/bin/black-devin-panic \
+            config/includes.chroot/usr/local/bin/black-devin-webapp \
             config/includes.chroot/usr/local/bin/adlab \
             config/includes.chroot/usr/local/bin/adlab-avd \
             config/includes.chroot/usr/local/sbin/black-devin-bootloader-config \
             config/includes.chroot/usr/local/sbin/black-devin-postinstall \
             config/includes.chroot/usr/local/sbin/black-devin-provision \
             config/includes.chroot/usr/local/sbin/black-devin-mount-harden \
+            config/includes.chroot/usr/local/sbin/black-devin-pre-upgrade-snapshot \
             config/includes.chroot/etc/bash_completion.d/black-devin; do
             bash -n "$s"
           done
@@ -88,6 +90,7 @@ jobs:
             config/includes.chroot/usr/local/bin/black-devin-setup \
             config/includes.chroot/usr/local/bin/black-devin-panel-status \
             config/includes.chroot/usr/local/bin/black-devin-panic \
+            config/includes.chroot/usr/local/bin/black-devin-webapp \
             config/includes.chroot/usr/local/bin/adlab \
             config/includes.chroot/usr/local/bin/adlab-avd \
             config/includes.chroot/usr/local/bin/black-devin-oobe-session \
@@ -97,6 +100,7 @@ jobs:
             config/includes.chroot/usr/local/sbin/black-devin-postinstall \
             config/includes.chroot/usr/local/sbin/black-devin-provision \
             config/includes.chroot/usr/local/sbin/black-devin-mount-harden \
+            config/includes.chroot/usr/local/sbin/black-devin-pre-upgrade-snapshot \
             config/includes.chroot/usr/local/sbin/black-devin-oobe-handoff-cleanup \
             config/includes.chroot/lib/live/config/9991-black-devin-groups \
             config/includes.chroot/lib/live/config/9992-black-devin-oobe
@@ -107,7 +111,7 @@ jobs:
           import re
           text = open('config/toolchains.lock', encoding='utf-8').read()
           shas = re.findall(r'^([A-Z0-9_]+_SHA256)="([^"]+)"$', text, flags=re.MULTILINE)
-          assert len(shas) == 11, f"Expected 11 SHA256 pins, got {len(shas)}"
+          assert len(shas) == 13, f"Expected 13 SHA256 pins, got {len(shas)}"
           for key, val in shas:
               assert re.fullmatch(r'[0-9a-f]{64}', val), f"Invalid SHA256 for {key}: {val}"
           print(f"OK: {len(shas)} SHA256 toolchain pins validated.")

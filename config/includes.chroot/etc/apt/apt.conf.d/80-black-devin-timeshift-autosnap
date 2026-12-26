@@ -1,0 +1,1 @@
+DPkg::Pre-Invoke { "if [ -x /usr/local/sbin/black-devin-pre-upgrade-snapshot ]; then /usr/local/sbin/black-devin-pre-upgrade-snapshot || true; fi"; };

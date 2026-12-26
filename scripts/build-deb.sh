@@ -46,6 +46,7 @@ mkdir -p \
     "${PKG_ROOT}/etc/xdg/autostart" \
     "${PKG_ROOT}/etc/skel/.config/Thunar" \
     "${PKG_ROOT}/etc/sysctl.d" \
+    "${PKG_ROOT}/etc/apt/apt.conf.d" \
     "${PKG_ROOT}/etc/environment.d" \
     "${PKG_ROOT}/etc/logrotate.d" \
     "${PKG_ROOT}/etc/firefox-esr/policies" \
@@ -77,10 +78,10 @@ mkdir -p \
 SRC_CHROOT="${REPO_ROOT}/config/includes.chroot"
 
 # Install executables (0755)
-for f in black-devin-ctl black-devin-setup black-devin-panel-status black-devin-oobe black-devin-oobe-session black-devin-center black-devin-panic adlab adlab-avd firefox-lab install-black-devin; do
+for f in black-devin-ctl black-devin-setup black-devin-panel-status black-devin-oobe black-devin-oobe-session black-devin-center black-devin-panic black-devin-webapp adlab adlab-avd firefox-lab install-black-devin; do
     install -m 0755 "${SRC_CHROOT}/usr/local/bin/${f}" "${PKG_ROOT}/usr/local/bin/${f}"
 done
-for f in black-devin-bootloader-config black-devin-postinstall black-devin-oobe-apply black-devin-oobe-handoff-cleanup black-devin-provision black-devin-mount-harden; do
+for f in black-devin-bootloader-config black-devin-postinstall black-devin-oobe-apply black-devin-oobe-handoff-cleanup black-devin-provision black-devin-mount-harden black-devin-pre-upgrade-snapshot; do
     install -m 0755 "${SRC_CHROOT}/usr/local/sbin/${f}" "${PKG_ROOT}/usr/local/sbin/${f}"
 done
 
@@ -125,6 +126,8 @@ install -m 0644 "${SRC_CHROOT}/etc/environment.d/50-black-devin-toolchains.conf"
     "${PKG_ROOT}/etc/environment.d/50-black-devin-toolchains.conf"
 install -m 0644 "${SRC_CHROOT}/etc/environment.d/60-black-devin-privacy.conf" \
     "${PKG_ROOT}/etc/environment.d/60-black-devin-privacy.conf"
+install -m 0644 "${SRC_CHROOT}/etc/apt/apt.conf.d/80-black-devin-timeshift-autosnap" \
+    "${PKG_ROOT}/etc/apt/apt.conf.d/80-black-devin-timeshift-autosnap"
 install -m 0644 "${SRC_CHROOT}/etc/logrotate.d/black-devin-sudo-io" \
     "${PKG_ROOT}/etc/logrotate.d/black-devin-sudo-io"
 install -m 0644 "${SRC_CHROOT}/etc/firefox-esr/policies/policies.json" \

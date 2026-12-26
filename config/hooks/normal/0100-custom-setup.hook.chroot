@@ -211,8 +211,8 @@ done
 # - tor stays installed for opt-in use via `sudo systemctl start tor` / torsocks
 systemctl disable avahi-daemon.service avahi-daemon.socket 2>/dev/null || true
 systemctl disable tor.service tor@default.service 2>/dev/null || true
-systemctl disable clamav-daemon.service clamav-daemon.socket clamav-freshclam.service clamav-freshclam-once.service clamav-freshclam-once.timer suricata.service usbguard.service usbguard-dbus.service arpwatch.service opensnitch.service opensnitchd.service 2>/dev/null || true
-rm -f /etc/systemd/system/dbus-org.usbguard.service /etc/xdg/autostart/opensnitch_ui.desktop
+systemctl disable clamav-daemon.service clamav-daemon.socket clamav-freshclam.service clamav-freshclam-once.service clamav-freshclam-once.timer suricata.service usbguard.service usbguard-dbus.service arpwatch.service opensnitch.service opensnitchd.service cups.service cups.socket cups-browsed.service 2>/dev/null || true
+rm -f /etc/systemd/system/dbus-org.usbguard.service /etc/xdg/autostart/opensnitch_ui.desktop /etc/xdg/autostart/org.gnome.Software.desktop
 
 # 5b. Lynis hardening: password aging/hashing, shell umask, UFW log_martians, legal banners & audit daemons
 if [[ -f /etc/login.defs ]]; then
@@ -306,7 +306,7 @@ fi
 # 8. Normalize file permissions on custom configs and executables
 chmod 644 /etc/NetworkManager/conf.d/* 2>/dev/null || true
 chmod 644 /etc/sysctl.d/* 2>/dev/null || true
-chmod 644 /etc/environment.d/* /etc/bluetooth/main.conf /etc/logrotate.d/black-devin-sudo-io 2>/dev/null || true
+chmod 644 /etc/environment.d/* /etc/bluetooth/main.conf /etc/logrotate.d/black-devin-sudo-io /etc/apt/apt.conf.d/80-black-devin-timeshift-autosnap /etc/tlp.d/* 2>/dev/null || true
 chmod 644 /usr/share/backgrounds/black-devin-*.png 2>/dev/null || true
 chmod 644 /etc/default/earlyoom 2>/dev/null || true
 chmod 644 /etc/udev/rules.d/60-black-devin-iosched.rules 2>/dev/null || true

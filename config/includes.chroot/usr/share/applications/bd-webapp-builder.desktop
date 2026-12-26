@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Web App Builder
+Comment=Turn any website into an isolated Firefox ESR desktop app (no Electron bloat)
+Exec=xfce4-terminal -T 'Black Devin Web App Builder' -e "bash -lc 'black-devin-webapp list; echo; read -r -p \"App name (blank to exit): \" N; [ -z \"\$N\" ] && exit 0; read -r -p \"URL (https://...): \" U; black-devin-webapp create \"\$N\" \"\$U\"; echo; read -r -p \"Press Enter to close...\" _'"
+Icon=applications-internet
+Terminal=false
+Categories=X-BlackDevin-Office;Network;

@@ -9,11 +9,21 @@ _black_devin_ctl() {
     }
 
     if [[ "$cword" -eq 1 ]]; then
-        COMPREPLY=( $(compgen -W "status doctor upgrade sync-tools profile grub-password mode vpn-killswitch usbguard-init hardware-privacy signing-key privacy-audit panic mac lab net audit snapshot auth user oobe --help" -- "$cur") )
+        COMPREPLY=( $(compgen -W "status doctor upgrade sync-tools profile grub-password mode vpn-killswitch usbguard-init hardware-privacy signing-key privacy-audit panic battery-cap repair mac lab net audit snapshot auth user oobe --help" -- "$cur") )
         return 0
     fi
 
     case "${COMP_WORDS[1]}" in
+        battery-cap)
+            if [[ "$cword" -eq 2 ]]; then
+                COMPREPLY=( $(compgen -W "status set" -- "$cur") )
+            elif [[ "${COMP_WORDS[2]}" == "set" && "$cword" -eq 3 ]]; then
+                COMPREPLY=( $(compgen -W "60 80 100" -- "$cur") )
+            fi
+            ;;
+        repair)
+            [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "network audio disk printing-on printing-off" -- "$cur") )
+            ;;
         vpn-killswitch)
             [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "status enable disable" -- "$cur") )
             ;;
@@ -81,7 +91,7 @@ complete -F _black_devin_ctl black-devin-ctl
 
 _black_devin_setup() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
-    COMPREPLY=( $(compgen -W "list flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists playwright bruno k6 k8s osint-pro dfir-pro tor-browser wine dbeaver creative --help" -- "$cur") )
+    COMPREPLY=( $(compgen -W "list flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists playwright bruno k6 k8s osint-pro dfir-pro tor-browser wine dbeaver creative local-ai nvidia gaming --help" -- "$cur") )
 }
 complete -F _black_devin_setup black-devin-setup
 

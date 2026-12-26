@@ -194,6 +194,24 @@ SETUP_MODULES_META: list[dict[str, str]] = [
         "category": "Privacy, Compatibility & Creative",
         "description": "GIMP, Inkscape & LibreOffice Draw",
     },
+    {
+        "id": "local-ai",
+        "title": "Local AI (Ollama)",
+        "category": "AI, GPU & Gaming (Opt-In)",
+        "description": "Private offline LLM engine (disabled at boot by default)",
+    },
+    {
+        "id": "nvidia",
+        "title": "NVIDIA Driver & CUDA",
+        "category": "AI, GPU & Gaming (Opt-In)",
+        "description": "Proprietary NVIDIA driver + Vulkan/CUDA runtime (Debian non-free)",
+    },
+    {
+        "id": "gaming",
+        "title": "Steam & ProtonUp-Qt",
+        "category": "AI, GPU & Gaming (Opt-In)",
+        "description": "Flathub Steam + Proton compatibility manager",
+    },
 ]
 
 SOFTWARE_PRESETS: list[dict[str, Any]] = [
@@ -925,6 +943,15 @@ def _is_module_installed(mod_id: str) -> bool:
             and _which("inkscape") is not None
             and pathlib.Path("/usr/share/applications/libreoffice-draw.desktop").is_file()
         )
+    if mod_id == "local-ai":
+        return _which("ollama") is not None
+    if mod_id == "nvidia":
+        return _which("nvidia-smi") is not None
+    if mod_id == "gaming":
+        if not _which("flatpak"):
+            return False
+        rc, out, _ = _run_cmd(["flatpak", "list", "--app"], timeout=4)
+        return rc == 0 and "com.valvesoftware.Steam" in out
     return False
 
 

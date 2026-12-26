@@ -55,6 +55,9 @@ SETUP_MODULES: list[tuple[str, str, str]] = [
     ("wine", "Wine Compatibility", "Run & inspect Windows binaries (wine, wine64)"),
     ("dbeaver", "DBeaver Community", "Universal GUI database IDE (.deb)"),
     ("creative", "Creative & Diagrams", "GIMP, Inkscape & LibreOffice Draw"),
+    ("local-ai", "Local AI (Ollama)", "Private offline LLM engine (disabled at boot)"),
+    ("nvidia", "NVIDIA Driver & CUDA", "Proprietary NVIDIA driver + Vulkan/CUDA runtime"),
+    ("gaming", "Steam & ProtonUp-Qt", "Flathub Steam + Proton compatibility manager"),
 ]
 
 
@@ -79,7 +82,7 @@ def _run_short(cmd: list[str], timeout: int = 3) -> str:
 
 
 def get_release_info() -> dict[str, str]:
-    info = {"name": "Black Devin", "version": "2.0.0", "base": "Debian 13 (trixie)", "commit": "local"}
+    info = {"name": "Black Devin", "version": "2.1.0", "base": "Debian 13 (trixie)", "commit": "local"}
     if RELEASE_FILE.is_file():
         for raw in RELEASE_FILE.read_text(encoding="utf-8", errors="replace").splitlines():
             if "=" in raw:
@@ -213,6 +216,9 @@ def get_toolchain_matrix() -> list[tuple[str, str]]:
         ("OpenSnitch", None),
         ("Cppcheck / Mypy", ["cppcheck", "--version"]),
         ("QEMU ARM + vTPM", None),
+        ("uv", ["uv", "--version"]),
+        ("mise", ["mise", "--version"]),
+        ("Software Store", None),
     ]
     rows: list[tuple[str, str]] = []
     for name, cmd in probes:
@@ -230,6 +236,8 @@ def get_toolchain_matrix() -> list[tuple[str, str]]:
             val = "Ready (opt-in daemon)" if _which("opensnitchd") else "Not installed"
         elif name == "QEMU ARM + vTPM":
             val = "Ready (aarch64, mips, riscv64, swtpm)" if (_which("qemu-system-aarch64") and _which("swtpm")) else "Not installed"
+        elif name == "Software Store":
+            val = "Ready (gnome-software)" if _which("gnome-software") else "Not installed"
         else:
             out = _run_short(cmd or [])
             val = out[:64] if out else "Not installed"
@@ -261,6 +269,9 @@ def _is_module_installed(mod_id: str) -> bool:
         "wine": lambda: _which("wine") is not None,
         "dbeaver": lambda: _which("dbeaver-ce") is not None,
         "creative": lambda: _which("gimp") is not None and _which("inkscape") is not None and os.path.isfile("/usr/share/applications/libreoffice-draw.desktop"),
+        "local-ai": lambda: _which("ollama") is not None,
+        "nvidia": lambda: _which("nvidia-smi") is not None,
+        "gaming": lambda: bool(_which("flatpak")) and "com.valvesoftware.Steam" in _run_short(["flatpak", "list", "--app"]),
     }
     fn = checks.get(mod_id)
     try:

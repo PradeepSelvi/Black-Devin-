@@ -72,6 +72,7 @@
         <Include>
             <Category>X-BlackDevin-Control</Category>
             <Filename>black-devin-center.desktop</Filename>
+            <Filename>org.gnome.Software.desktop</Filename>
             <Filename>black-devin-oobe.desktop</Filename>
         </Include>
     </Menu>

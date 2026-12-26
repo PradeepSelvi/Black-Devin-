@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Black Devin automatic pre-upgrade Timeshift snapshot helper
+# Silently skips on Live ISOs, unconfigured Timeshift, or when debounced.
+set -uo pipefail
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
+
+[[ "${BLACK_DEVIN_SKIP_AUTOSNAP:-0}" == "1" ]] && exit 0
+[[ -e /run/live/medium ]] && exit 0
+[[ "${EUID}" -eq 0 ]] || exit 0
+command -v timeshift >/dev/null 2>&1 || exit 0
+
+TS_CFG="/etc/timeshift/timeshift.json"
+[[ -f "${TS_CFG}" ]] || exit 0
+
+# Ensure Timeshift has actually been configured by the user (non-empty UUID or btrfs_mode=true)
+if ! python3 - "${TS_CFG}" <<'PYEOF'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1], encoding="utf-8"))
+except Exception:
+    raise SystemExit(1)
+uuid = str(d.get("backup_device_uuid", "") or "").strip()
+btrfs = str(d.get("btrfs_mode", "")).lower() == "true"
+raise SystemExit(0 if (uuid or btrfs) else 1)
+PYEOF
+then
+    exit 0
+fi
+
+STAMP="/run/black-devin-pre-upgrade-snap.stamp"
+NOW="$(date +%s)"
+if [[ -f "${STAMP}" ]]; then
+    LAST="$(cat "${STAMP}" 2>/dev/null || echo 0)"
+    if [[ "${LAST}" =~ ^[0-9]+$ ]] && (( NOW - LAST < 1800 )); then
+        exit 0
+    fi
+fi
+
+COMMENT="pre-upgrade-$(date +%Y%m%d-%H%M)"
+echo "==> [Black Devin] Creating automatic pre-upgrade Timeshift snapshot (${COMMENT})..."
+if timeshift --create --comments "${COMMENT}" --scripted >/dev/null 2>&1; then
+    echo "${NOW}" > "${STAMP}"
+    echo "==> [Black Devin] Snapshot '${COMMENT}' saved (rollback safely anytime via Timeshift)."
+else
+    echo "WARN: [Black Devin] Automatic pre-upgrade snapshot skipped (continuing upgrade)." >&2
+fi
+exit 0

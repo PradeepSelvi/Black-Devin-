@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=uv & mise (Dev Managers)
+Comment=Fast Python package manager (uv) and multi-language version manager (mise)
+Exec=xfce4-terminal -T 'uv & mise' -e "bash -lc 'uv --version; mise --version; echo; echo \"Examples:\"; echo \"  uv venv && uv pip install pytest\"; echo \"  mise use node@lts python@3.13\"; exec bash'"
+Icon=utilities-terminal
+Terminal=false
+Categories=X-BlackDevin-Dev;Development;

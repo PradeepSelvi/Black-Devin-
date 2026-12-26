@@ -83,4 +83,35 @@ esac
 EOF
 chmod 0644 /etc/profile.d/rust-go.sh
 
-echo "==> [0300-languages-rust-go] Installed: $(${CARGO_HOME}/bin/rustc --version) | $(/usr/local/go/bin/go version)"
+echo "==> [0300-languages-rust-go] Installing pinned uv and mise into /usr/local/bin..."
+TOOLS_TMP="$(mktemp -d /tmp/bd-uv-mise-XXXXXX)"
+if [[ -n "${UV_FILE:-}" && -f "/tmp/bd-toolchains/${UV_FILE}" ]]; then
+    echo "${UV_SHA256}  /tmp/bd-toolchains/${UV_FILE}" | sha256sum -c -
+    tar -C "${TOOLS_TMP}" -xzf "/tmp/bd-toolchains/${UV_FILE}"
+    rm -f "/tmp/bd-toolchains/${UV_FILE}"
+elif [[ -n "${UV_URL:-}" && -n "${UV_SHA256:-}" ]]; then
+    curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${UV_URL}" -o "${TOOLS_TMP}/uv.tar.gz"
+    echo "${UV_SHA256}  ${TOOLS_TMP}/uv.tar.gz" | sha256sum -c -
+    tar -C "${TOOLS_TMP}" -xzf "${TOOLS_TMP}/uv.tar.gz"
+fi
+UV_BIN="$(find "${TOOLS_TMP}" -type f -name uv | head -n1)"
+UVX_BIN="$(find "${TOOLS_TMP}" -type f -name uvx | head -n1)"
+[[ -n "${UV_BIN}" && -n "${UVX_BIN}" ]] || { echo "ERROR: Could not locate uv/uvx in archive!" >&2; rm -rf "${TOOLS_TMP}"; exit 1; }
+install -m 0755 "${UV_BIN}" /usr/local/bin/uv
+install -m 0755 "${UVX_BIN}" /usr/local/bin/uvx
+
+if [[ -n "${MISE_FILE:-}" && -f "/tmp/bd-toolchains/${MISE_FILE}" ]]; then
+    echo "${MISE_SHA256}  /tmp/bd-toolchains/${MISE_FILE}" | sha256sum -c -
+    tar -C "${TOOLS_TMP}" -xzf "/tmp/bd-toolchains/${MISE_FILE}"
+    rm -f "/tmp/bd-toolchains/${MISE_FILE}"
+elif [[ -n "${MISE_URL:-}" && -n "${MISE_SHA256:-}" ]]; then
+    curl --retry 5 --retry-delay 5 --connect-timeout 30 -fL "${MISE_URL}" -o "${TOOLS_TMP}/mise.tar.gz"
+    echo "${MISE_SHA256}  ${TOOLS_TMP}/mise.tar.gz" | sha256sum -c -
+    tar -C "${TOOLS_TMP}" -xzf "${TOOLS_TMP}/mise.tar.gz"
+fi
+MISE_BIN="$(find "${TOOLS_TMP}" -type f -name mise | head -n1)"
+[[ -n "${MISE_BIN}" ]] || { echo "ERROR: Could not locate mise binary in archive!" >&2; rm -rf "${TOOLS_TMP}"; exit 1; }
+install -m 0755 "${MISE_BIN}" /usr/local/bin/mise
+rm -rf "${TOOLS_TMP}"
+
+echo "==> [0300-languages-rust-go] Installed: $(${CARGO_HOME}/bin/rustc --version) | $(/usr/local/go/bin/go version) | $(/usr/local/bin/uv --version) | $(/usr/local/bin/mise --version)"

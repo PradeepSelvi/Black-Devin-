@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Black Devin isolated Firefox ESR Web-App launcher builder
+# Creates lightweight, cookie-isolated desktop apps without Electron bloat.
+set -euo pipefail
+
+BASE_DIR="${HOME}/.local/share/black-devin-webapps"
+APP_DIR="${HOME}/.local/share/applications"
+
+usage() {
+    cat <<'EOF'
+Usage:
+  black-devin-webapp create <name> <url>
+  black-devin-webapp list
+  black-devin-webapp remove <name>
+  black-devin-webapp --help
+
+Example:
+  black-devin-webapp create "Notion" "https://www.notion.so"
+EOF
+}
+
+slugify() {
+    printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//'
+}
+
+ACTION="${1:-list}"
+shift || true
+
+case "${ACTION}" in
+    create)
+        NAME="${1:-}"
+        URL="${2:-}"
+        if [[ -z "${NAME}" || -z "${URL}" ]]; then
+            echo "ERROR: Name and URL are required." >&2
+            usage >&2
+            exit 1
+        fi
+        if [[ ! "${URL}" =~ ^https?:// ]]; then
+            echo "ERROR: URL must start with http:// or https:// (got: '${URL}')." >&2
+            exit 1
+        fi
+        SLUG="$(slugify "${NAME}")"
+        if [[ -z "${SLUG}" ]]; then
+            echo "ERROR: Could not derive valid slug from '${NAME}'." >&2
+            exit 1
+        fi
+        PROF_DIR="${BASE_DIR}/${SLUG}"
+        DESKTOP_FILE="${APP_DIR}/bd-webapp-${SLUG}.desktop"
+        mkdir -p "${PROF_DIR}" "${APP_DIR}"
+
+        cat > "${PROF_DIR}/user.js" <<'EOF'
+// Hardened isolated Web-App defaults
+user_pref("toolkit.telemetry.enabled", false);
+user_pref("datareporting.healthreport.uploadEnabled", false);
+user_pref("browser.search.suggest.enabled", false);
+user_pref("media.peerconnection.ice.default_address_only", true);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("browser.sessionstore.resume_from_crash", false);
+EOF
+        cat > "${DESKTOP_FILE}" <<EOF
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=${NAME} (Web App)
+Comment=Isolated Black Devin Web App for ${URL}
+Exec=firefox-esr --no-remote --profile "${PROF_DIR}" --new-window "${URL}"
+Icon=applications-internet
+Terminal=false
+Categories=Network;X-BlackDevin-Office;
+StartupWMClass=${SLUG}
+EOF
+        chmod 0644 "${DESKTOP_FILE}"
+        command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "${APP_DIR}" >/dev/null 2>&1 || true
+        echo "[OK] Created isolated Web App '${NAME}' -> ${DESKTOP_FILE}"
+        ;;
+    list)
+        echo "=== Black Devin Isolated Web Apps ==="
+        found=0
+        shopt -s nullglob
+        for f in "${APP_DIR}/bd-webapp-"*.desktop; do
+            found=1
+            nm="$(grep -m1 '^Name=' "$f" | cut -d= -f2-)"
+            cm="$(grep -m1 '^Comment=' "$f" | cut -d= -f2-)"
+            printf "  %-28s %s\n" "${nm}" "${cm}"
+        done
+        shopt -u nullglob
+        [[ "${found}" -eq 0 ]] && echo "  (none yet — create one with: black-devin-webapp create \"Name\" \"https://example.com\")"
+        ;;
+    remove)
+        NAME="${1:-}"
+        [[ -n "${NAME}" ]] || { echo "ERROR: Web app name required." >&2; exit 1; }
+        SLUG="$(slugify "${NAME}")"
+        rm -rf "${BASE_DIR:?}/${SLUG}" "${APP_DIR}/bd-webapp-${SLUG}.desktop"
+        command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "${APP_DIR}" >/dev/null 2>&1 || true
+        echo "[OK] Removed Web App '${NAME}'."
+        ;;
+    -h|--help|help)
+        usage ;;
+    *)
+        echo "ERROR: Unknown subcommand '${ACTION}'." >&2
+        usage >&2
+        exit 1 ;;
+esac

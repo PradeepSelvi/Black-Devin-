@@ -39,6 +39,7 @@ ALLOWED_MODULES = {
     "docker", "mitmproxy", "ghidra", "burp", "zaproxy", "seclists",
     "playwright", "bruno", "k6", "k8s",
     "osint-pro", "dfir-pro", "tor-browser", "wine", "dbeaver", "creative",
+    "local-ai", "nvidia", "gaming",
 }
 SOFTWARE_PROFILE_PATH = pathlib.Path("/var/lib/black-devin/software-profile.json")
 RESERVED_USERS = {

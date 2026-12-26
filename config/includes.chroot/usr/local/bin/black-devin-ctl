@@ -39,6 +39,8 @@ Usage:
   black-devin-ctl signing-key [status | generate | trust <pubkey_file>]
   black-devin-ctl privacy-audit
   black-devin-ctl panic
+  black-devin-ctl battery-cap [status | set <60|80|100>]
+  black-devin-ctl repair [network | audio | disk | printing-on | printing-off]
   black-devin-ctl mac [status | refresh <iface>]
   black-devin-ctl lab create <name> [--image kali|debian|ubuntu|alpine|<img_ref>] [--isolated]
   black-devin-ctl lab enter <name>
@@ -819,6 +821,10 @@ cmd_doctor() {
     printf "  cppchk:  %s\n" "$(cppcheck --version 2>/dev/null | head -n1 || echo missing)"
     printf "  swtpm:   %s\n" "$(swtpm --version 2>/dev/null | head -n1 || echo missing)"
     printf "  qemu-arm:%s\n" "$(command -v qemu-system-aarch64 >/dev/null 2>&1 && echo ' installed' || echo ' missing')"
+    printf "  uv:      %s\n" "$(uv --version 2>/dev/null | head -n1 || echo missing)"
+    printf "  mise:    %s\n" "$(mise --version 2>/dev/null | head -n1 || echo missing)"
+    printf "  store:   %s\n" "$(command -v gnome-software >/dev/null 2>&1 && echo gnome-software || echo missing)"
+    printf "  webapp:  %s\n" "$([[ -x /usr/local/bin/black-devin-webapp ]] && echo /usr/local/bin/black-devin-webapp || echo missing)"
     printf "  center:  %s\n" "$([[ -x /usr/local/bin/black-devin-center ]] && echo /usr/local/bin/black-devin-center || echo missing)"
 }
 
@@ -842,6 +848,7 @@ cmd_sync_tools() {
         wafw00f smbclient ldap-utils hping3 netdiscover rkhunter \
         gocryptfs cryfs sirikali onionshare nyx seahorse pass opensnitch python3-opensnitch-ui \
         minisign xclip rfkill libnotify-bin borgbackup vorta restic blueman arandr chkrootkit redshift-gtk \
+        gnome-software gnome-software-plugin-flatpak libspa-0.2-bluetooth ffmpeg gstreamer1.0-libav gstreamer1.0-plugins-good cups system-config-printer \
         cppcheck clang-tidy clang-format shfmt python3-mypy python3-flake8 \
         lcov gcovr zzuf apache2-utils mariadb-client mycli buildah zoxide ncdu \
         qemu-system-arm qemu-system-mips qemu-system-misc swtpm swtpm-tools
@@ -851,8 +858,8 @@ cmd_sync_tools() {
         clamav-daemon.service clamav-daemon.socket clamav-freshclam.service \
         clamav-freshclam-once.service clamav-freshclam-once.timer \
         suricata.service usbguard.service usbguard-dbus.service arpwatch.service \
-        opensnitch.service opensnitchd.service 2>/dev/null || true
-    rm -f /etc/systemd/system/dbus-org.usbguard.service /etc/xdg/autostart/opensnitch_ui.desktop
+        opensnitch.service opensnitchd.service cups.service cups.socket cups-browsed.service 2>/dev/null || true
+    rm -f /etc/systemd/system/dbus-org.usbguard.service /etc/xdg/autostart/opensnitch_ui.desktop /etc/xdg/autostart/org.gnome.Software.desktop
     if [[ -f /etc/default/rkhunter ]]; then
         sed -i -e 's|^CRON_DAILY_RUN=.*|CRON_DAILY_RUN="no"|' -e 's|^CRON_DB_UPDATE=.*|CRON_DB_UPDATE="no"|' /etc/default/rkhunter
     fi
@@ -1064,6 +1071,9 @@ cmd_upgrade() {
     fi
 
     echo "==> Installing ${deb_name}..."
+    if [[ -x /usr/local/sbin/black-devin-pre-upgrade-snapshot ]]; then
+        /usr/local/sbin/black-devin-pre-upgrade-snapshot || true
+    fi
     DEBIAN_FRONTEND=noninteractive apt-get install -y "${tmp_dir}/${deb_name}"
     badge_ok "Upgraded black-devin-base to v$(dpkg-query -W -f='${Version}' black-devin-base)."
 
@@ -1311,6 +1321,90 @@ cmd_panic() {
     exec /usr/local/bin/black-devin-panic
 }
 
+cmd_battery_cap() {
+    local sub="${1:-status}"
+    shift || true
+    local cfg="/etc/tlp.d/50-black-devin-battery.conf"
+    case "${sub}" in
+        status)
+            if [[ -f "${cfg}" ]]; then
+                badge_ok "Battery threshold configured (${cfg}):"
+                cat "${cfg}"
+            else
+                badge_warn "No custom battery cap set (default 100%). Set with: sudo black-devin-ctl battery-cap set 80"
+            fi
+            ;;
+        set)
+            local pct="${1:-}"
+            require_root battery-cap set "${pct}"
+            mkdir -p /etc/tlp.d
+            case "${pct}" in
+                60)
+                    cat > "${cfg}" <<'EOF'
+START_CHARGE_THRESH_BAT0=55
+STOP_CHARGE_THRESH_BAT0=60
+EOF
+                    ;;
+                80)
+                    cat > "${cfg}" <<'EOF'
+START_CHARGE_THRESH_BAT0=75
+STOP_CHARGE_THRESH_BAT0=80
+EOF
+                    ;;
+                100)
+                    rm -f "${cfg}"
+                    ;;
+                *)
+                    echo "ERROR: Threshold must be 60, 80, or 100." >&2
+                    exit 1
+                    ;;
+            esac
+            command -v tlp >/dev/null 2>&1 && tlp start >/dev/null 2>&1 || true
+            badge_ok "Battery charge threshold set to ${pct}%."
+            ;;
+        *)
+            echo "ERROR: Use: battery-cap [status | set <60|80|100>]" >&2
+            exit 1
+            ;;
+    esac
+}
+
+cmd_repair() {
+    local sub="${1:-}"
+    case "${sub}" in
+        network)
+            require_root repair network
+            systemctl restart NetworkManager systemd-resolved
+            badge_ok "Restarted NetworkManager and systemd-resolved."
+            ;;
+        audio)
+            systemctl --user restart pipewire pipewire-pulse wireplumber
+            badge_ok "Restarted PipeWire audio stack."
+            ;;
+        disk)
+            require_root repair disk
+            apt-get clean || true
+            journalctl --vacuum-size=100M || true
+            df -h /
+            badge_ok "Cleaned APT cache and trimmed systemd journal to 100M."
+            ;;
+        printing-on)
+            require_root repair printing-on
+            systemctl enable --now cups.socket cups.service
+            badge_ok "Printing enabled (CUPS active)."
+            ;;
+        printing-off)
+            require_root repair printing-off
+            systemctl disable --now cups.service cups.socket cups-browsed.service 2>/dev/null || true
+            badge_ok "Printing disabled (CUPS stopped)."
+            ;;
+        *)
+            echo "ERROR: Use: repair [network | audio | disk | printing-on | printing-off]" >&2
+            exit 1
+            ;;
+    esac
+}
+
 shift || true
 case "$ACTION" in
     status)           cmd_status "$@" ;;
@@ -1326,6 +1420,8 @@ case "$ACTION" in
     signing-key)      cmd_signing_key "$@" ;;
     privacy-audit)    cmd_privacy_audit "$@" ;;
     panic)            cmd_panic "$@" ;;
+    battery-cap)      cmd_battery_cap "$@" ;;
+    repair)           cmd_repair "$@" ;;
     mac)              cmd_mac "$@" ;;
     lab)              cmd_lab "$@" ;;
     net)              cmd_net "$@" ;;

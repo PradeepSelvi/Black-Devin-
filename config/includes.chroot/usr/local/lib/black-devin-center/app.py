@@ -185,6 +185,30 @@ class ControlCenterWindow(Adw.ApplicationWindow):
             row.append(ts_btn)
         actions.append(row)
         box.append(actions)
+
+        daily = _make_card("Quick Repair & Daily Tools", "One-click app store, isolated web apps, battery protection & hardware recovery")
+        drow1 = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        for label, fn in [
+            ("Open App Store", lambda: _launch_detached(["gnome-software"])),
+            ("Create Web App", lambda: _run_in_terminal("Web App Builder", "read -r -p 'App name: ' N; read -r -p 'URL (https://...): ' U; black-devin-webapp create \"$N\" \"$U\"")),
+            ("Enable Printing", lambda: _run_in_terminal("Enable Printing", "sudo black-devin-ctl repair printing-on")),
+            ("Battery 80% Cap", lambda: _run_in_terminal("Battery 80% Cap", "sudo black-devin-ctl battery-cap set 80")),
+        ]:
+            b = Gtk.Button(label=label)
+            b.connect("clicked", lambda *_, cb=fn: cb())
+            drow1.append(b)
+        drow2 = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        for label, fn in [
+            ("Restart Wi-Fi / DNS", lambda: _run_in_terminal("Restart Network", "sudo black-devin-ctl repair network")),
+            ("Restart Audio", lambda: _run_in_terminal("Restart Audio", "black-devin-ctl repair audio")),
+            ("Clean Disk Space", lambda: _run_in_terminal("Clean Disk", "sudo black-devin-ctl repair disk")),
+        ]:
+            b = Gtk.Button(label=label)
+            b.connect("clicked", lambda *_, cb=fn: cb())
+            drow2.append(b)
+        daily.append(drow1)
+        daily.append(drow2)
+        box.append(daily)
         return self._wrap_scroll(box)
 
     def _build_security_page(self) -> Gtk.Widget:
