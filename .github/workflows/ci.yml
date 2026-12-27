@@ -197,7 +197,7 @@ jobs:
               'config/includes.chroot/etc/calamares/modules/shellprocess_postinstall.conf',
           ]:
               doc = yaml.safe_load(open(sp, encoding='utf-8'))
-              assert any('${ROOT}' in s for s in doc['script']), f"Missing ${{ROOT}} in {sp}"
+              assert any('${ROOT}' in s for s in doc['script']), "Missing ${ROOT} in " + sp
           pkgs = yaml.safe_load(open('config/includes.chroot/etc/calamares/modules/packages.conf', encoding='utf-8'))
           assert any('try_remove' in op for op in pkgs['operations']), "packages.conf must use try_remove"
           welcome = yaml.safe_load(open('config/includes.chroot/etc/calamares/modules/welcome.conf', encoding='utf-8'))
