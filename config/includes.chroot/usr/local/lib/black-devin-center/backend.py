@@ -36,6 +36,7 @@ SETUP_MODULES: list[tuple[str, str, str]] = [
     ("flathub", "Flathub App Store", "Add Flathub remote for Flatpak GUI apps"),
     ("vscodium", "VSCodium", "Open-source VS Code build (official signed APT repo)"),
     ("vscode", "Visual Studio Code", "Microsoft VS Code IDE"),
+    ("vscode-insiders", "VS Code Insiders", "Microsoft VS Code Insiders preview channel"),
     ("rust", "Rust Toolchain", "Install rustc & cargo via rustup"),
     ("go", "Go (Golang)", "Go compiler toolchain"),
     ("node", "Node.js + npm", "JavaScript / TypeScript runtime"),
@@ -82,7 +83,16 @@ def _run_short(cmd: list[str], timeout: int = 3) -> str:
 
 
 def get_release_info() -> dict[str, str]:
-    info = {"name": "Black Devin", "version": "2.1.0", "base": "Debian 13 (trixie)", "commit": "local"}
+    default_ver = "2.2.0"
+    try:
+        repo_ver = pathlib.Path(__file__).resolve().parents[5] / "VERSION"
+        if repo_ver.is_file():
+            val = repo_ver.read_text(encoding="utf-8", errors="replace").strip()
+            if val:
+                default_ver = val
+    except Exception:
+        pass
+    info = {"name": "Black Devin", "version": default_ver, "base": "Debian 13 (trixie)", "commit": "local"}
     if RELEASE_FILE.is_file():
         for raw in RELEASE_FILE.read_text(encoding="utf-8", errors="replace").splitlines():
             if "=" in raw:
@@ -253,6 +263,7 @@ def _is_module_installed(mod_id: str) -> bool:
         "flathub": lambda: bool(shutil.which("flatpak")) and "flathub" in _run_short(["flatpak", "remotes"]),
         "vscodium": lambda: shutil.which("codium") is not None,
         "vscode": lambda: shutil.which("code") is not None,
+        "vscode-insiders": lambda: shutil.which("code-insiders") is not None,
         "rust": lambda: os.access("/opt/rust/cargo/bin/rustc", os.X_OK) or shutil.which("rustc") is not None,
         "go": lambda: os.access("/usr/local/go/bin/go", os.X_OK) or shutil.which("go") is not None,
         "node": lambda: shutil.which("node") is not None and shutil.which("npm") is not None,

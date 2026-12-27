@@ -142,7 +142,7 @@ lb config noauto \
     --mirror-binary-security "http://security.debian.org/debian-security/" \
     --binary-images iso-hybrid \
     --chroot-squashfs-compression-type zstd \
-    --chroot-squashfs-compression-level 12 \
+    --chroot-squashfs-compression-level 9 \
     --bootloaders "syslinux,grub-efi" \
     --debian-installer none \
     --iso-application "${OS_NAME}" \

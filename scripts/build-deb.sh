@@ -213,12 +213,21 @@ GIT_COMMIT="${GIT_COMMIT}"
 EOF
 chmod 0644 "${PKG_ROOT}/etc/black-devin-release"
 
+# Optional bundled Minisign public key (never private keys)
+if [[ -f "${SRC_CHROOT}/etc/black-devin/release-signing.pub" ]]; then
+    mkdir -p "${PKG_ROOT}/etc/black-devin"
+    install -m 0644 "${SRC_CHROOT}/etc/black-devin/release-signing.pub" \
+        "${PKG_ROOT}/etc/black-devin/release-signing.pub"
+fi
+
 # Populate Debian package metadata
 sed "s|@VERSION@|${OS_VERSION}|g" \
     "${REPO_ROOT}/packages/black-devin-base/DEBIAN/control.in" > "${PKG_ROOT}/DEBIAN/control"
 chmod 0644 "${PKG_ROOT}/DEBIAN/control"
 install -m 0644 "${REPO_ROOT}/packages/black-devin-base/DEBIAN/conffiles" \
     "${PKG_ROOT}/DEBIAN/conffiles"
+install -m 0755 "${REPO_ROOT}/packages/black-devin-base/DEBIAN/preinst" \
+    "${PKG_ROOT}/DEBIAN/preinst"
 install -m 0755 "${REPO_ROOT}/packages/black-devin-base/DEBIAN/postinst" \
     "${PKG_ROOT}/DEBIAN/postinst"
 

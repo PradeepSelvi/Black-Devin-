@@ -35,7 +35,7 @@ ALLOWED_TIERS = {"standard", "operator", "admin"}
 ALLOWED_THEMES = {"Orchis-Dark-Compact", "Orchis-Dark", "Arc-Dark"}
 ALLOWED_PRESETS = {"minimal", "developer", "cyber-pro", "full-workstation", "custom"}
 ALLOWED_MODULES = {
-    "flathub", "vscodium", "vscode", "rust", "go", "node",
+    "flathub", "vscodium", "vscode", "vscode-insiders", "rust", "go", "node",
     "docker", "mitmproxy", "ghidra", "burp", "zaproxy", "seclists",
     "playwright", "bruno", "k6", "k8s",
     "osint-pro", "dfir-pro", "tor-browser", "wine", "dbeaver", "creative",

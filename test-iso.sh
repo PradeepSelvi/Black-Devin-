@@ -4,8 +4,9 @@
 #   ./test-iso.sh bios       [--iso PATH] [--disk PATH] [--ram MB]
 #   ./test-iso.sh uefi       [--iso PATH] [--disk PATH] [--ram MB]
 #   ./test-iso.sh secureboot [--iso PATH] [--disk PATH] [--ram MB]
-#   ./test-iso.sh smoke      [--iso PATH] [--ram MB]
-#   ./test-iso.sh smoke-gui  [--iso PATH] [--ram MB]
+#   ./test-iso.sh smoke            [--iso PATH] [--ram MB]
+#   ./test-iso.sh smoke-gui        [--iso PATH] [--ram MB]
+#   ./test-iso.sh verify-installer [--iso PATH]
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -530,6 +531,89 @@ print("==> ALL SMOKE-GUI CHECKS PASSED! Artifacts saved in:", td)
 PYEOF
 }
 
+run_verify_installer() {
+    for cmd in xorriso unsquashfs; do
+        if ! command -v "$cmd" >/dev/null 2>&1; then
+            echo "ERROR: Missing required tool for verify-installer: $cmd" >&2
+            exit 1
+        fi
+    done
+    local tmp_vi
+    tmp_vi="$(mktemp -d /tmp/bd-verify-inst-XXXXXX)"
+    trap 'rm -rf "${tmp_vi}"' RETURN
+
+    echo "==> [verify-installer] Extracting live/filesystem.squashfs from ${ISO}..."
+    xorriso -osirrox on -indev "$ISO" -extract /live/filesystem.squashfs "${tmp_vi}/filesystem.squashfs" >/dev/null 2>&1
+
+    echo "==> [verify-installer] Extracting installer configs, scripts & offline pool metadata..."
+    unsquashfs -n -f -d "${tmp_vi}/fs" "${tmp_vi}/filesystem.squashfs" \
+        etc/calamares/settings.conf \
+        etc/calamares/modules/shellprocess_bootloader_setup.conf \
+        etc/calamares/modules/shellprocess_postinstall.conf \
+        etc/calamares/modules/welcome.conf \
+        etc/calamares/modules/packages.conf \
+        usr/local/sbin/black-devin-bootloader-config \
+        usr/local/sbin/black-devin-postinstall \
+        var/lib/black-devin-calamares-pool/Packages \
+        var/lib/dpkg/info/black-devin-base.preinst \
+        var/lib/dpkg/info/black-devin-base.postinst >/dev/null
+
+    local fs="${tmp_vi}/fs"
+    local failed=0
+    check_file() {
+        if [[ -f "${fs}/$1" ]]; then
+            echo "  PASS: /$1 present"
+        else
+            echo "  FAIL: /$1 missing"
+            failed=1
+        fi
+    }
+    check_grep() {
+        if grep -qF "$2" "${fs}/$1" 2>/dev/null; then
+            echo "  PASS: /$1 contains '$2'"
+        else
+            echo "  FAIL: /$1 missing '$2'"
+            failed=1
+        fi
+    }
+
+    for f in \
+        etc/calamares/settings.conf \
+        etc/calamares/modules/shellprocess_bootloader_setup.conf \
+        etc/calamares/modules/shellprocess_postinstall.conf \
+        etc/calamares/modules/welcome.conf \
+        etc/calamares/modules/packages.conf \
+        var/lib/black-devin-calamares-pool/Packages; do
+        check_file "$f"
+    done
+
+    check_grep usr/local/sbin/black-devin-bootloader-config "black-devin-calamares-temp-policy-rcd"
+    check_grep usr/local/sbin/black-devin-postinstall "https://deb.debian.org"
+    check_grep usr/local/sbin/black-devin-postinstall "terminate_chroot_procs"
+    check_grep usr/local/sbin/black-devin-postinstall "netdev,video,audio,proc"
+
+    for pkg in grub-pc grub-efi-amd64 shim-signed cryptsetup-initramfs; do
+        if grep -q "^Package: ${pkg}\$" "${fs}/var/lib/black-devin-calamares-pool/Packages"; then
+            echo "  PASS: offline Calamares pool contains ${pkg}"
+        else
+            echo "  FAIL: offline Calamares pool missing ${pkg}"
+            failed=1
+        fi
+    done
+
+    for m in preinst postinst; do
+        if [[ -x "${fs}/var/lib/dpkg/info/black-devin-base.${m}" ]]; then
+            echo "  PASS: black-devin-base.${m} installed & executable"
+        else
+            echo "  FAIL: black-devin-base.${m} missing or not executable"
+            failed=1
+        fi
+    done
+
+    [[ "$failed" -eq 0 ]] || exit 1
+    echo "==> ALL VERIFY-INSTALLER CHECKS PASSED!"
+}
+
 case "$MODE" in
     bios|uefi|secureboot)
         interactive_boot "$MODE" ;;
@@ -537,7 +621,9 @@ case "$MODE" in
         run_smoke ;;
     smoke-gui)
         run_smoke_gui ;;
+    verify-installer)
+        run_verify_installer ;;
     *)
-        echo "ERROR: Unknown mode '$MODE'. Use: bios | uefi | secureboot | smoke | smoke-gui" >&2
+        echo "ERROR: Unknown mode '$MODE'. Use: bios | uefi | secureboot | smoke | smoke-gui | verify-installer" >&2
         exit 1 ;;
 esac

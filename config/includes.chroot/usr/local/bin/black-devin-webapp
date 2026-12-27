@@ -35,8 +35,16 @@ case "${ACTION}" in
             usage >&2
             exit 1
         fi
+        if [[ "${NAME}" =~ [[:cntrl:]] ]]; then
+            echo "ERROR: Name must not contain control characters." >&2
+            exit 1
+        fi
         if [[ ! "${URL}" =~ ^https?:// ]]; then
             echo "ERROR: URL must start with http:// or https:// (got: '${URL}')." >&2
+            exit 1
+        fi
+        if [[ "${URL}" =~ [[:space:][:cntrl:]\"\'\\] ]]; then
+            echo "ERROR: URL must not contain whitespace, quotes, backslashes, or control characters." >&2
             exit 1
         fi
         SLUG="$(slugify "${NAME}")"
@@ -44,6 +52,7 @@ case "${ACTION}" in
             echo "ERROR: Could not derive valid slug from '${NAME}'." >&2
             exit 1
         fi
+        DESKTOP_URL="${URL//%/%%}"
         PROF_DIR="${BASE_DIR}/${SLUG}"
         DESKTOP_FILE="${APP_DIR}/bd-webapp-${SLUG}.desktop"
         mkdir -p "${PROF_DIR}" "${APP_DIR}"
@@ -63,7 +72,7 @@ Version=1.0
 Type=Application
 Name=${NAME} (Web App)
 Comment=Isolated Black Devin Web App for ${URL}
-Exec=firefox-esr --no-remote --profile "${PROF_DIR}" --new-window "${URL}"
+Exec=firefox-esr --no-remote --profile "${PROF_DIR}" --new-window "${DESKTOP_URL}"
 Icon=applications-internet
 Terminal=false
 Categories=Network;X-BlackDevin-Office;
@@ -84,7 +93,9 @@ EOF
             printf "  %-28s %s\n" "${nm}" "${cm}"
         done
         shopt -u nullglob
-        [[ "${found}" -eq 0 ]] && echo "  (none yet — create one with: black-devin-webapp create \"Name\" \"https://example.com\")"
+        if [[ "${found}" -eq 0 ]]; then
+            echo "  (none yet — create one with: black-devin-webapp create \"Name\" \"https://example.com\")"
+        fi
         ;;
     remove)
         NAME="${1:-}"

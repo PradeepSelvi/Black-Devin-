@@ -3,6 +3,28 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-27
+
+**Enterprise Hardening, Async UI, ISO Size Optimization & Supply-Chain Trust Edition (Tracks 1–3).**
+
+### Added (Track 3 — Enterprise Features)
+- **TPM 2.0 + LUKS2 & Recovery Key CLI (`black-devin-ctl disk-encrypt`):** Added `status`, `recovery-key <luks-dev>`, and `enroll-tpm2 <luks-dev>` (`--tpm2-pcrs=7`), backed by Debian 13 `systemd-cryptsetup`, `tpm2-tools`, and `mokutil`.
+- **NVIDIA Secure Boot MOK enrollment helper:** `black-devin-setup nvidia` automatically detects Secure Boot via `mokutil --sb-state` and guides DKMS MOK import (`/var/lib/dkms/mok.pub`).
+- **Signed GitHub Pages APT repository:** Added `scripts/build-apt-repo.sh`, `.github/workflows/apt-repo.yml` (publishes `dists/trixie` + optional GPG `InRelease`/`Release.gpg` to `gh-pages`), and `black-devin-ctl apt-repo [status|enable|disable]`.
+- **Automated installer integrity check (`test-iso.sh verify-installer`):** Extracts and verifies Calamares configs, `policy-rc.d`, HTTPS APT sources, pre-`umount` drain, offline bootloader/LUKS pool (`grub-pc`, `grub-efi-amd64`, `shim-signed`, `cryptsetup-initramfs`), and executable `black-devin-base.{preinst,postinst}` directly from the built ISO SquashFS.
+
+### Fixed & Optimized (Track 1 — Bug Fixes, Async UI, Upgrade Safety & ISO Size)
+- **Zero-breakage `DEBIAN/preinst` & safe `dpkg` upgrade flags:** Added `packages/black-devin-base/DEBIAN/preinst` (`0755`) creating the `proc` group and adding `polkitd`/`lightdm`/`bd-oobe` *before* unpacking `10-hidepid.conf`, and passed `--force-confdef --force-confold` in `black-devin-ctl upgrade`.
+- **Async GTK4 Control Center:** Moved toolchain/module probing off the GTK main thread onto daemon worker threads with `GLib.idle_add` + generation guard so startup and Refresh stay instant; fixed `get_release_info()` version fallback drift.
+- **Security & privacy fixes:** `black-devin-panic` now flushes `ssh-add -D` and reloads `gpg-agent`; `black-devin-webapp` rejects control chars/whitespace/quotes and escapes `%` → `%%`; `black-devin-postinstall` writes `https://deb.debian.org` and `https://security.debian.org` sources; `hardware-privacy cam-off|cam-on` supports `--persist`.
+- **ISO size & build-speed optimizations:** Lowered SquashFS `zstd` level `12` → `9`, moved `code-insiders` to opt-in module **`vscode-insiders`** (`26` modules total; AppArmor profile & telemetry-off defaults preserved), pruned `__pycache__` in `/opt/adlab/venv-tools`, and removed `/usr/share/doc/*/examples`.
+
+### Hardened (Track 2 — Supply Chain & Automated Tests)
+- **Pinned PyPI lockfile (`config/pip-tools.requirements.txt`):** Locked all 9 `/opt/adlab/venv-tools` packages (`frida`, `frida-tools`, `bandit`, `semgrep`, `locust`, `mitmproxy`, `ruff`, `schemathesis`, `volatility3`) to exact verified Debian 13 Python 3.13 versions.
+- **Hardened `black-devin-setup` installers:** Replaced raw `curl | sh`/`bash` pipes for `rustup`, `helm`, and `ollama` with HTTPS TLS 1.2 download-to-`mktemp` + non-empty check + cleanup.
+- **Optional bundled Minisign public key:** `scripts/build-deb.sh` automatically packages `/etc/black-devin/release-signing.pub` when present (never private keys).
+- **`bats` CLI unit test suite (`tests/cli.bats`):** Wired into `.github/workflows/ci.yml` alongside `preinst`, `build-apt-repo.sh`, and `pip-tools.requirements.txt` validation.
+
 ## [2.1.1] - 2026-12-27
 
 **Reliability, Upgrade-Safety & Polish Patch — Calamares `umount` Fix, `black-devin-base` `postinst`, `conffiles` Sync, Ollama Launcher & `sync-tools` Parity.**

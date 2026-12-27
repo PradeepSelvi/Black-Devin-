@@ -1,0 +1,48 @@
+name: APT Repo
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-apt:
+    name: Build & Publish GitHub Pages APT Repo
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install APT repo tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg dpkg-dev gnupg gzip
+
+      - name: Build black-devin-base .deb
+        run: bash ./scripts/build-deb.sh dist
+
+      - name: Generate (and optionally GPG-sign) APT repository
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+        run: |
+          if [ -n "${APT_GPG_PRIVATE_KEY}" ]; then
+            echo "==> Importing APT signing key..."
+            printf '%s\n' "${APT_GPG_PRIVATE_KEY}" | gpg --batch --import
+            KEY_ID="$(gpg --list-secret-keys --with-colons | awk -F: '/^sec:/ {print $5; exit}')"
+            APT_GPG_KEY_ID="${KEY_ID}" bash ./scripts/build-apt-repo.sh dist apt-repo trixie
+          else
+            bash ./scripts/build-apt-repo.sh dist apt-repo trixie
+          fi
+
+      - name: Deploy APT repo to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./apt-repo
+          keep_files: true

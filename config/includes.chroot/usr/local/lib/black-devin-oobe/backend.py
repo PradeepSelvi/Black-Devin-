@@ -81,6 +81,12 @@ SETUP_MODULES_META: list[dict[str, str]] = [
         "description": "Microsoft VS Code IDE via official signed APT repo",
     },
     {
+        "id": "vscode-insiders",
+        "title": "VS Code Insiders",
+        "category": "App Store & IDEs",
+        "description": "Microsoft VS Code Insiders preview channel (opt-in)",
+    },
+    {
         "id": "dbeaver",
         "title": "DBeaver Community",
         "category": "App Store & IDEs",
@@ -891,6 +897,8 @@ def _is_module_installed(mod_id: str) -> bool:
         return _which("codium") is not None
     if mod_id == "vscode":
         return _which("code") is not None
+    if mod_id == "vscode-insiders":
+        return _which("code-insiders") is not None
     if mod_id == "rust":
         return (
             pathlib.Path("/opt/rust/cargo/bin/rustc").is_file()

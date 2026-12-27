@@ -31,6 +31,9 @@ dosfstools
 ntfs-3g
 exfatprogs
 cryptsetup
+systemd-cryptsetup
+tpm2-tools
+mokutil
 lvm2
 parted
 

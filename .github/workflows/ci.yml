@@ -21,7 +21,7 @@ jobs:
       - name: Install validation tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y dpkg shellcheck python3 python3-yaml
+          sudo apt-get install -y dpkg dpkg-dev shellcheck bats python3 python3-yaml
 
       - name: Verify Unix LF line endings
         run: |
@@ -44,7 +44,7 @@ jobs:
       - name: Shell syntax checks (bash -n / sh -n)
         run: |
           for s in \
-            build.sh configure.sh test-iso.sh scripts/build-deb.sh config/toolchains.lock \
+            build.sh configure.sh test-iso.sh scripts/build-deb.sh scripts/build-apt-repo.sh config/toolchains.lock \
             config/hooks/normal/0100-custom-setup.hook.chroot \
             config/hooks/normal/0290-microsoft-packages.hook.chroot \
             config/hooks/normal/0300-languages-rust-go.hook.chroot \
@@ -73,6 +73,7 @@ jobs:
             config/includes.chroot/usr/local/sbin/black-devin-oobe-handoff-cleanup \
             config/includes.chroot/lib/live/config/9991-black-devin-groups \
             config/includes.chroot/lib/live/config/9992-black-devin-oobe \
+            packages/black-devin-base/DEBIAN/preinst \
             packages/black-devin-base/DEBIAN/postinst; do
             sh -n "$s"
           done
@@ -80,7 +81,7 @@ jobs:
       - name: ShellCheck (error severity)
         run: |
           shellcheck -S error \
-            build.sh configure.sh test-iso.sh scripts/build-deb.sh config/toolchains.lock \
+            build.sh configure.sh test-iso.sh scripts/build-deb.sh scripts/build-apt-repo.sh config/toolchains.lock \
             config/hooks/normal/0100-custom-setup.hook.chroot \
             config/hooks/normal/0290-microsoft-packages.hook.chroot \
             config/hooks/normal/0300-languages-rust-go.hook.chroot \
@@ -105,6 +106,7 @@ jobs:
             config/includes.chroot/usr/local/sbin/black-devin-oobe-handoff-cleanup \
             config/includes.chroot/lib/live/config/9991-black-devin-groups \
             config/includes.chroot/lib/live/config/9992-black-devin-oobe \
+            packages/black-devin-base/DEBIAN/preinst \
             packages/black-devin-base/DEBIAN/postinst
 
       - name: Validate config/toolchains.lock SHA256 pins
@@ -117,6 +119,20 @@ jobs:
           for key, val in shas:
               assert re.fullmatch(r'[0-9a-f]{64}', val), f"Invalid SHA256 for {key}: {val}"
           print(f"OK: {len(shas)} SHA256 toolchain pins validated.")
+          PYEOF
+
+      - name: Validate config/pip-tools.requirements.txt pins
+        run: |
+          python3 - <<'PYEOF'
+          import re
+          lines = [
+              ln.strip() for ln in open('config/pip-tools.requirements.txt', encoding='utf-8')
+              if ln.strip() and not ln.strip().startswith('#')
+          ]
+          assert len(lines) >= 8, f"Expected >=8 pinned PyPI packages, got {len(lines)}"
+          for ln in lines:
+              assert re.fullmatch(r'[A-Za-z0-9._-]+==[0-9][A-Za-z0-9._+-]*', ln), f"Unpinned requirement: {ln}"
+          print(f"OK: {len(lines)} PyPI requirements pinned.")
           PYEOF
 
       - name: Validate JSON, XML, and YAML configs
@@ -146,6 +162,7 @@ jobs:
           for yf in [
               '.github/workflows/ci.yml',
               '.github/workflows/release.yml',
+              '.github/workflows/apt-repo.yml',
               '.github/dependabot.yml',
               '.github/ISSUE_TEMPLATE/config.yml',
               '.github/ISSUE_TEMPLATE/bug_report.yml',
@@ -221,9 +238,10 @@ jobs:
           deb = sys.argv[1]
           with tempfile.TemporaryDirectory() as td:
               subprocess.check_call(["dpkg-deb", "-e", deb, os.path.join(td, "DEBIAN")])
-              postinst = os.path.join(td, "DEBIAN", "postinst")
-              assert os.path.isfile(postinst), "DEBIAN/postinst missing from .deb"
-              assert os.access(postinst, os.X_OK), "DEBIAN/postinst is not executable"
+              for maint in ("preinst", "postinst"):
+                  mp = os.path.join(td, "DEBIAN", maint)
+                  assert os.path.isfile(mp), f"DEBIAN/{maint} missing from .deb"
+                  assert os.access(mp, os.X_OK), f"DEBIAN/{maint} is not executable"
               conffiles = {
                   ln.strip()
                   for ln in open(os.path.join(td, "DEBIAN", "conffiles"), encoding="utf-8")
@@ -245,10 +263,11 @@ jobs:
           print(f"OK: DEBIAN/postinst executable and all {len(conffiles)} /etc conffiles verified.")
           PYEOF
 
-      - name: Non-destructive CLI smoke tests
+      - name: Non-destructive CLI smoke & bats unit tests
         run: |
           bash config/includes.chroot/usr/local/bin/black-devin-ctl --help >/dev/null
           bash config/includes.chroot/usr/local/bin/black-devin-setup list >/dev/null
           bash config/includes.chroot/usr/local/bin/adlab --help >/dev/null
           bash config/includes.chroot/usr/local/bin/adlab-avd --help >/dev/null
-          echo "OK: CLI smoke tests passed."
+          bats tests/cli.bats
+          echo "OK: CLI smoke & bats unit tests passed."

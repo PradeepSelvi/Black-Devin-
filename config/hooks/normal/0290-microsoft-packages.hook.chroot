@@ -43,10 +43,10 @@ code-insiders code-insiders/add-microsoft-repo boolean false
 EOF
 fi
 
-echo "==> [0290-microsoft-packages] Updating APT and installing code, code-insiders, dotnet-sdk-8.0..."
+echo "==> [0290-microsoft-packages] Updating APT and installing code and dotnet-sdk-8.0 (code-insiders opt-in via black-devin-setup vscode-insiders)..."
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    code code-insiders dotnet-sdk-8.0
+    code dotnet-sdk-8.0
 
 apt-get clean || true
-echo "==> [0290-microsoft-packages] Installed: dotnet=$(dotnet --version 2>/dev/null || echo 'ok') | code=$(dpkg-query -W -f='${Version}' code 2>/dev/null || echo 'ok') | code-insiders=$(dpkg-query -W -f='${Version}' code-insiders 2>/dev/null || echo 'ok')"
+echo "==> [0290-microsoft-packages] Installed: dotnet=$(dotnet --version 2>/dev/null || echo 'ok') | code=$(dpkg-query -W -f='${Version}' code 2>/dev/null || echo 'ok')"

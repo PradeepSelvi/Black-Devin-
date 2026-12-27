@@ -1,7 +1,7 @@
 # Black Devin
 
 [![CI](https://github.com/PradeepSelvi/Black-Devin-/actions/workflows/ci.yml/badge.svg)](https://github.com/PradeepSelvi/Black-Devin-/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Release-v2.1.1-0ea5e9?logo=github)](https://github.com/PradeepSelvi/Black-Devin-/releases/tag/v2.1.1)
+[![Release](https://img.shields.io/badge/Release-v2.2.0-0ea5e9?logo=github)](https://github.com/PradeepSelvi/Black-Devin-/releases/tag/v2.2.0)
 [![Debian 13](https://img.shields.io/badge/Debian-13%20(trixie)-A81D33?logo=debian&logoColor=white)](https://www.debian.org/)
 [![Linux 6.12 LTS](https://img.shields.io/badge/Kernel-6.12%20LTS-FCC624?logo=linux&logoColor=black)](https://kernel.org/)
 [![SBOM](https://img.shields.io/badge/SBOM-CycloneDX%201.5%20%E2%80%A2%203%2C273%20pkgs-16a34a)](SECURITY.md#verifying-build-artifacts)
@@ -36,10 +36,10 @@ flowchart LR
 
 ---
 
-## Key Capabilities (`v2.1.1`)
+## Key Capabilities (`v2.2.0`)
 
 - **Complete Dev, QA Testing, RE, Office & DFIR Workstation (~`6.1 GiB` ISO, `3,273` SBOM components):**
-  - **Languages & IDEs:** VS Code, VS Code Insiders, `.NET 8`, Java 21 & 25, C/C++ (`gcc`, `clang`, `clangd`, `cmake`, `ninja`, `lldb`, `valgrind`), Python 3, **`uv 0.14.0` + `uvx`**, **`mise v2026.12.19`**, Node.js/npm, Rust (`/opt/rust`), Go `1.27.5`, `neovim`, `gh`, `lazygit`, `meld`, `sqlitebrowser`, `pgcli`, `mycli`, `mariadb-client`, `postgresql-client`, `redis-tools`, `buildah`, `openocd`/`picocom`, `adb`/`fastboot`.
+  - **Languages & IDEs:** VS Code (`code-insiders` opt-in via `black-devin-setup vscode-insiders`), `.NET 8`, Java 21 & 25, C/C++ (`gcc`, `clang`, `clangd`, `cmake`, `ninja`, `lldb`, `valgrind`), Python 3, **`uv 0.14.0` + `uvx`**, **`mise v2026.12.19`**, Node.js/npm, Rust (`/opt/rust`), Go `1.27.5`, `neovim`, `gh`, `lazygit`, `meld`, `sqlitebrowser`, `pgcli`, `mycli`, `mariadb-client`, `postgresql-client`, `redis-tools`, `buildah`, `openocd`/`picocom`, `adb`/`fastboot`.
   - **QA Testing & Static Analysis:** `afl++`, `bats`, `pytest-cov`/`xdist`/`hypothesis`, `schemathesis`, `locust`, `hyperfine`, `wrk`, `siege`, `iperf3`, `stress-ng`, `pre-commit`, `just`, `mkcert`, `yq`, `ruff`, `cppcheck`, `clang-tidy`, `clang-format`, `shfmt`, `mypy`, `flake8`, `lcov`, `gcovr`, `zzuf`, `ab`, `zoxide`, `ncdu`.
   - **Reverse Engineering, OSINT & Deep DFIR:** **Ghidra 12.2 (JDK 25)**, JADX, Apktool, `radare2`, `gdb-multiarch` + GEF, `frida-tools`, `binwalk`, `checksec`, `yara`, **Offline CyberChef `11.7.0`**, **`mitmproxy`/`mitmweb`**, `gitleaks`, `trivy`, `semgrep`, `bandit`, `testssl.sh`, `termshark`, `tcpflow`, `scapy`, `sherlock`, `sublist3r`, `recon-ng`, `dnsrecon`, `fierce`, `mediainfo`, `ewf-tools`, `afflib-tools`, `guymager`, `scalpel`, `hashdeep`, `ssdeep`, `reglookup`, `libhivex-bin`, `chntpw`, `pff-tools`, `pst-utils`, `dislocker`, `readpe`, `vbindiff`, `wxhexeditor`, `extundelete`, `ext4magic`, `volatility3`, `dc3dd`, `gddrescue`, `testdisk`, `wafw00f`, `smbclient`, `ldap-utils`, `hping3`, `netdiscover`, `clamav`, `suricata`, `usbguard`, `chkrootkit`, `rkhunter`.
   - **Office & Reporting:** LibreOffice (`writer`, `calc`, `impress`, `gtk3`), `pdfarranger`, `qpdf`, `poppler-utils`, `xournalpp`, `cherrytree`, `pandoc`, `tesseract-ocr`, `ocrmypdf`, `graphviz`.
@@ -51,7 +51,7 @@ flowchart LR
 - **Daily-Driver Essentials & Safety Net:** `gnome-software` + Flatpak GUI App Store (autostart disabled for lean RAM), **automatic pre-upgrade Timeshift snapshots** (`black-devin-pre-upgrade-snapshot`), isolated **Web-App Builder (`black-devin-webapp`)**, `blueman` (privacy default `AutoEnable=false`), `libspa-0.2-bluetooth` PipeWire audio, `ffmpeg` & GStreamer codecs, opt-in `cups`/`system-config-printer`, `arandr`, `redshift-gtk` (no geolocation daemon), `flameshot`, `evince`, `ristretto`, `mpv`, `xarchiver`, `xclip`, `rfkill`, `libnotify-bin`, laptop **battery charge cap (`battery-cap`)**, **Quick Repair**, and encrypted `/home` backups (`borgbackup`, `vorta`, `restic`).
 - **Pre-Desktop First-Boot OOBE & Declarative Provisioning:**
   - Isolated fullscreen 9-step setup wizard (`bd-oobe`) creates your personal owner account, removes default live `user` & passwordless `sudo`, locks `bd-oobe`, and transitions straight to your personalized desktop.
-  - **25 synced `black-devin-setup` modules** (incl. opt-in **`local-ai` Ollama**, **`nvidia`**, and **`gaming` Steam/Proton**) + **5 role presets** (`minimal`, `developer`, `cyber-pro`, `full-workstation`, `custom`) persisted in `/var/lib/black-devin/software-profile.json`.
+  - **26 synced `black-devin-setup` modules** (incl. opt-in **`vscode-insiders`**, **`local-ai` Ollama**, **`nvidia`** w/ Secure Boot MOK helper, and **`gaming` Steam/Proton**) + **5 role presets** (`minimal`, `developer`, `cyber-pro`, `full-workstation`, `custom`) persisted in `/var/lib/black-devin/software-profile.json`.
   - Background root provisioner (`black-devin-provision.service`) installs selected apps with **zero password prompts**; anything skipped/offline/failed catches up automatically on **`sudo black-devin-ctl upgrade --full`**.
 - **P0–P2 Privacy, Security & User Sovereignty:**
   - **Zero telemetry defaults:** `DO_NOT_TRACK=1`, `DOTNET_CLI_TELEMETRY_OPTOUT=1`, `GOTELEMETRY=off`, `GOTOOLCHAIN=local`, `SEMGREP_SEND_METRICS=off`, `TRIVY_DISABLE_TELEMETRY=true`, `NEXT_TELEMETRY_DISABLED=1`, plus user-editable VS Code / Insiders telemetry-off `settings.json`.
@@ -164,7 +164,7 @@ sudo black-devin-ctl upgrade --full --require-sig
 ├── build.sh                  # Reproducible build wrapper + cache + SBOM/manifest export
 ├── configure.sh              # live-build config & PROFILE/DESKTOP/DIST toggles
 ├── test-iso.sh               # QEMU BIOS / UEFI / Secure Boot / smoke & smoke-gui tester
-├── VERSION                   # Semantic release version (2.1.1)
+├── VERSION                   # Semantic release version (2.2.0)
 ├── CHANGELOG.md              # Release history
 ├── CODE_OF_CONDUCT.md        # Contributor Covenant v2.1
 ├── CONTRIBUTING.md           # Standards & local CI validation guide

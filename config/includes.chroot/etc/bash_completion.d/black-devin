@@ -9,7 +9,7 @@ _black_devin_ctl() {
     }
 
     if [[ "$cword" -eq 1 ]]; then
-        COMPREPLY=( $(compgen -W "status doctor upgrade sync-tools profile grub-password mode vpn-killswitch usbguard-init hardware-privacy signing-key privacy-audit panic battery-cap repair mac lab net audit snapshot auth user oobe --help" -- "$cur") )
+        COMPREPLY=( $(compgen -W "status doctor upgrade sync-tools profile grub-password mode vpn-killswitch usbguard-init hardware-privacy signing-key privacy-audit panic battery-cap repair disk-encrypt apt-repo mac lab net audit snapshot auth user oobe --help" -- "$cur") )
         return 0
     fi
 
@@ -28,7 +28,17 @@ _black_devin_ctl() {
             [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "status enable disable" -- "$cur") )
             ;;
         hardware-privacy)
-            [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "status cam-off cam-on mic-mute mic-unmute" -- "$cur") )
+            if [[ "$cword" -eq 2 ]]; then
+                COMPREPLY=( $(compgen -W "status cam-off cam-on mic-mute mic-unmute" -- "$cur") )
+            elif [[ "$cword" -eq 3 && ( "${COMP_WORDS[2]}" == "cam-off" || "${COMP_WORDS[2]}" == "cam-on" ) ]]; then
+                COMPREPLY=( $(compgen -W "--persist" -- "$cur") )
+            fi
+            ;;
+        disk-encrypt)
+            [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "status recovery-key enroll-tpm2" -- "$cur") )
+            ;;
+        apt-repo)
+            [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "status enable disable" -- "$cur") )
             ;;
         signing-key)
             [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "status generate trust" -- "$cur") )
@@ -91,7 +101,7 @@ complete -F _black_devin_ctl black-devin-ctl
 
 _black_devin_setup() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
-    COMPREPLY=( $(compgen -W "list flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists playwright bruno k6 k8s osint-pro dfir-pro tor-browser wine dbeaver creative local-ai nvidia gaming --help" -- "$cur") )
+    COMPREPLY=( $(compgen -W "list flathub vscodium vscode vscode-insiders rust go node docker mitmproxy ghidra burp zaproxy seclists playwright bruno k6 k8s osint-pro dfir-pro tor-browser wine dbeaver creative local-ai nvidia gaming --help" -- "$cur") )
 }
 complete -F _black_devin_setup black-devin-setup
 

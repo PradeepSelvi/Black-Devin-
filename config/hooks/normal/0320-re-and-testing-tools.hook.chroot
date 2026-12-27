@@ -80,12 +80,19 @@ use_verified_asset "${APKTOOL_JAR_FILE}" "${APKTOOL_JAR_URL}" "${APKTOOL_JAR_SHA
 chmod 0755 /usr/local/bin/apktool
 chmod 0644 /usr/local/bin/apktool.jar
 
-echo "==> [0320-re-and-testing-tools] Creating /opt/adlab/venv-tools (frida-tools, bandit, semgrep, locust, mitmproxy, ruff, schemathesis, volatility3)..."
+echo "==> [0320-re-and-testing-tools] Creating /opt/adlab/venv-tools (pinned PyPI requirements)..."
 mkdir -p /opt/adlab
 rm -rf /opt/adlab/venv-tools
 python3 -m venv /opt/adlab/venv-tools
 /opt/adlab/venv-tools/bin/pip install --no-cache-dir --upgrade pip
-/opt/adlab/venv-tools/bin/pip install --no-cache-dir frida-tools bandit semgrep locust mitmproxy ruff schemathesis volatility3
+if [[ -f "${STAGE_DIR}/pip-tools.requirements.txt" ]]; then
+    /opt/adlab/venv-tools/bin/pip install --no-cache-dir -r "${STAGE_DIR}/pip-tools.requirements.txt"
+else
+    echo "ERROR: [0320] Missing ${STAGE_DIR}/pip-tools.requirements.txt!" >&2
+    exit 1
+fi
+find /opt/adlab/venv-tools -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null || true
+rm -rf /usr/share/doc/*/examples 2>/dev/null || true
 chmod -R a+rX /opt/adlab/venv-tools
 for tool in frida frida-ps frida-trace bandit semgrep locust mitmproxy mitmweb mitmdump ruff schemathesis vol volshell; do
     ln -sf "/opt/adlab/venv-tools/bin/${tool}" "/usr/local/bin/${tool}"

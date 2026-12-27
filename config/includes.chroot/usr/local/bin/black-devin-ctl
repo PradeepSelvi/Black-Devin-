@@ -35,12 +35,14 @@ Usage:
   black-devin-ctl mode <daily|lab|tor|airgap>
   black-devin-ctl vpn-killswitch [status | enable <iface> | disable]
   black-devin-ctl usbguard-init
-  black-devin-ctl hardware-privacy [status | cam-off | cam-on | mic-mute | mic-unmute]
+  black-devin-ctl hardware-privacy [status | cam-off [--persist] | cam-on [--persist] | mic-mute | mic-unmute]
   black-devin-ctl signing-key [status | generate | trust <pubkey_file>]
   black-devin-ctl privacy-audit
   black-devin-ctl panic
   black-devin-ctl battery-cap [status | set <60|80|100>]
   black-devin-ctl repair [network | audio | disk | printing-on | printing-off]
+  black-devin-ctl disk-encrypt [status | recovery-key <luks-dev> | enroll-tpm2 <luks-dev>]
+  black-devin-ctl apt-repo [status | enable [--url <url>] | disable]
   black-devin-ctl mac [status | refresh <iface>]
   black-devin-ctl lab create <name> [--image kali|debian|ubuntu|alpine|<img_ref>] [--isolated]
   black-devin-ctl lab enter <name>
@@ -849,6 +851,7 @@ cmd_sync_tools() {
         wafw00f smbclient ldap-utils hping3 netdiscover rkhunter \
         gocryptfs cryfs sirikali onionshare nyx seahorse pass opensnitch python3-opensnitch-ui \
         minisign xclip rfkill libnotify-bin borgbackup vorta restic blueman arandr chkrootkit redshift-gtk \
+        systemd-cryptsetup tpm2-tools mokutil \
         gnome-software gnome-software-plugin-flatpak libspa-0.2-bluetooth ffmpeg gstreamer1.0-libav gstreamer1.0-plugins-good cups system-config-printer \
         cppcheck clang-tidy clang-format shfmt python3-mypy python3-flake8 \
         lcov gcovr zzuf apache2-utils mariadb-client mycli buildah zoxide ncdu \
@@ -1103,7 +1106,10 @@ cmd_upgrade() {
     if [[ -x /usr/local/sbin/black-devin-pre-upgrade-snapshot ]]; then
         /usr/local/sbin/black-devin-pre-upgrade-snapshot || true
     fi
-    DEBIAN_FRONTEND=noninteractive apt-get install -y "${tmp_dir}/${deb_name}"
+    DEBIAN_FRONTEND=noninteractive apt-get install -y \
+        -o Dpkg::Options::="--force-confdef" \
+        -o Dpkg::Options::="--force-confold" \
+        "${tmp_dir}/${deb_name}"
     badge_ok "Upgraded black-devin-base to v$(dpkg-query -W -f='${Version}' black-devin-base)."
 
     if [[ "${full_sync}" -eq 1 ]]; then
@@ -1224,12 +1230,19 @@ cmd_usbguard_init() {
 
 cmd_hardware_privacy() {
     local sub="${1:-status}"
+    local flag="${2:-}"
+    local bl_cfg="/etc/modprobe.d/99-black-devin-webcam.conf"
     case "${sub}" in
         status)
             if lsmod | grep -q '^uvcvideo '; then
                 badge_warn "Webcam driver (uvcvideo): LOADED"
             else
                 badge_ok "Webcam driver (uvcvideo): unloaded/blocked"
+            fi
+            if [[ -f "${bl_cfg}" ]]; then
+                badge_ok "Webcam persistent blacklist: ACTIVE (${bl_cfg})"
+            else
+                badge_warn "Webcam persistent blacklist: inactive (use: sudo black-devin-ctl hardware-privacy cam-off --persist)"
             fi
             if command -v pactl >/dev/null 2>&1; then
                 echo "  Mic mute: $(pactl get-source-mute @DEFAULT_SOURCE@ 2>/dev/null || echo unknown)"
@@ -1240,10 +1253,23 @@ cmd_hardware_privacy() {
         cam-off)
             require_root hardware-privacy cam-off
             modprobe -r uvcvideo 2>/dev/null || true
-            badge_ok "Webcam driver (uvcvideo) unloaded."
+            if [[ "${flag}" == "--persist" ]]; then
+                cat > "${bl_cfg}" <<'EOF'
+# Managed by black-devin-ctl hardware-privacy cam-off --persist
+blacklist uvcvideo
+install uvcvideo /bin/false
+EOF
+                chmod 0644 "${bl_cfg}"
+                badge_ok "Webcam driver (uvcvideo) unloaded and persistently blacklisted."
+            else
+                badge_ok "Webcam driver (uvcvideo) unloaded (runtime only; add --persist to survive reboot)."
+            fi
             ;;
         cam-on)
             require_root hardware-privacy cam-on
+            if [[ "${flag}" == "--persist" ]]; then
+                rm -f "${bl_cfg}"
+            fi
             modprobe uvcvideo 2>/dev/null || true
             badge_ok "Webcam driver (uvcvideo) loaded."
             ;;
@@ -1434,6 +1460,108 @@ cmd_repair() {
     esac
 }
 
+cmd_disk_encrypt() {
+    local sub="${1:-status}"
+    shift || true
+    case "${sub}" in
+        -h|--help|help)
+            cat <<'EOF'
+Usage:
+  black-devin-ctl disk-encrypt status
+  sudo black-devin-ctl disk-encrypt recovery-key <luks-dev>
+  sudo black-devin-ctl disk-encrypt enroll-tpm2 <luks-dev>
+EOF
+            ;;
+        status)
+            echo -e "${C_CYAN}=== Black Devin LUKS2 & TPM 2.0 Status ===${C_RESET}"
+            if [[ -e /dev/tpmrm0 ]]; then
+                badge_ok "TPM 2.0 device present: /dev/tpmrm0"
+            else
+                badge_warn "TPM 2.0 device (/dev/tpmrm0) not present on this host/VM"
+            fi
+            if command -v systemd-cryptenroll >/dev/null 2>&1; then
+                badge_ok "systemd-cryptenroll: available"
+            else
+                badge_warn "systemd-cryptenroll: missing (install systemd-cryptsetup)"
+            fi
+            echo "  Encrypted block devices:"
+            lsblk -o NAME,FSTYPE,SIZE,TYPE,MOUNTPOINT 2>/dev/null | awk 'NR==1 || $2=="crypto_LUKS" || $4=="crypt" {print "    "$0}' || true
+            ;;
+        recovery-key)
+            local dev="${1:-}"
+            [[ -b "${dev}" ]] || { echo "ERROR: Valid LUKS2 block device required (e.g. /dev/sda2)." >&2; exit 1; }
+            require_root disk-encrypt recovery-key "${dev}"
+            command -v cryptsetup >/dev/null 2>&1 && cryptsetup isLuks "${dev}" || { echo "ERROR: ${dev} is not a LUKS container." >&2; exit 1; }
+            command -v systemd-cryptenroll >/dev/null 2>&1 || { echo "ERROR: systemd-cryptenroll is not installed." >&2; exit 1; }
+            systemd-cryptenroll --recovery-key "${dev}"
+            badge_ok "Recovery key enrolled on ${dev}. Store it safely offline!"
+            ;;
+        enroll-tpm2)
+            local dev="${1:-}"
+            [[ -b "${dev}" ]] || { echo "ERROR: Valid LUKS2 block device required (e.g. /dev/sda2)." >&2; exit 1; }
+            require_root disk-encrypt enroll-tpm2 "${dev}"
+            [[ -e /dev/tpmrm0 ]] || { echo "ERROR: /dev/tpmrm0 not found; TPM 2.0 hardware/vTPM required." >&2; exit 1; }
+            command -v cryptsetup >/dev/null 2>&1 && cryptsetup isLuks "${dev}" || { echo "ERROR: ${dev} is not a LUKS container." >&2; exit 1; }
+            command -v systemd-cryptenroll >/dev/null 2>&1 || { echo "ERROR: systemd-cryptenroll is not installed." >&2; exit 1; }
+            echo "==> Enrolling TPM 2.0 PCR 7 (Secure Boot state) on ${dev}..."
+            systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 "${dev}"
+            badge_ok "TPM 2.0 unlock enrolled on ${dev}."
+            echo "  IMPORTANT: Keep a recovery key ('disk-encrypt recovery-key ${dev}') and run: sudo update-initramfs -u"
+            ;;
+        *)
+            echo "ERROR: Use: disk-encrypt [status | recovery-key <luks-dev> | enroll-tpm2 <luks-dev>]" >&2
+            exit 1
+            ;;
+    esac
+}
+
+cmd_apt_repo() {
+    local sub="${1:-status}"
+    shift || true
+    local list_file="/etc/apt/sources.list.d/black-devin-apt.list"
+    local keyring="/etc/apt/keyrings/black-devin-archive.gpg"
+    local default_url="https://pradeepselvi.github.io/Black-Devin-"
+    case "${sub}" in
+        status)
+            if [[ -f "${list_file}" ]]; then
+                badge_ok "Black Devin APT repo enabled (${list_file}):"
+                cat "${list_file}"
+            else
+                badge_warn "Black Devin APT repo not enabled (opt in with: sudo black-devin-ctl apt-repo enable)"
+            fi
+            ;;
+        enable)
+            local url="${default_url}"
+            if [[ "${1:-}" == "--url" && -n "${2:-}" ]]; then
+                url="${2%/}"
+            fi
+            [[ "${url}" =~ ^https:// ]] || { echo "ERROR: APT repo URL must use https:// (got: '${url}')." >&2; exit 1; }
+            require_root apt-repo enable
+            mkdir -p /etc/apt/keyrings /etc/apt/sources.list.d
+            if curl -fsSL --connect-timeout 10 "${url}/black-devin-archive.gpg" -o "${keyring}" 2>/dev/null && [[ -s "${keyring}" ]]; then
+                chmod 0644 "${keyring}"
+                echo "deb [signed-by=${keyring}] ${url} trixie main" > "${list_file}"
+                badge_ok "Enabled signed Black Devin APT repo (${url})."
+            else
+                rm -f "${keyring}"
+                echo "ERROR: Could not fetch ${url}/black-devin-archive.gpg. Ensure the signed GitHub Pages APT repo is published." >&2
+                exit 1
+            fi
+            chmod 0644 "${list_file}"
+            echo "  Run: sudo apt-get update && sudo apt-get install --only-upgrade black-devin-base"
+            ;;
+        disable)
+            require_root apt-repo disable
+            rm -f "${list_file}"
+            badge_ok "Disabled Black Devin APT repo (${list_file} removed)."
+            ;;
+        *)
+            echo "ERROR: Use: apt-repo [status | enable [--url <https://...>] | disable]" >&2
+            exit 1
+            ;;
+    esac
+}
+
 shift || true
 case "$ACTION" in
     status)           cmd_status "$@" ;;
@@ -1451,6 +1579,8 @@ case "$ACTION" in
     panic)            cmd_panic "$@" ;;
     battery-cap)      cmd_battery_cap "$@" ;;
     repair)           cmd_repair "$@" ;;
+    disk-encrypt)     cmd_disk_encrypt "$@" ;;
+    apt-repo)         cmd_apt_repo "$@" ;;
     mac)              cmd_mac "$@" ;;
     lab)              cmd_lab "$@" ;;
     net)              cmd_net "$@" ;;

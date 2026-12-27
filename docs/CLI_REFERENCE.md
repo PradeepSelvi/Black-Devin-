@@ -1,6 +1,6 @@
 # Black Devin CLI & Operator Reference
 
-Complete command reference for **Black Devin `v2.1.1`** — unified control plane, on-demand software provisioning, privacy/sovereignty tools, defensive labs, and desktop shortcuts.
+Complete command reference for **Black Devin `v2.2.0`** — unified control plane, on-demand software provisioning, privacy/sovereignty tools, defensive labs, and desktop shortcuts.
 
 ---
 
@@ -40,7 +40,9 @@ Complete command reference for **Black Devin `v2.1.1`** — unified control plan
 | `sudo black-devin-ctl vpn-killswitch disable` | `sudo` | Removes kill-switch rules and restores normal outbound traffic |
 | `sudo black-devin-ctl mac refresh <iface>` | `sudo` | Randomizes MAC address on `<iface>` via `macchanger` |
 | `sudo black-devin-ctl usbguard-init` | `sudo` | Generates USB allowlist from currently connected devices (non-empty check) and enables `usbguard` |
-| `black-devin-ctl hardware-privacy [status\|cam-off\|cam-on\|mic-mute\|mic-unmute]` | User / `sudo` | Toggles `uvcvideo` webcam driver and default microphone mute |
+| `black-devin-ctl hardware-privacy [status\|cam-off [--persist]\|cam-on [--persist]\|mic-mute\|mic-unmute]` | User / `sudo` | Toggles `uvcvideo` webcam driver (optional `--persist` blacklist) and default microphone mute |
+| `black-devin-ctl disk-encrypt [status\|recovery-key <dev>\|enroll-tpm2 <dev>]` | User / `sudo` | Manages LUKS2 recovery keys and TPM 2.0 PCR 7 auto-unlock (`systemd-cryptenroll`) |
+| `black-devin-ctl apt-repo [status\|enable [--url <url>]\|disable]` | User / `sudo` | Opt-in signed GitHub Pages APT repository for `black-devin-base` updates |
 | `black-devin-ctl panic` | User | Runs `black-devin-panic` (drop `sudo`, clear clipboard, unmount FUSE vaults, lock screen) |
 | `black-devin-ctl battery-cap [status\|set <60\|80\|100>]` | User / `sudo` | Manages laptop battery charge threshold via TLP drop-in |
 | `black-devin-ctl repair [network\|audio\|disk\|printing-on\|printing-off]` | User / `sudo` | One-command Quick Repair for Wi-Fi/DNS, PipeWire audio, disk cleanup & opt-in CUPS printing |
@@ -70,9 +72,9 @@ Complete command reference for **Black Devin `v2.1.1`** — unified control plan
 
 Run `black-devin-setup list` to view live status, or `sudo black-devin-setup <mod1> [mod2 ...]`:
 
-| Category | Modules (`25` total) |
+| Category | Modules (`26` total) |
 | --- | --- |
-| **App Store & IDEs** | `flathub`, `vscodium`, `vscode`, `dbeaver` |
+| **App Store & IDEs** | `flathub`, `vscodium`, `vscode`, `vscode-insiders`, `dbeaver` |
 | **Dev Toolchains, QA & Cloud** | `rust`, `go`, `node`, `docker`, `playwright`, `bruno`, `k6`, `k8s` (`kubectl`, `helm`, `k9s`) |
 | **Cybersecurity, OSINT & DFIR** | `mitmproxy`, `ghidra`, `burp`, `zaproxy`, `seclists`, `osint-pro` (`maigret`, `theHarvester`), `dfir-pro` (`plaso`, `autopsy`) |
 | **Privacy, Compatibility & Creative** | `tor-browser`, `wine`, `creative` (`gimp`, `inkscape`, `libreoffice-draw`) |

@@ -1,0 +1,21 @@
+#!/bin/sh
+# Black Devin base package pre-installation script
+# Ensures the 'proc' system group and auth daemon memberships exist BEFORE dpkg
+# unpacks systemd drop-ins using SupplementaryGroups=proc (prevents 216/GROUP
+# login failures even if an upgrade is interrupted mid-unpack).
+set -e
+
+case "${1:-}" in
+    install|upgrade)
+        if command -v groupadd >/dev/null 2>&1; then
+            groupadd --system -f proc 2>/dev/null || true
+        fi
+        for u in polkitd lightdm bd-oobe; do
+            if id "$u" >/dev/null 2>&1 && command -v usermod >/dev/null 2>&1; then
+                usermod -aG proc "$u" 2>/dev/null || true
+            fi
+        done
+        ;;
+esac
+
+exit 0

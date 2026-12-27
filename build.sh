@@ -197,6 +197,9 @@ if [[ -f "${LOCK_FILE}" ]]; then
     rm -rf "${WORK_DIR}/config/includes.chroot/tmp/bd-toolchains"
     mkdir -p "${WORK_DIR}/config/includes.chroot/tmp/bd-toolchains"
     cp -f "${LOCK_FILE}" "${WORK_DIR}/config/includes.chroot/tmp/bd-toolchains/toolchains.lock"
+    if [[ -f "${WORK_DIR}/config/pip-tools.requirements.txt" ]]; then
+        cp -f "${WORK_DIR}/config/pip-tools.requirements.txt" "${WORK_DIR}/config/includes.chroot/tmp/bd-toolchains/pip-tools.requirements.txt"
+    fi
     fetch_verified_toolchain "${GO_FILE}" "${GO_URL}" "${GO_SHA256}"
     fetch_verified_toolchain "${ANDROID_CMDLINE_FILE}" "${ANDROID_CMDLINE_URL}" "${ANDROID_CMDLINE_SHA256}"
     fetch_verified_toolchain "${GHIDRA_FILE}" "${GHIDRA_URL}" "${GHIDRA_SHA256}"

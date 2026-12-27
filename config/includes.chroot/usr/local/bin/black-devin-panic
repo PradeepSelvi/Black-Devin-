@@ -3,8 +3,10 @@
 # Drops sudo credentials, clears clipboards, unmounts encrypted user vaults, and locks the screen.
 set -uo pipefail
 
-# 1. Drop cached sudo credentials immediately
+# 1. Drop cached sudo credentials and flush unlocked SSH/GPG agent secrets
 command -v sudo >/dev/null 2>&1 && sudo -K >/dev/null 2>&1 || true
+command -v ssh-add >/dev/null 2>&1 && ssh-add -D >/dev/null 2>&1 || true
+command -v gpgconf >/dev/null 2>&1 && gpgconf --reload gpg-agent >/dev/null 2>&1 || true
 
 # 2. Clear X11 clipboard & primary selection + clipman history
 if command -v xclip >/dev/null 2>&1 && [[ -n "${DISPLAY:-}" ]]; then

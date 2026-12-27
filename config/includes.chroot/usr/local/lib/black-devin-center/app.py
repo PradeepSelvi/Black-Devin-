@@ -6,12 +6,13 @@ import shlex
 import shutil
 import subprocess
 import sys
+import threading
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 import backend  # noqa: E402
 import style  # noqa: E402
@@ -75,6 +76,7 @@ class ControlCenterWindow(Adw.ApplicationWindow):
         self.stack.set_vexpand(True)
         root.append(self.stack)
 
+        self._load_gen = 0
         self._rebuild_pages()
 
     def _toast(self, text: str) -> None:
@@ -88,6 +90,7 @@ class ControlCenterWindow(Adw.ApplicationWindow):
             self.stack.remove(child)
 
     def _rebuild_pages(self) -> None:
+        self._load_gen += 1
         cur = self.stack.get_visible_child_name() or "overview"
         self._clear_stack()
         self.stack.add_titled_with_icon(self._build_overview_page(), "overview", "Overview", "computer-symbolic")
@@ -305,14 +308,37 @@ class ControlCenterWindow(Adw.ApplicationWindow):
         matrix = _make_card("Installed Toolchain Matrix")
         lb = Gtk.ListBox()
         lb.add_css_class("boxed-list")
-        for name, ver in backend.get_toolchain_matrix():
-            ar = Adw.ActionRow()
-            ar.set_use_markup(False)
-            ar.set_title(name)
-            ar.set_subtitle(ver)
-            lb.append(ar)
+        loading = Adw.ActionRow()
+        loading.set_use_markup(False)
+        loading.set_title("Scanning installed toolchains…")
+        loading.set_subtitle("Running probes in background so UI stays responsive")
+        lb.append(loading)
         matrix.append(lb)
         box.append(matrix)
+
+        gen = self._load_gen
+
+        def _populate(rows: list[tuple[str, str]]) -> bool:
+            if gen != self._load_gen:
+                return False
+            while True:
+                child = lb.get_first_child()
+                if child is None:
+                    break
+                lb.remove(child)
+            for name, ver in rows:
+                ar = Adw.ActionRow()
+                ar.set_use_markup(False)
+                ar.set_title(name)
+                ar.set_subtitle(ver)
+                lb.append(ar)
+            return False
+
+        def _worker() -> None:
+            rows = backend.get_toolchain_matrix()
+            GLib.idle_add(_populate, rows)
+
+        threading.Thread(target=_worker, daemon=True).start()
         return self._wrap_scroll(box)
 
     def _build_auth_page(self) -> Gtk.Widget:
@@ -371,25 +397,48 @@ class ControlCenterWindow(Adw.ApplicationWindow):
         )
         lb = Gtk.ListBox()
         lb.add_css_class("boxed-list")
-        for m in backend.get_setup_modules():
-            ar = Adw.ActionRow()
-            ar.set_use_markup(False)
-            ar.set_title(m["title"])
-            ar.set_subtitle(m["description"])
-            if m["installed"]:
-                tag = Gtk.Label(label="Installed")
-                tag.add_css_class("bd-pill-daily")
-                ar.add_suffix(tag)
-            else:
-                btn = Gtk.Button(label="Install", valign=Gtk.Align.CENTER)
-                btn.connect("clicked", lambda *_, mid=m["id"], title=m["title"]: (
-                    _run_in_terminal(f"Install {title}", f"sudo black-devin-setup {mid}"),
-                    self._toast(f"Installing {title}…"),
-                ))
-                ar.add_suffix(btn)
-            lb.append(ar)
+        loading = Adw.ActionRow()
+        loading.set_use_markup(False)
+        loading.set_title("Checking installed modules…")
+        loading.set_subtitle("Probing APT, Flatpak, and toolchain binaries in background")
+        lb.append(loading)
         card.append(lb)
         box.append(card)
+
+        gen = self._load_gen
+
+        def _populate_mods(mods: list[dict]) -> bool:
+            if gen != self._load_gen:
+                return False
+            while True:
+                child = lb.get_first_child()
+                if child is None:
+                    break
+                lb.remove(child)
+            for m in mods:
+                ar = Adw.ActionRow()
+                ar.set_use_markup(False)
+                ar.set_title(m["title"])
+                ar.set_subtitle(m["description"])
+                if m["installed"]:
+                    tag = Gtk.Label(label="Installed")
+                    tag.add_css_class("bd-pill-daily")
+                    ar.add_suffix(tag)
+                else:
+                    btn = Gtk.Button(label="Install", valign=Gtk.Align.CENTER)
+                    btn.connect("clicked", lambda *_, mid=m["id"], title=m["title"]: (
+                        _run_in_terminal(f"Install {title}", f"sudo black-devin-setup {mid}"),
+                        self._toast(f"Installing {title}…"),
+                    ))
+                    ar.add_suffix(btn)
+                lb.append(ar)
+            return False
+
+        def _worker_mods() -> None:
+            mods = backend.get_setup_modules()
+            GLib.idle_add(_populate_mods, mods)
+
+        threading.Thread(target=_worker_mods, daemon=True).start()
         return self._wrap_scroll(box)
 
 

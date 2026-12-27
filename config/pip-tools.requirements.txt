@@ -1,0 +1,11 @@
+# Black Devin pinned PyPI tools for /opt/adlab/venv-tools (Debian 13 / Python 3.13)
+# Verified against Black Devin v2.1.1 chroot build log.
+frida==17.32.3
+frida-tools==14.13.2
+bandit==1.9.4
+semgrep==1.190.0
+locust==2.48.0
+mitmproxy==12.3.2
+ruff==0.17.8
+schemathesis==4.36.5
+volatility3==2.28.2

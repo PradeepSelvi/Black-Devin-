@@ -4,7 +4,7 @@
 # and continues cleanly through remaining modules if any single module fails.
 set -uo pipefail
 
-TARGETS_LIST=(flathub vscodium vscode rust go node docker mitmproxy ghidra burp zaproxy seclists playwright bruno k6 k8s osint-pro dfir-pro tor-browser wine dbeaver creative local-ai nvidia gaming)
+TARGETS_LIST=(flathub vscodium vscode vscode-insiders rust go node docker mitmproxy ghidra burp zaproxy seclists playwright bruno k6 k8s osint-pro dfir-pro tor-browser wine dbeaver creative local-ai nvidia gaming)
 
 INVOKE_USER="${SUDO_USER:-${USER:-root}}"
 INVOKE_HOME="$(getent passwd "$INVOKE_USER" 2>/dev/null | cut -d: -f6 || echo "${HOME:-/root}")"
@@ -22,6 +22,7 @@ is_installed() {
         flathub)   command -v flatpak >/dev/null 2>&1 && flatpak remotes 2>/dev/null | grep -qw flathub ;;
         vscodium)  command -v codium >/dev/null 2>&1 ;;
         vscode)    command -v code >/dev/null 2>&1 ;;
+        vscode-insiders) command -v code-insiders >/dev/null 2>&1 ;;
         rust)      [[ -x /opt/rust/cargo/bin/rustc || -x "${INVOKE_HOME}/.cargo/bin/rustc" ]] || command -v rustc >/dev/null 2>&1 ;;
         go)        [[ -x /usr/local/go/bin/go ]] || command -v go >/dev/null 2>&1 ;;
         node)      command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 ;;
@@ -53,6 +54,7 @@ describe() {
         flathub)   echo "Add Flathub remote for Flatpak GUI apps" ;;
         vscodium)  echo "VSCodium open-source IDE (official signed APT repo)" ;;
         vscode)    echo "Visual Studio Code IDE (official Microsoft APT repo)" ;;
+        vscode-insiders) echo "Visual Studio Code Insiders preview IDE (Microsoft APT repo)" ;;
         rust)      echo "Rust toolchain via rustup (rustc, cargo) for ${INVOKE_USER}" ;;
         go)        echo "Go compiler toolchain (golang-go)" ;;
         node)      echo "Node.js + npm runtime" ;;
@@ -159,14 +161,62 @@ EOF
     apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y code
 }
 
+install_vscode_insiders() {
+    apt_update_once || return 1
+    DEBIAN_FRONTEND=noninteractive apt-get install -y curl gpg || return 1
+    mkdir -p /etc/apt/keyrings
+    curl --retry 3 -fsSL https://packages.microsoft.com/keys/microsoft.asc \
+        | gpg --dearmor -o /etc/apt/keyrings/microsoft-vscode.gpg --yes || return 1
+    cat > /etc/apt/sources.list.d/vscode.list <<'EOF'
+deb [arch=amd64 signed-by=/etc/apt/keyrings/microsoft-vscode.gpg] https://packages.microsoft.com/repos/code stable main
+EOF
+    chmod 0755 /etc/apt/keyrings
+    chmod 0644 /etc/apt/keyrings/microsoft-vscode.gpg /etc/apt/sources.list.d/vscode.list
+    if command -v debconf-set-selections >/dev/null 2>&1; then
+        echo "code-insiders code-insiders/add-microsoft-repo boolean false" | debconf-set-selections || true
+    fi
+    apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y code-insiders
+}
+
+run_downloaded_installer() {
+    local url="$1"
+    local interp="$2"
+    shift 2
+    local tmp_sh
+    tmp_sh="$(mktemp /tmp/bd-inst-XXXXXX.sh)"
+    curl --retry 3 --proto '=https' --tlsv1.2 -fsSL "${url}" -o "${tmp_sh}" || { rm -f "${tmp_sh}"; return 1; }
+    if [[ ! -s "${tmp_sh}" ]]; then
+        rm -f "${tmp_sh}"
+        echo "ERROR: Downloaded installer from ${url} is empty." >&2
+        return 1
+    fi
+    chmod 0700 "${tmp_sh}"
+    local rc=0
+    "${interp}" "${tmp_sh}" "$@" || rc=$?
+    rm -f "${tmp_sh}"
+    return "${rc}"
+}
+
 install_rust() {
     apt_update_once || return 1
     DEBIAN_FRONTEND=noninteractive apt-get install -y curl build-essential || return 1
-    if [[ "$INVOKE_USER" != "root" ]]; then
-        su - "$INVOKE_USER" -c 'curl --retry 3 --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y'
-    else
-        curl --retry 3 --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+    local tmp_sh
+    tmp_sh="$(mktemp /tmp/bd-rustup-XXXXXX.sh)"
+    curl --retry 3 --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o "${tmp_sh}" || { rm -f "${tmp_sh}"; return 1; }
+    if [[ ! -s "${tmp_sh}" ]]; then
+        rm -f "${tmp_sh}"
+        echo "ERROR: Downloaded rustup installer is empty." >&2
+        return 1
     fi
+    chmod 0644 "${tmp_sh}"
+    local rc=0
+    if [[ "$INVOKE_USER" != "root" ]]; then
+        su - "$INVOKE_USER" -c "sh '${tmp_sh}' -y" || rc=$?
+    else
+        sh "${tmp_sh}" -y || rc=$?
+    fi
+    rm -f "${tmp_sh}"
+    return "${rc}"
 }
 
 install_go() {
@@ -334,7 +384,7 @@ install_k8s() {
     kver="$(curl --retry 3 -fsSL https://dl.k8s.io/release/stable.txt)" || { rm -rf "${tmp_dir}"; return 1; }
     curl --retry 3 -fL "https://dl.k8s.io/release/${kver}/bin/linux/amd64/kubectl" -o "${tmp_dir}/kubectl" || { rm -rf "${tmp_dir}"; return 1; }
     install -m 0755 "${tmp_dir}/kubectl" /usr/local/bin/kubectl
-    curl --retry 3 -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash || { rm -rf "${tmp_dir}"; return 1; }
+    run_downloaded_installer "https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3" bash || { rm -rf "${tmp_dir}"; return 1; }
     k9s_url="$(curl --retry 3 -fsSL -H 'User-Agent: Black-Devin-Setup' https://api.github.com/repos/derailed/k9s/releases/latest \
         | jq -r '.assets[] | select(.name | test("Linux_amd64\\.tar\\.gz$")) | .browser_download_url' | head -n1)"
     if [[ -n "${k9s_url}" && "${k9s_url}" != "null" ]]; then
@@ -403,7 +453,7 @@ install_creative() {
 install_local_ai() {
     apt_update_once || return 1
     DEBIAN_FRONTEND=noninteractive apt-get install -y curl || return 1
-    curl --retry 3 -fsSL https://ollama.com/install.sh | sh || return 1
+    run_downloaded_installer "https://ollama.com/install.sh" sh || return 1
     systemctl disable ollama.service >/dev/null 2>&1 || true
     echo "==> Ollama installed (opt-in privacy default: disabled at boot)."
     echo "    Start anytime: sudo systemctl start ollama && ollama run qwen2.5-coder:7b"
@@ -414,7 +464,16 @@ install_nvidia() {
         sed -i -E 's/^(deb(-src)?\s+\S+\s+trixie\S*\s+main.*non-free-firmware)/\1 non-free/' /etc/apt/sources.list
     fi
     apt-get update && APT_UPDATED=1
-    DEBIAN_FRONTEND=noninteractive apt-get install -y nvidia-driver firmware-misc-nonfree
+    DEBIAN_FRONTEND=noninteractive apt-get install -y nvidia-driver firmware-misc-nonfree mokutil || return 1
+    if command -v mokutil >/dev/null 2>&1 && mokutil --sb-state 2>/dev/null | grep -qi 'SecureBoot enabled'; then
+        if [[ -f /var/lib/dkms/mok.pub ]]; then
+            echo "==> Secure Boot is ENABLED — importing DKMS Machine Owner Key (MOK)..."
+            echo "    Set a one-time password below and confirm 'Enroll MOK' on next reboot."
+            mokutil --import /var/lib/dkms/mok.pub || echo "WARN: Run 'sudo mokutil --import /var/lib/dkms/mok.pub' manually before reboot."
+        else
+            echo "WARN: Secure Boot is enabled; if NVIDIA kernel module fails to load, enroll /var/lib/dkms/mok.pub via mokutil --import."
+        fi
+    fi
     echo "==> NVIDIA driver installed (reboot required to activate)."
 }
 
@@ -477,6 +536,7 @@ for target in "$@"; do
         flathub)   install_flathub || rc=$? ;;
         vscodium)  install_vscodium || rc=$? ;;
         vscode)    install_vscode || rc=$? ;;
+        vscode-insiders) install_vscode_insiders || rc=$? ;;
         rust)      install_rust || rc=$? ;;
         go)        install_go || rc=$? ;;
         node)      install_node || rc=$? ;;

@@ -34,7 +34,7 @@ import subprocess
 import sys
 
 ALL_MODULES = [
-    "flathub", "vscodium", "vscode", "rust", "go", "node", "docker",
+    "flathub", "vscodium", "vscode", "vscode-insiders", "rust", "go", "node", "docker",
     "mitmproxy", "ghidra", "burp", "zaproxy", "seclists",
     "playwright", "bruno", "k6", "k8s",
     "osint-pro", "dfir-pro", "tor-browser", "wine", "dbeaver", "creative",
@@ -68,6 +68,8 @@ def is_installed(mod_id):
         return shutil.which("codium") is not None
     if mod_id == "vscode":
         return shutil.which("code") is not None
+    if mod_id == "vscode-insiders":
+        return shutil.which("code-insiders") is not None
     if mod_id == "rust":
         return os.access("/opt/rust/cargo/bin/rustc", os.X_OK) or shutil.which("rustc") is not None
     if mod_id == "go":
