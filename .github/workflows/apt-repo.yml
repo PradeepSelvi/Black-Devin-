@@ -33,9 +33,25 @@ jobs:
         run: |
           if [ -n "${APT_GPG_PRIVATE_KEY}" ]; then
             echo "==> Importing APT signing key..."
-            printf '%s\n' "${APT_GPG_PRIVATE_KEY}" | gpg --batch --import
+            PASS_FILE="$(mktemp /tmp/bd-import-pass-XXXXXX)"
+            KEY_FILE="$(mktemp /tmp/bd-import-key-XXXXXX)"
+            trap 'rm -f "${PASS_FILE}" "${KEY_FILE}"' EXIT
+            chmod 0600 "${PASS_FILE}" "${KEY_FILE}"
+            printf '%s\n' "${APT_GPG_PRIVATE_KEY}" | tr -d '\r' > "${KEY_FILE}"
+
+            if [ -n "${APT_GPG_PASSPHRASE}" ]; then
+              printf '%s' "${APT_GPG_PASSPHRASE}" > "${PASS_FILE}"
+              gpg --batch --yes --pinentry-mode loopback --passphrase-file "${PASS_FILE}" --import "${KEY_FILE}"
+            else
+              gpg --batch --yes --pinentry-mode loopback --passphrase "" --import "${KEY_FILE}"
+            fi
+
             KEY_ID="$(gpg --list-secret-keys --with-colons | awk -F: '/^sec:/ {print $5; exit}')"
-            APT_GPG_KEY_ID="${KEY_ID}" bash ./scripts/build-apt-repo.sh dist apt-repo trixie
+            if [ -z "${KEY_ID}" ]; then
+              echo "ERROR: No GPG secret key found after import. Verify APT_GPG_PRIVATE_KEY contains the full ASCII-armored PGP PRIVATE KEY BLOCK." >&2
+              exit 1
+            fi
+            APT_GPG_KEY_ID="${KEY_ID}" APT_GPG_PASSPHRASE="${APT_GPG_PASSPHRASE}" bash ./scripts/build-apt-repo.sh dist apt-repo trixie
           else
             bash ./scripts/build-apt-repo.sh dist apt-repo trixie
           fi

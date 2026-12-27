@@ -59,9 +59,27 @@ REL_FILE="${OUT_DIR}/dists/${DIST}/Release"
 
 if [[ -n "${APT_GPG_KEY_ID:-}" ]] && command -v gpg >/dev/null 2>&1; then
     echo "==> Signing APT Release with GPG key ${APT_GPG_KEY_ID}..."
-    gpg --batch --yes -u "${APT_GPG_KEY_ID}" -abs -o "${OUT_DIR}/dists/${DIST}/Release.gpg" "${REL_FILE}"
-    gpg --batch --yes -u "${APT_GPG_KEY_ID}" --clearsign -o "${OUT_DIR}/dists/${DIST}/InRelease" "${REL_FILE}"
+    PASS_FILE=""
+    cleanup_gpg_pass() {
+        [[ -n "${PASS_FILE}" && -f "${PASS_FILE}" ]] && rm -f "${PASS_FILE}" || true
+    }
+    trap cleanup_gpg_pass EXIT
+
+    GPG_SIGN_OPTS=(--batch --yes --pinentry-mode loopback)
+    if [[ -n "${APT_GPG_PASSPHRASE:-}" ]]; then
+        PASS_FILE="$(mktemp /tmp/bd-gpg-pass-XXXXXX)"
+        chmod 0600 "${PASS_FILE}"
+        printf '%s' "${APT_GPG_PASSPHRASE}" > "${PASS_FILE}"
+        GPG_SIGN_OPTS+=(--passphrase-file "${PASS_FILE}")
+    else
+        GPG_SIGN_OPTS+=(--passphrase "")
+    fi
+
+    gpg "${GPG_SIGN_OPTS[@]}" -u "${APT_GPG_KEY_ID}" -abs -o "${OUT_DIR}/dists/${DIST}/Release.gpg" "${REL_FILE}"
+    gpg "${GPG_SIGN_OPTS[@]}" -u "${APT_GPG_KEY_ID}" --clearsign -o "${OUT_DIR}/dists/${DIST}/InRelease" "${REL_FILE}"
     gpg --batch --yes --export "${APT_GPG_KEY_ID}" > "${OUT_DIR}/black-devin-archive.gpg"
+    cleanup_gpg_pass
+    PASS_FILE=""
 else
     echo "==> APT_GPG_KEY_ID not set; generated unsigned repo metadata (configure APT_GPG_PRIVATE_KEY secret for signed InRelease)."
 fi
