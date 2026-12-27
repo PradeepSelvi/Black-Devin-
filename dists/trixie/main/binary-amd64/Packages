@@ -1,0 +1,20 @@
+Package: black-devin-base
+Version: 2.2.0
+Architecture: all
+Maintainer: PradeepKumar <pradeepkumar@black-devin.local>
+Depends: bash, coreutils, sudo, ufw, systemd
+Suggests: python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1
+Filename: pool/main/b/black-devin-base/black-devin-base_2.2.0_all.deb
+Size: 303060
+MD5sum: 3b36a65249c1f8dedcc84f29fb9f672f
+SHA1: dbb0fee5009639857be421455964c15dd8240ab3
+SHA256: ebc0a6ae35a787525f75310328ddbc8a0ade207205d921c1a31fc2b719020022
+Section: admin
+Priority: optional
+Description: Black Devin core CLI tools, OOBE wizard, security defaults, and metadata
+ Provides the Black Devin control plane (black-devin-ctl), on-demand setup
+ tool (black-devin-setup), GTK4/Libadwaita First-Boot OOBE onboarding wizard
+ (black-devin-oobe + Polkit helper), Firefox Cyber Lab launcher, bash
+ completions, network/kernel privacy hardening drop-ins, and
+ /etc/black-devin-release.
+
