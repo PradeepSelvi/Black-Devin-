@@ -3,6 +3,21 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1] - 2026-12-27
+
+**Reliability, Upgrade-Safety & Polish Patch — Calamares `umount` Fix, `black-devin-base` `postinst`, `conffiles` Sync, Ollama Launcher & `sync-tools` Parity.**
+
+### Fixed
+- **Calamares final `umount` failure (`Could not unmount the root of the target system`):**
+  - `black-devin-bootloader-config` now installs a tagged temporary `${ROOT}/usr/sbin/policy-rc.d` (`exit 101`) and disables APT `Post-Invoke-Success` hooks against the offline pool so daemons (`packagekit`, `gpg-agent`, etc.) cannot spawn inside `${ROOT}` during install steps.
+  - `black-devin-postinstall` now includes `proc` in the fallback `bd-oobe` account, removes the tagged temporary `policy-rc.d`, flushes buffers (`sync` + `udevadm settle`), terminates only stray processes rooted inside `${ROOT}`, and lazily unmounts leftover `os-prober`/`tmp` submounts before Calamares `umount`.
+- **Upgraded `< v2.0.0` VMs dropping to `tty1` (`216/GROUP` missing `proc` group):** Added `packages/black-devin-base/DEBIAN/postinst` (`0755`) to idempotently create the `proc` system group, add `polkitd`/`lightdm`/`bd-oobe`, normalize permissions, keep Bluetooth `AutoEnable=false`, remove `gnome-software` autostart, reload systemd, and enable Black Devin services without killing active graphical sessions.
+- **`black-devin-base` `DEBIAN/conffiles` sync (`26` → `44` `/etc/` files):** Added all user-configurable `/etc/` files shipped by `build-deb.sh` (excluding `/etc/black-devin-release`) plus CI assertions for both `DEBIAN/postinst` executability and 100% `conffiles` coverage.
+- **In-place `sync-tools` parity:** `black-devin-ctl upgrade --full` (`sync-tools`) now also installs SHA256-verified `uv 0.14.0` and `mise v2026.12.19` when missing on older systems.
+
+### Added
+- **Ollama (`local-ai`) Discoverability:** Added `bd-ollama-ai.desktop` (`01 - Development`, searchable as `ollama`/`ai`/`llm`/`local-ai`), Control Center **Dev & Labs** button & toolchain matrix row, `black-devin-ctl doctor` status line, and an explicit `ollama` CLI hint when `black-devin-setup local-ai` skips as already installed.
+
 ## [2.1.0] - 2026-12-26
 
 **Developer & Mainstream Adoption Pack — Auto-Rollback Snapshots, GUI App Store, `uv` + `mise`, Opt-In Local AI / NVIDIA / Gaming, Quick Repair & Visual Showcase.**

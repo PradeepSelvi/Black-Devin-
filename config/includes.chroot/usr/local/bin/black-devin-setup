@@ -466,6 +466,9 @@ for target in "$@"; do
     echo "=== [black-devin-setup] Module: ${target} ==="
     if is_installed "$target"; then
         echo "[OK] ${target} is already installed — skipping."
+        if [[ "$target" == "local-ai" ]]; then
+            echo "    Tip: Run 'sudo systemctl start ollama && ollama run llama3.2:3b' (command is 'ollama', not 'local-ai')."
+        fi
         SUCCEEDED+=("${target}")
         continue
     fi

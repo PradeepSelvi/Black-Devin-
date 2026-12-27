@@ -72,7 +72,8 @@ jobs:
             config/includes.chroot/usr/local/bin/firefox-lab \
             config/includes.chroot/usr/local/sbin/black-devin-oobe-handoff-cleanup \
             config/includes.chroot/lib/live/config/9991-black-devin-groups \
-            config/includes.chroot/lib/live/config/9992-black-devin-oobe; do
+            config/includes.chroot/lib/live/config/9992-black-devin-oobe \
+            packages/black-devin-base/DEBIAN/postinst; do
             sh -n "$s"
           done
 
@@ -103,7 +104,8 @@ jobs:
             config/includes.chroot/usr/local/sbin/black-devin-pre-upgrade-snapshot \
             config/includes.chroot/usr/local/sbin/black-devin-oobe-handoff-cleanup \
             config/includes.chroot/lib/live/config/9991-black-devin-groups \
-            config/includes.chroot/lib/live/config/9992-black-devin-oobe
+            config/includes.chroot/lib/live/config/9992-black-devin-oobe \
+            packages/black-devin-base/DEBIAN/postinst
 
       - name: Validate config/toolchains.lock SHA256 pins
         run: |
@@ -211,8 +213,37 @@ jobs:
       - name: Build and inspect black-devin-base .deb package
         run: |
           bash ./scripts/build-deb.sh dist
-          dpkg-deb --info dist/black-devin-base_*.deb
-          dpkg-deb --contents dist/black-devin-base_*.deb
+          DEB="$(ls dist/black-devin-base_*.deb)"
+          dpkg-deb --info "${DEB}"
+          dpkg-deb --contents "${DEB}"
+          python3 - "${DEB}" <<'PYEOF'
+          import os, subprocess, sys, tempfile
+          deb = sys.argv[1]
+          with tempfile.TemporaryDirectory() as td:
+              subprocess.check_call(["dpkg-deb", "-e", deb, os.path.join(td, "DEBIAN")])
+              postinst = os.path.join(td, "DEBIAN", "postinst")
+              assert os.path.isfile(postinst), "DEBIAN/postinst missing from .deb"
+              assert os.access(postinst, os.X_OK), "DEBIAN/postinst is not executable"
+              conffiles = {
+                  ln.strip()
+                  for ln in open(os.path.join(td, "DEBIAN", "conffiles"), encoding="utf-8")
+                  if ln.strip()
+              }
+          contents = subprocess.check_output(["dpkg-deb", "--contents", deb], text=True)
+          etc_files = set()
+          for line in contents.splitlines():
+              parts = line.split(None, 5)
+              if len(parts) < 6 or parts[0].startswith("d"):
+                  continue
+              path = parts[5].lstrip(".")
+              if path.startswith("/etc/") and path != "/etc/black-devin-release":
+                  etc_files.add(path)
+          missing = sorted(etc_files - conffiles)
+          extra = sorted(conffiles - etc_files)
+          assert not missing, f"/etc files missing from DEBIAN/conffiles: {missing}"
+          assert not extra, f"Stale entries in DEBIAN/conffiles: {extra}"
+          print(f"OK: DEBIAN/postinst executable and all {len(conffiles)} /etc conffiles verified.")
+          PYEOF
 
       - name: Non-destructive CLI smoke tests
         run: |

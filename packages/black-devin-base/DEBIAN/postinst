@@ -1,0 +1,58 @@
+#!/bin/sh
+# Black Devin base package post-installation script
+# Ensures upgraded pre-v2.0.0 systems receive the 'proc' group, permissions,
+# privacy defaults, and systemd unit enablement safely without killing active
+# graphical sessions (never restarts systemd-logind or lightdm here).
+set -e
+
+case "${1:-}" in
+    configure)
+        # Ensure 'proc' group exists for /proc hidepid drop-ins (avoids 216/GROUP)
+        if command -v groupadd >/dev/null 2>&1; then
+            groupadd --system -f proc 2>/dev/null || true
+        fi
+        for u in polkitd lightdm bd-oobe; do
+            if id "$u" >/dev/null 2>&1 && command -v usermod >/dev/null 2>&1; then
+                usermod -aG proc "$u" 2>/dev/null || true
+            fi
+        done
+
+        # Normalize critical directory & keyring permissions
+        mkdir -p /etc/apt/keyrings /var/log/sudo-io /var/lib/black-devin
+        chmod 0755 /etc/apt/keyrings /var/lib/black-devin 2>/dev/null || true
+        find /etc/apt/keyrings -maxdepth 1 -type f -name '*.gpg' -exec chmod 0644 {} + 2>/dev/null || true
+        chmod 0700 /var/log/sudo-io 2>/dev/null || true
+        if [ -d /etc/sudoers.d ]; then
+            chmod 0750 /etc/sudoers.d 2>/dev/null || true
+        fi
+
+        # Keep Bluetooth silent at boot if bluez config exists
+        if [ -f /etc/bluetooth/main.conf ]; then
+            if grep -qE '^#?AutoEnable=' /etc/bluetooth/main.conf; then
+                sed -i -r 's|^#?AutoEnable=.*|AutoEnable=false|' /etc/bluetooth/main.conf || true
+            elif grep -q '^\[Policy\]' /etc/bluetooth/main.conf; then
+                sed -i '/^\[Policy\]/a AutoEnable=false' /etc/bluetooth/main.conf || true
+            else
+                printf '\n[Policy]\nAutoEnable=false\n' >> /etc/bluetooth/main.conf
+            fi
+        fi
+
+        # Remove gnome-software background autostart to preserve lean idle RAM
+        rm -f /etc/xdg/autostart/org.gnome.Software.desktop
+
+        # Reload systemd when running live; always enable units cleanly
+        if command -v systemctl >/dev/null 2>&1; then
+            if [ -d /run/systemd/system ]; then
+                systemctl daemon-reload 2>/dev/null || true
+            fi
+            systemctl enable \
+                black-devin-oobe-cleanup.service \
+                black-devin-mount-hardening.service \
+                black-devin-provision.service \
+                black-devin-aide-init.service \
+                black-devin-adlab-isolation.service 2>/dev/null || true
+        fi
+        ;;
+esac
+
+exit 0

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ollama Local AI
+Comment=Private offline LLM engine (Ollama)
+Keywords=ollama;ai;llm;local-ai;chat;
+Icon=utilities-terminal
+Terminal=true
+Exec=bash -lc 'if ! command -v ollama >/dev/null 2>&1; then echo "Ollama (local-ai) is not installed yet."; read -r -p "Install it now via sudo black-devin-setup local-ai? [y/N] " ans; case "$ans" in [yY]*) sudo black-devin-setup local-ai ;; esac; fi; if command -v ollama >/dev/null 2>&1; then if ! systemctl is-active --quiet ollama.service 2>/dev/null; then echo "==> Starting ollama.service..."; sudo systemctl start ollama.service || true; fi; echo "=== Ollama Local AI Ready ==="; ollama --version; echo; echo "Installed models:"; ollama list 2>/dev/null || true; echo; echo "Quick start:"; echo "  ollama run llama3.2:3b        # Lightweight (great for VMs)"; echo "  ollama run qwen2.5-coder:7b   # Local coding assistant"; echo "  sudo systemctl stop ollama    # Stop service to free RAM"; echo; fi; exec bash'
+Categories=X-BlackDevin-Dev;Development;

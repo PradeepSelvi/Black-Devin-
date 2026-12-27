@@ -219,6 +219,7 @@ def get_toolchain_matrix() -> list[tuple[str, str]]:
         ("uv", ["uv", "--version"]),
         ("mise", ["mise", "--version"]),
         ("Software Store", None),
+        ("Ollama (Local AI)", None),
     ]
     rows: list[tuple[str, str]] = []
     for name, cmd in probes:
@@ -238,6 +239,8 @@ def get_toolchain_matrix() -> list[tuple[str, str]]:
             val = "Ready (aarch64, mips, riscv64, swtpm)" if (_which("qemu-system-aarch64") and _which("swtpm")) else "Not installed"
         elif name == "Software Store":
             val = "Ready (gnome-software)" if _which("gnome-software") else "Not installed"
+        elif name == "Ollama (Local AI)":
+            val = "Ready (ollama — opt-in service)" if _which("ollama") else "Opt-in (Modules → local-ai)"
         else:
             out = _run_short(cmd or [])
             val = out[:64] if out else "Not installed"

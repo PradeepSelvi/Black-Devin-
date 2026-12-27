@@ -89,7 +89,7 @@ else
     chroot "${ROOT}" useradd --system --create-home --home-dir /var/lib/black-devin-oobe \
         --shell /bin/sh --comment "Black Devin First-Boot Setup" bd-oobe || true
     chroot "${ROOT}" passwd -l bd-oobe >/dev/null 2>&1 || true
-    chroot "${ROOT}" usermod -aG netdev,video,audio bd-oobe 2>/dev/null || true
+    chroot "${ROOT}" usermod -aG netdev,video,audio,proc bd-oobe 2>/dev/null || true
 fi
 
 mkdir -p "${ROOT}/etc/lightdm/lightdm.conf.d" "${ROOT}/etc/sudoers.d" "${ROOT}/etc/polkit-1/rules.d"
@@ -124,5 +124,53 @@ polkit.addRule(function(action, subject) {
 });
 EOF
 chmod 0644 "${ROOT}/etc/polkit-1/rules.d/49-black-devin-oobe.rules"
+
+# Remove temporary Calamares policy-rc.d installed by black-devin-bootloader-config
+if [[ -f "${ROOT}/usr/sbin/policy-rc.d" ]] && grep -q '# black-devin-calamares-temp-policy-rcd' "${ROOT}/usr/sbin/policy-rc.d" 2>/dev/null; then
+    rm -f "${ROOT}/usr/sbin/policy-rc.d"
+fi
+
+# Safe pre-umount drain so Calamares's final umount step does not fail on busy FDs
+echo "==> [black-devin-postinstall] Flushing target filesystem and draining stray chroot processes..."
+sync || true
+if command -v udevadm >/dev/null 2>&1; then
+    udevadm settle --timeout=10 || true
+fi
+
+ROOT_REAL="$(readlink -f "${ROOT}" 2>/dev/null || printf '%s' "${ROOT}")"
+terminate_chroot_procs() {
+    local sig="$1"
+    local found=0
+    local p pid cmdline proc_root
+    for p in /proc/[0-9]*; do
+        pid="${p##*/}"
+        [[ "${pid}" == "$$" || "${pid}" == "${PPID:-0}" ]] && continue
+        proc_root="$(readlink -f "${p}/root" 2>/dev/null || true)"
+        [[ "${proc_root}" == "${ROOT_REAL}" ]] || continue
+        cmdline="$(tr '\0' ' ' < "${p}/cmdline" 2>/dev/null || true)"
+        case "${cmdline}" in
+            *calamares*|*black-devin-postinstall*) continue ;;
+        esac
+        kill "-${sig}" "${pid}" 2>/dev/null && found=1 || true
+    done
+    return "${found}"
+}
+if ! terminate_chroot_procs TERM; then
+    sleep 1
+    terminate_chroot_procs KILL || true
+fi
+
+# Lazily unmount any leftover nested submounts under os-prober or tmp only
+# (leaving Calamares's own extraMounts intact for its umount module).
+while IFS= read -r mp; do
+    [[ -n "${mp}" ]] && umount -l "${mp}" 2>/dev/null || true
+done < <(
+    awk -v r="${ROOT_REAL}" '
+        index($2, r "/var/lib/os-prober/") == 1 || index($2, r "/tmp/") == 1 { print $2 }
+    ' /proc/mounts 2>/dev/null | sort -r
+)
+
+sync || true
+sleep 1
 
 echo "==> [black-devin-postinstall] Done."

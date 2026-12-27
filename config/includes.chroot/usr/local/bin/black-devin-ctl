@@ -823,6 +823,7 @@ cmd_doctor() {
     printf "  qemu-arm:%s\n" "$(command -v qemu-system-aarch64 >/dev/null 2>&1 && echo ' installed' || echo ' missing')"
     printf "  uv:      %s\n" "$(uv --version 2>/dev/null | head -n1 || echo missing)"
     printf "  mise:    %s\n" "$(mise --version 2>/dev/null | head -n1 || echo missing)"
+    printf "  ollama:  %s\n" "$(ollama --version 2>/dev/null | head -n1 || echo 'opt-in (sudo black-devin-setup local-ai)')"
     printf "  store:   %s\n" "$(command -v gnome-software >/dev/null 2>&1 && echo gnome-software || echo missing)"
     printf "  webapp:  %s\n" "$([[ -x /usr/local/bin/black-devin-webapp ]] && echo /usr/local/bin/black-devin-webapp || echo missing)"
     printf "  center:  %s\n" "$([[ -x /usr/local/bin/black-devin-center ]] && echo /usr/local/bin/black-devin-center || echo missing)"
@@ -876,7 +877,35 @@ cmd_sync_tools() {
         fi
     done
 
-    badge_ok "Synced Black Devin v1.9+ Office, OSINT/DFIR, Privacy, QA & Emulation tool packs."
+    # Sync SHA256-pinned uv & mise toolchains on upgraded pre-v2.1.0 systems
+    local tmp_tc
+    tmp_tc="$(mktemp -d /tmp/bd-sync-tc-XXXXXX)"
+    if ! command -v uv >/dev/null 2>&1; then
+        echo "==> Installing pinned uv 0.14.0 (SHA256 verified)..."
+        if curl --retry 3 -fL "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-unknown-linux-gnu.tar.gz" -o "${tmp_tc}/uv.tar.gz" \
+            && echo "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9  ${tmp_tc}/uv.tar.gz" | sha256sum -c -; then
+            mkdir -p "${tmp_tc}/uv"
+            tar -xzf "${tmp_tc}/uv.tar.gz" -C "${tmp_tc}/uv" --strip-components=1
+            install -m 0755 "${tmp_tc}/uv/uv" /usr/local/bin/uv
+            [[ -f "${tmp_tc}/uv/uvx" ]] && install -m 0755 "${tmp_tc}/uv/uvx" /usr/local/bin/uvx || true
+        else
+            badge_warn "Skipped uv sync (download or checksum failed)."
+        fi
+    fi
+    if ! command -v mise >/dev/null 2>&1; then
+        echo "==> Installing pinned mise v2026.12.19 (SHA256 verified)..."
+        if curl --retry 3 -fL "https://github.com/jdx/mise/releases/download/v2026.12.19/mise-v2026.12.19-linux-x64.tar.gz" -o "${tmp_tc}/mise.tar.gz" \
+            && echo "7fee46c8757c9f54917b913f79658f9861b0f9fe02034c415277c94a6958fcf9  ${tmp_tc}/mise.tar.gz" | sha256sum -c -; then
+            mkdir -p "${tmp_tc}/mise"
+            tar -xzf "${tmp_tc}/mise.tar.gz" -C "${tmp_tc}/mise"
+            install -m 0755 "${tmp_tc}/mise/mise/bin/mise" /usr/local/bin/mise
+        else
+            badge_warn "Skipped mise sync (download or checksum failed)."
+        fi
+    fi
+    rm -rf "${tmp_tc}"
+
+    badge_ok "Synced Black Devin v2.1+ Office, OSINT/DFIR, Privacy, QA, Emulation & uv/mise tool packs."
 }
 
 cmd_profile() {

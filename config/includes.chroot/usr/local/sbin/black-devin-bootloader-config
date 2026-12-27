@@ -38,6 +38,19 @@ fi
 mkdir -p "${ROOT}/tmp"
 chmod 1777 "${ROOT}/tmp"
 
+# Prevent daemons (e.g., packagekit, gpg-agent) from spawning inside ${ROOT}
+# during bootloader_setup, bootloader, packages, and initramfs steps.
+# Kept intentionally across Calamares steps; removed by black-devin-postinstall.
+if [[ ! -e "${ROOT}/usr/sbin/policy-rc.d" ]]; then
+    mkdir -p "${ROOT}/usr/sbin"
+    cat > "${ROOT}/usr/sbin/policy-rc.d" <<'EOF'
+#!/bin/sh
+# black-devin-calamares-temp-policy-rcd
+exit 101
+EOF
+    chmod 0755 "${ROOT}/usr/sbin/policy-rc.d"
+fi
+
 POOL_DIR="/var/lib/black-devin-calamares-pool"
 TARGET_POOL="${ROOT}${POOL_DIR}"
 LOCAL_LIST="${ROOT}/etc/apt/sources.list.d/black-devin-local-pool.list"
@@ -90,6 +103,7 @@ if [[ -d "$TARGET_POOL" && -f "${TARGET_POOL}/Packages" ]]; then
         -o "Dir::Etc::sourcelist=${LOCAL_LIST_IN_CHROOT}" \
         -o "Dir::Etc::sourceparts=-" \
         -o "APT::Get::List-Cleanup=0" \
+        -o "APT::Update::Post-Invoke-Success::=" \
         -o "Acquire::Languages=none"
     chroot "$ROOT" "${CHROOT_ENV[@]}" apt-get install -y --no-install-recommends \
         -o "Dir::Etc::sourcelist=${LOCAL_LIST_IN_CHROOT}" \

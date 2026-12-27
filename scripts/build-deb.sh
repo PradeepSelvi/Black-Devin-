@@ -219,6 +219,8 @@ sed "s|@VERSION@|${OS_VERSION}|g" \
 chmod 0644 "${PKG_ROOT}/DEBIAN/control"
 install -m 0644 "${REPO_ROOT}/packages/black-devin-base/DEBIAN/conffiles" \
     "${PKG_ROOT}/DEBIAN/conffiles"
+install -m 0755 "${REPO_ROOT}/packages/black-devin-base/DEBIAN/postinst" \
+    "${PKG_ROOT}/DEBIAN/postinst"
 
 mkdir -p "${OUT_DIR}"
 rm -f "${OUT_DIR}"/black-devin-base_*.deb

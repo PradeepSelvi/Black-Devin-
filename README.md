@@ -1,7 +1,7 @@
 # Black Devin
 
 [![CI](https://github.com/PradeepSelvi/Black-Devin-/actions/workflows/ci.yml/badge.svg)](https://github.com/PradeepSelvi/Black-Devin-/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Release-v2.1.0-0ea5e9?logo=github)](https://github.com/PradeepSelvi/Black-Devin-/releases/tag/v2.1.0)
+[![Release](https://img.shields.io/badge/Release-v2.1.1-0ea5e9?logo=github)](https://github.com/PradeepSelvi/Black-Devin-/releases/tag/v2.1.1)
 [![Debian 13](https://img.shields.io/badge/Debian-13%20(trixie)-A81D33?logo=debian&logoColor=white)](https://www.debian.org/)
 [![Linux 6.12 LTS](https://img.shields.io/badge/Kernel-6.12%20LTS-FCC624?logo=linux&logoColor=black)](https://kernel.org/)
 [![SBOM](https://img.shields.io/badge/SBOM-CycloneDX%201.5%20%E2%80%A2%203%2C273%20pkgs-16a34a)](SECURITY.md#verifying-build-artifacts)
@@ -36,7 +36,7 @@ flowchart LR
 
 ---
 
-## Key Capabilities (`v2.1.0`)
+## Key Capabilities (`v2.1.1`)
 
 - **Complete Dev, QA Testing, RE, Office & DFIR Workstation (~`6.1 GiB` ISO, `3,273` SBOM components):**
   - **Languages & IDEs:** VS Code, VS Code Insiders, `.NET 8`, Java 21 & 25, C/C++ (`gcc`, `clang`, `clangd`, `cmake`, `ninja`, `lldb`, `valgrind`), Python 3, **`uv 0.14.0` + `uvx`**, **`mise v2026.12.19`**, Node.js/npm, Rust (`/opt/rust`), Go `1.27.5`, `neovim`, `gh`, `lazygit`, `meld`, `sqlitebrowser`, `pgcli`, `mycli`, `mariadb-client`, `postgresql-client`, `redis-tools`, `buildah`, `openocd`/`picocom`, `adb`/`fastboot`.
@@ -47,7 +47,7 @@ flowchart LR
 - **Furious Glassmorphic Desktop & Control Center:**
   - Centered `1920x1080` `slick-greeter` login screen, `Orchis-Dark-Compact` + `Papirus-Dark` + `breeze_cursors`, `Inter` + `JetBrains Mono`, `picom`, floating dock, **Rofi Spotlight** (`Super + Space`), Windows-11 snap shortcuts, Starship prompt, and **VMware/SPICE/QEMU guest tools**.
   - Dark-glass GTK4/Libadwaita **`black-devin-center` Control Center GUI** (`Overview`, `Security`, `Dev & Labs`, `Auth & RBAC`, `Modules`).
-  - **10 Kali-style Whisker Menu categories (`01`–`10`)** with **74** custom `bd-*.desktop` launchers + Thunar right-click **`mat2` Metadata Sanitizer** and **ExifTool** actions.
+  - **10 Kali-style Whisker Menu categories (`01`–`10`)** with **75** custom `bd-*.desktop` launchers (incl. **Ollama Local AI**) + Thunar right-click **`mat2` Metadata Sanitizer** and **ExifTool** actions.
 - **Daily-Driver Essentials & Safety Net:** `gnome-software` + Flatpak GUI App Store (autostart disabled for lean RAM), **automatic pre-upgrade Timeshift snapshots** (`black-devin-pre-upgrade-snapshot`), isolated **Web-App Builder (`black-devin-webapp`)**, `blueman` (privacy default `AutoEnable=false`), `libspa-0.2-bluetooth` PipeWire audio, `ffmpeg` & GStreamer codecs, opt-in `cups`/`system-config-printer`, `arandr`, `redshift-gtk` (no geolocation daemon), `flameshot`, `evince`, `ristretto`, `mpv`, `xarchiver`, `xclip`, `rfkill`, `libnotify-bin`, laptop **battery charge cap (`battery-cap`)**, **Quick Repair**, and encrypted `/home` backups (`borgbackup`, `vorta`, `restic`).
 - **Pre-Desktop First-Boot OOBE & Declarative Provisioning:**
   - Isolated fullscreen 9-step setup wizard (`bd-oobe`) creates your personal owner account, removes default live `user` & passwordless `sudo`, locks `bd-oobe`, and transitions straight to your personalized desktop.
@@ -164,7 +164,7 @@ sudo black-devin-ctl upgrade --full --require-sig
 ├── build.sh                  # Reproducible build wrapper + cache + SBOM/manifest export
 ├── configure.sh              # live-build config & PROFILE/DESKTOP/DIST toggles
 ├── test-iso.sh               # QEMU BIOS / UEFI / Secure Boot / smoke & smoke-gui tester
-├── VERSION                   # Semantic release version (2.1.0)
+├── VERSION                   # Semantic release version (2.1.1)
 ├── CHANGELOG.md              # Release history
 ├── CODE_OF_CONDUCT.md        # Contributor Covenant v2.1
 ├── CONTRIBUTING.md           # Standards & local CI validation guide

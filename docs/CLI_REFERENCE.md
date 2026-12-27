@@ -1,6 +1,6 @@
 # Black Devin CLI & Operator Reference
 
-Complete command reference for **Black Devin `v2.0.0`** — unified control plane, on-demand software provisioning, privacy/sovereignty tools, defensive labs, and desktop shortcuts.
+Complete command reference for **Black Devin `v2.1.1`** — unified control plane, on-demand software provisioning, privacy/sovereignty tools, defensive labs, and desktop shortcuts.
 
 ---
 
@@ -17,7 +17,7 @@ Complete command reference for **Black Devin `v2.0.0`** — unified control plan
 | `sudo black-devin-ctl upgrade` | `sudo` | Downloads latest `black-devin-base_*.deb` + `SHA256SUMS` (+ optional Minisign sig), installs in-place, and reconciles pending profile modules |
 | `sudo black-devin-ctl upgrade --full` | `sudo` | Same as `upgrade`, plus runs `sync-tools` and `flatpak update -y` |
 | `sudo black-devin-ctl upgrade --full --require-sig` | `sudo` | Strictly requires a valid Minisign signature against `/etc/black-devin/release-signing.pub` |
-| `sudo black-devin-ctl sync-tools` | `sudo` | Installs/syncs all `v1.8`–`v2.0` APT & Python venv tool packs while keeping opt-in daemons disabled |
+| `sudo black-devin-ctl sync-tools` | `sudo` | Installs/syncs all `v1.8`–`v2.1` APT, Python venv, and SHA256-pinned `uv`/`mise` tool packs while keeping opt-in daemons disabled |
 
 ### Declarative Software Profile (`profile`)
 

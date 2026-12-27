@@ -292,6 +292,7 @@ class ControlCenterWindow(Adw.ApplicationWindow):
             ("Start mitmweb :8080", lambda: _run_in_terminal("mitmweb :8080", "mitmweb --listen-host 127.0.0.1 --listen-port 8080")),
             ("Adlab Status", lambda: _run_in_terminal("Adlab Status", "adlab status")),
             ("Android AVD Lab", lambda: _run_in_terminal("Android AVD", "adlab-avd status")),
+            ("Ollama Local AI", lambda: _run_in_terminal("Ollama Local AI", "if ! command -v ollama >/dev/null 2>&1; then sudo black-devin-setup local-ai; fi; if command -v ollama >/dev/null 2>&1; then sudo systemctl start ollama.service || true; ollama --version; ollama list || true; echo 'Run: ollama run llama3.2:3b'; fi")),
             ("Kali Isolated Lab", lambda: _run_in_terminal("Kali Isolated Lab", "black-devin-ctl lab create pentest --image kali --isolated || true; black-devin-ctl lab enter pentest")),
             ("Sync QA & DFIR Packs", lambda: _run_in_terminal("Sync QA & DFIR Packs", "sudo black-devin-ctl sync-tools")),
         ]:
