@@ -15,7 +15,7 @@
 
 ## Visual Showcase
 
-| UEFI Boot Menu | First-Boot OOBE Kiosk (`v2.1.0`) | Centered Login Backdrop |
+| UEFI Boot Menu | First-Boot OOBE Kiosk (`v2.2.0`) | Centered Login Backdrop |
 | :---: | :---: | :---: |
 | ![Black Devin UEFI Boot Menu](docs/screenshots/uefi-boot.png) | ![Black Devin First-Boot OOBE Wizard](docs/screenshots/oobe-wizard.png) | ![Black Devin Login Backdrop](docs/screenshots/login-screen.png) |
 
@@ -38,7 +38,7 @@ flowchart LR
 
 ## Key Capabilities (`v2.2.0`)
 
-- **Complete Dev, QA Testing, RE, Office & DFIR Workstation (~`6.1 GiB` ISO, `3,273` SBOM components):**
+- **Complete Dev, QA Testing, RE, Office & DFIR Workstation (~`5.8 GiB` ISO, `3,280` SBOM components):**
   - **Languages & IDEs:** VS Code (`code-insiders` opt-in via `black-devin-setup vscode-insiders`), `.NET 8`, Java 21 & 25, C/C++ (`gcc`, `clang`, `clangd`, `cmake`, `ninja`, `lldb`, `valgrind`), Python 3, **`uv 0.14.0` + `uvx`**, **`mise v2026.12.19`**, Node.js/npm, Rust (`/opt/rust`), Go `1.27.5`, `neovim`, `gh`, `lazygit`, `meld`, `sqlitebrowser`, `pgcli`, `mycli`, `mariadb-client`, `postgresql-client`, `redis-tools`, `buildah`, `openocd`/`picocom`, `adb`/`fastboot`.
   - **QA Testing & Static Analysis:** `afl++`, `bats`, `pytest-cov`/`xdist`/`hypothesis`, `schemathesis`, `locust`, `hyperfine`, `wrk`, `siege`, `iperf3`, `stress-ng`, `pre-commit`, `just`, `mkcert`, `yq`, `ruff`, `cppcheck`, `clang-tidy`, `clang-format`, `shfmt`, `mypy`, `flake8`, `lcov`, `gcovr`, `zzuf`, `ab`, `zoxide`, `ncdu`.
   - **Reverse Engineering, OSINT & Deep DFIR:** **Ghidra 12.2 (JDK 25)**, JADX, Apktool, `radare2`, `gdb-multiarch` + GEF, `frida-tools`, `binwalk`, `checksec`, `yara`, **Offline CyberChef `11.7.0`**, **`mitmproxy`/`mitmweb`**, `gitleaks`, `trivy`, `semgrep`, `bandit`, `testssl.sh`, `termshark`, `tcpflow`, `scapy`, `sherlock`, `sublist3r`, `recon-ng`, `dnsrecon`, `fierce`, `mediainfo`, `ewf-tools`, `afflib-tools`, `guymager`, `scalpel`, `hashdeep`, `ssdeep`, `reglookup`, `libhivex-bin`, `chntpw`, `pff-tools`, `pst-utils`, `dislocker`, `readpe`, `vbindiff`, `wxhexeditor`, `extundelete`, `ext4magic`, `volatility3`, `dc3dd`, `gddrescue`, `testdisk`, `wafw00f`, `smbclient`, `ldap-utils`, `hping3`, `netdiscover`, `clamav`, `suricata`, `usbguard`, `chkrootkit`, `rkhunter`.
@@ -68,7 +68,7 @@ flowchart LR
 | `core` | Hardened XFCE 4.20 desktop, privacy/DNS/firewall, backups, daily-driver apps, offline Calamares | Lean privacy workstation |
 | `dev` | `core` + Podman/Distrobox, QEMU/KVM/libvirt, compilers, build/profiling tools, DB clients, modern CLI | Software & systems engineering |
 | `cyber` | `core` + Wireshark/tshark, recon/web/credential auditing, RE/binary analysis, forensics, `lynis`/`auditd`, `firefox-lab` | Authorized security & DFIR labs |
-| `full` *(default)* | `core` + `dev` + `cyber` + Office + OSINT/DFIR + QA Testing + Multi-Arch QEMU (**~`6.0 GiB` ISO**) | Complete all-in-one workstation |
+| `full` *(default)* | `core` + `dev` + `cyber` + Office + OSINT/DFIR + QA Testing + Multi-Arch QEMU (**~`5.8 GiB` ISO**) | Complete all-in-one workstation |
 | `DESKTOP=cli` | Headless minimal CLI build (with chosen `PROFILE`) | Servers, CI runners & sandboxes |
 
 ---

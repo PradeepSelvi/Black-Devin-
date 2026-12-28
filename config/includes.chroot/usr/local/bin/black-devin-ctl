@@ -833,7 +833,7 @@ cmd_doctor() {
 
 cmd_sync_tools() {
     require_root sync-tools
-    echo "==> Updating APT package lists and installing Black Devin v1.8+/v1.9+ tool packs..."
+    echo "==> Updating APT package lists and installing Black Devin v2.2+ tool packs..."
     apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         afl++ bats python3-pytest-cov python3-pytest-xdist python3-hypothesis \

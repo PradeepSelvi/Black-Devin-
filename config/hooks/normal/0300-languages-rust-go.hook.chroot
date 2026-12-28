@@ -2,6 +2,16 @@
 # Black Devin - Install system-wide Rust (rustup) and Go toolchains
 set -euo pipefail
 
+TMP_GO=""
+TOOLS_TMP=""
+RUSTUP_SH=""
+cleanup() {
+    [[ -n "${TMP_GO}" ]] && rm -f "${TMP_GO}" || true
+    [[ -n "${RUSTUP_SH}" ]] && rm -f "${RUSTUP_SH}" || true
+    [[ -n "${TOOLS_TMP}" ]] && rm -rf "${TOOLS_TMP}" || true
+}
+trap cleanup EXIT
+
 echo "==> [0300-languages-rust-go] Installing Rust system-wide into /opt/rust..."
 export RUSTUP_HOME="/opt/rust/rustup"
 export CARGO_HOME="/opt/rust/cargo"
@@ -15,14 +25,17 @@ elif [[ ! -x "${CARGO_HOME}/bin/rustc" ]]; then
     export RUSTUP_USE_CURL=1
     export RUSTUP_DOWNLOAD_TIMEOUT=180
     RUST_OK=0
+    RUSTUP_SH="$(mktemp /tmp/bd-rustup-XXXXXX.sh)"
     for attempt in 1 2 3; do
         if [[ "${attempt}" -eq 3 ]]; then
             echo "==> [0300-languages-rust-go] Official Rust CDN timed out; retrying via rsproxy.cn mirror..."
             export RUSTUP_DIST_SERVER="https://rsproxy.cn"
             export RUSTUP_UPDATE_ROOT="https://rsproxy.cn/rustup"
         fi
-        if curl --retry 5 --retry-delay 5 --connect-timeout 30 --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-            | sh -s -- -y --no-modify-path --default-toolchain stable --profile default \
+        if curl --retry 5 --retry-delay 5 --connect-timeout 30 --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o "${RUSTUP_SH}" \
+            && [[ -s "${RUSTUP_SH}" ]] \
+            && chmod 0700 "${RUSTUP_SH}" \
+            && sh "${RUSTUP_SH}" -y --no-modify-path --default-toolchain stable --profile default \
                 --component clippy,rustfmt,rust-analyzer; then
             RUST_OK=1
             break
@@ -30,6 +43,8 @@ elif [[ ! -x "${CARGO_HOME}/bin/rustc" ]]; then
         echo "WARNING: rustup attempt ${attempt}/3 failed; retrying in 10s..." >&2
         sleep 10
     done
+    rm -f "${RUSTUP_SH}"
+    RUSTUP_SH=""
     if [[ "${RUST_OK}" -ne 1 ]]; then
         echo "ERROR: Failed to install Rust toolchain after 3 attempts." >&2
         exit 1
@@ -45,7 +60,6 @@ if [[ -f "${LOCK_FILE}" ]]; then
 fi
 
 TMP_GO="$(mktemp /tmp/go-XXXXXX.tar.gz)"
-trap 'rm -f "${TMP_GO}"' EXIT
 
 if [[ -n "${GO_FILE:-}" && -f "/tmp/bd-toolchains/${GO_FILE}" ]]; then
     echo "==> [0300-languages-rust-go] Using staged verified archive: ${GO_FILE}"
@@ -113,5 +127,6 @@ MISE_BIN="$(find "${TOOLS_TMP}" -type f -name mise | head -n1)"
 [[ -n "${MISE_BIN}" ]] || { echo "ERROR: Could not locate mise binary in archive!" >&2; rm -rf "${TOOLS_TMP}"; exit 1; }
 install -m 0755 "${MISE_BIN}" /usr/local/bin/mise
 rm -rf "${TOOLS_TMP}"
+TOOLS_TMP=""
 
 echo "==> [0300-languages-rust-go] Installed: $(${CARGO_HOME}/bin/rustc --version) | $(/usr/local/go/bin/go version) | $(/usr/local/bin/uv --version) | $(/usr/local/bin/mise --version)"

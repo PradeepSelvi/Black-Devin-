@@ -1,6 +1,6 @@
 # Black Devin Architecture Reference
 
-This document describes the internal engineering architecture of **Black Devin `v2.0.0`** — built on **Debian 13 (`trixie`, `amd64`)**, **Linux 6.12 LTS**, **XFCE 4.20**, **Calamares 3.3**, and Debian `live-build`.
+This document describes the internal engineering architecture of **Black Devin `v2.2.0`** — built on **Debian 13 (`trixie`, `amd64`)**, **Linux 6.12 LTS**, **XFCE 4.20**, **Calamares 3.3**, and Debian `live-build`.
 
 ---
 
@@ -65,7 +65,7 @@ sequenceDiagram
 
 ## 3. Declarative Software Profile & Upgrade Reconciliation
 
-Instead of bloating the base ISO to 9–10 GB, optional heavy suites live in `black-devin-setup` (**22 modules**) and are tracked declaratively in `/var/lib/black-devin/software-profile.json`:
+Instead of bloating the base ISO to 9–10 GB, optional heavy suites live in `black-devin-setup` (**26 modules**) and are tracked declaratively in `/var/lib/black-devin/software-profile.json`:
 
 ```json
 {
@@ -92,28 +92,28 @@ Instead of bloating the base ISO to 9–10 GB, optional heavy suites live in `bl
 
 ```mermaid
 flowchart LR
-    T["config/toolchains.lock<br/>(11 SHA256-locked archives)"] --> B["build.sh<br/>(ext4 staging + cache/)"]
+    T["config/toolchains.lock<br/>(13 SHA256-locked archives)"] --> B["build.sh<br/>(ext4 staging + cache/)"]
     C["configure.sh<br/>(PROFILE / DESKTOP / DIST)"] --> B
     D["scripts/build-deb.sh<br/>(black-devin-base_*.deb)"] --> B
     B --> H["live-build Chroot Hooks<br/>0100 -> 0290 -> 0300 -> 0310 -> 0320 -> 0330"]
-    H --> I["Hybrid BIOS + UEFI ISO<br/>(zstd-12 SquashFS)"]
+    H --> I["Hybrid BIOS + UEFI ISO<br/>(zstd-9 SquashFS)"]
     I --> S["Artifacts:<br/>SHA256 + Packages + CycloneDX 1.5 SBOM"]
 ```
 
 | Hook | Responsibility |
 | --- | --- |
 | `0100-custom-setup.hook.chroot` | Branding, RBAC tiers, `bd-oobe` account, PAM/sudo hardening, `proc` group, `chkrootkit`/`rkhunter`/`redshift-gtk` (`--no-install-recommends`), `exim4*` purge, Bluetooth `AutoEnable=false`, UFW defaults, offline Calamares pool |
-| `0290-microsoft-packages.hook.chroot` | Official Microsoft Debian 13 repos (`code`, `code-insiders`, `dotnet-sdk-8.0`) with separate keyrings & non-interactive debconf preseed |
-| `0300-languages-rust-go.hook.chroot` | System-wide Rust (`/opt/rust`, cached) & SHA256-locked Go (`/usr/local/go`) + `/etc/profile.d/rust-go.sh` |
+| `0290-microsoft-packages.hook.chroot` | Official Microsoft Debian 13 repos (`code`, `dotnet-sdk-8.0`; `code-insiders` opt-in via `vscode-insiders`) with separate keyrings & non-interactive debconf preseed |
+| `0300-languages-rust-go.hook.chroot` | System-wide Rust (`/opt/rust`, cached) & SHA256-locked Go (`/usr/local/go`), `uv`, and `mise` + `/etc/profile.d/rust-go.sh` |
 | `0310-android-studio.hook.chroot` | SHA256-locked Android CLI SDK + optional bundled Android Studio tarball + `/usr/local/bin/install-android-studio` |
-| `0320-re-and-testing-tools.hook.chroot` | Ghidra 12.2 (JDK 25 override), JADX, Apktool, `radare2`, GEF, Offline CyberChef `11.7.0`, `gitleaks`, `trivy`, `/opt/adlab/venv-tools` (`frida-tools`, `bandit`, `semgrep`, `locust`, `mitmproxy`, `ruff`, `schemathesis`, `volatility3`) with fail-fast checks |
+| `0320-re-and-testing-tools.hook.chroot` | Ghidra 12.2 (JDK 25 override), JADX, Apktool, `radare2`, GEF, Offline CyberChef `11.7.0`, `gitleaks`, `trivy`, pinned `/opt/adlab/venv-tools` (`config/pip-tools.requirements.txt`) with fail-fast checks |
 | `0330-adlab-hardening.hook.chroot` | Enables `nftables`, `apparmor`, `auditd`, `black-devin-adlab-isolation.service`, and rootless Podman `/etc/subuid` + `/etc/subgid` ranges |
 
 ### Package Lists (`config/package-lists/`)
-- `custom.list.chroot` — Core OS, privacy, backups (`borgbackup`, `vorta`, `restic`), `opensnitch`, `sirikali`, `onionshare`, `minisign`, `xclip`, `rfkill`, `libnotify-bin`, VM guest tools, auditing
+- `custom.list.chroot` — Core OS, privacy, backups (`borgbackup`, `vorta`, `restic`), `opensnitch`, `sirikali`, `onionshare`, `minisign`, `systemd-cryptsetup`, `tpm2-tools`, `mokutil`, `xclip`, `rfkill`, `libnotify-bin`, VM guest tools, auditing
 - `dev-languages.list.chroot` — C/C++, Java 21 & 25, Python, Node.js, Git/GitHub (`gh`, `lazygit`), DB clients, embedded (`openocd`, `picocom`), `adb`/`fastboot`
 - `dev-testing.list.chroot` — `afl++`, `bats`, `pytest-*`, `hyperfine`, `wrk`, `siege`, `iperf3`, `stress-ng`, `cppcheck`, `clang-tidy`, `clang-format`, `shfmt`, `mypy`, `flake8`, `lcov`, `gcovr`, `zzuf`, `ab`, `mariadb-client`, `mycli`, `buildah`, `zoxide`, `ncdu`
-- `ides-desktop.list.chroot` — `gvfs`, `xfce4-terminal`, `flameshot`, `evince`, `ristretto`, `mpv`, `xarchiver`, `blueman`, `arandr`
+- `ides-desktop.list.chroot` — `gvfs`, `xfce4-terminal`, `flameshot`, `evince`, `ristretto`, `mpv`, `xarchiver`, `blueman`, `arandr`, `gnome-software`, `gnome-software-plugin-flatpak`, `libspa-0.2-bluetooth`, `ffmpeg`, `cups`, `system-config-printer`
 - `lab-runtime.list.chroot` — `podman`, `distrobox`, `qemu-kvm`, `libvirt`, `virt-manager`, `qemu-system-arm`, `qemu-system-mips`, `qemu-system-misc`, `swtpm`, `swtpm-tools`
 - `office-docs.list.chroot` — LibreOffice (`writer`, `calc`, `impress`, `gtk3`), `pdfarranger`, `qpdf`, `poppler-utils`, `xournalpp`, `cherrytree`, `pandoc`, `tesseract-ocr`, `ocrmypdf`, `graphviz`
 - `reverse-engineering.list.chroot` — `gdb`, `gdb-multiarch`, `binutils-multiarch`, `qemu-user-static`, `patchelf`, `binwalk`, `strace`, `ltrace`, `exiftool`, `yara`

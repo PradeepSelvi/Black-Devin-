@@ -95,8 +95,14 @@ cmd_status() {
     ver_of ".NET" dotnet --version
     ver_of "Rust" rustc --version
     ver_of "Go" go version
+    ver_of "uv" uv --version
+    ver_of "mise" mise --version
     ver_of "VS Code" code --version
-    ver_of "VS Code Insiders" code-insiders --version
+    if command -v code-insiders >/dev/null 2>&1; then
+        ver_of "VS Code Insiders" code-insiders --version
+    else
+        printf "  %-18s %s\n" "VS Code Insiders:" "opt-in (sudo black-devin-setup vscode-insiders)"
+    fi
     if [[ -d /opt/android-studio ]]; then
         printf "  %-18s %s\n" "Android Studio:" "installed (/opt/android-studio)"
     else

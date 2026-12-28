@@ -37,7 +37,64 @@ jobs:
             KEY_FILE="$(mktemp /tmp/bd-import-key-XXXXXX)"
             trap 'rm -f "${PASS_FILE}" "${KEY_FILE}"' EXIT
             chmod 0600 "${PASS_FILE}" "${KEY_FILE}"
-            printf '%s\n' "${APT_GPG_PRIVATE_KEY}" | tr -d '\r' > "${KEY_FILE}"
+            python3 - "${KEY_FILE}" <<'PYEOF'
+          import base64, os, sys
+
+          out_path = sys.argv[1]
+          raw = os.environ.get("APT_GPG_PRIVATE_KEY", "")
+          text = raw.replace("\r\n", "\n").replace("\r", "\n").strip()
+          if "\n" not in text and "\\n" in text:
+              text = text.replace("\\n", "\n").strip()
+
+          BEGIN = "-----BEGIN PGP PRIVATE KEY BLOCK-----"
+          END = "-----END PGP PRIVATE KEY BLOCK-----"
+
+          def normalize_armor(s: str) -> str:
+              lines = [ln.rstrip() for ln in s.splitlines()]
+              start = next((i for i, ln in enumerate(lines) if ln.strip() == BEGIN), -1)
+              end = next((i for i, ln in enumerate(lines) if ln.strip() == END), -1)
+              if start == -1 or end == -1 or end <= start:
+                  raise ValueError("Missing complete BEGIN/END PGP PRIVATE KEY BLOCK markers.")
+              block = lines[start:end + 1]
+              # Ensure RFC 4880 blank line exists between header/armor-headers and base64 body
+              idx = 1
+              while idx < len(block) - 1 and ":" in block[idx] and not block[idx].strip().endswith("="):
+                  idx += 1
+              if idx < len(block) - 1 and block[idx].strip() != "":
+                  block.insert(idx, "")
+              return "\n".join(block) + "\n"
+
+          if BEGIN in text:
+              data = normalize_armor(text).encode("utf-8")
+          else:
+              decoded = None
+              try:
+                  cand = base64.b64decode("".join(text.split()), validate=False)
+                  if cand:
+                      decoded = cand
+              except Exception:
+                  decoded = None
+
+              if decoded and BEGIN.encode("ascii") in decoded:
+                  data = normalize_armor(decoded.decode("utf-8", errors="replace")).encode("utf-8")
+              elif decoded and decoded[0] in (0x95, 0x99, 0xC5):
+                  data = decoded
+              else:
+                  if "untrusted comment:" in text.lower() or text.startswith("RW"):
+                      hint = "Detected a Minisign key, not an OpenPGP private key."
+                  elif "PGP PUBLIC KEY BLOCK" in text:
+                      hint = "Detected a PGP PUBLIC key; APT_GPG_PRIVATE_KEY must be the PRIVATE key block."
+                  elif len(text) <= 64 and "\n" not in text:
+                      hint = "Value looks like a short ID/fingerprint, not an exported private key block."
+                  else:
+                      hint = "Value does not contain '-----BEGIN PGP PRIVATE KEY BLOCK-----' or base64-encoded OpenPGP key data."
+                  print(f"ERROR: Invalid APT_GPG_PRIVATE_KEY secret — {hint}", file=sys.stderr)
+                  print("Export it with: gpg --armor --export-secret-keys 'Black Devin APT Archive'", file=sys.stderr)
+                  raise SystemExit(1)
+
+          with open(out_path, "wb") as f:
+              f.write(data)
+          PYEOF
 
             if [ -n "${APT_GPG_PASSPHRASE}" ]; then
               printf '%s' "${APT_GPG_PASSPHRASE}" > "${PASS_FILE}"

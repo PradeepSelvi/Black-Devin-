@@ -147,27 +147,49 @@ class ControlCenterWindow(Adw.ApplicationWindow):
         disk_card.append(fl)
         box.append(disk_card)
 
-        prof = backend.get_software_profile_status()
-        if prof["provisioning"]:
-            prof_sub = f"Preset: {prof['preset']}  •  Background provisioning is currently running…"
-        elif prof["pending"]:
-            prof_sub = f"Preset: {prof['preset']}  •  {len(prof['pending'])} pending module(s): {', '.join(prof['pending'])}"
-        elif prof["configured"]:
-            prof_sub = f"Preset: {prof['preset']}  •  All {len(prof['desired'])} desired module(s) installed and ready."
-        else:
-            prof_sub = "No profile preset configured yet — pick a preset in the Modules tab or run First-Boot Setup."
-        prof_card = _make_card("Software Profile & Setup Reconciliation", prof_sub)
-        if prof["pending"] or prof["provisioning"]:
-            prow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-            if prof["pending"]:
-                ibtn = Gtk.Button(label="Install Pending Now")
-                ibtn.connect("clicked", lambda *_: _run_in_terminal("Install Pending Software", "sudo black-devin-ctl profile apply"))
-                prow.append(ibtn)
-            lbtn = Gtk.Button(label="View Provision Log")
-            lbtn.connect("clicked", lambda *_: _run_in_terminal("Provision Log", "tail -n 60 -f /var/log/black-devin-provision.log"))
-            prow.append(lbtn)
-            prof_card.append(prow)
+        prof_card = _make_card(
+            "Software Profile & Setup Reconciliation",
+            "Checking software profile status in background…",
+        )
+        prof_sub_lbl = prof_card.get_last_child()
+        prof_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        prof_card.append(prof_actions)
         box.append(prof_card)
+
+        ov_gen = self._load_gen
+
+        def _populate_profile(prof: dict) -> bool:
+            if ov_gen != self._load_gen:
+                return False
+            if prof["provisioning"]:
+                sub_text = f"Preset: {prof['preset']}  •  Background provisioning is currently running…"
+            elif prof["pending"]:
+                sub_text = f"Preset: {prof['preset']}  •  {len(prof['pending'])} pending module(s): {', '.join(prof['pending'])}"
+            elif prof["configured"]:
+                sub_text = f"Preset: {prof['preset']}  •  All {len(prof['desired'])} desired module(s) installed and ready."
+            else:
+                sub_text = "No profile preset configured yet — pick a preset in the Modules tab or run First-Boot Setup."
+            prof_sub_lbl.set_text(sub_text)
+            while True:
+                child = prof_actions.get_first_child()
+                if child is None:
+                    break
+                prof_actions.remove(child)
+            if prof["pending"] or prof["provisioning"]:
+                if prof["pending"]:
+                    ibtn = Gtk.Button(label="Install Pending Now")
+                    ibtn.connect("clicked", lambda *_: _run_in_terminal("Install Pending Software", "sudo black-devin-ctl profile apply"))
+                    prof_actions.append(ibtn)
+                lbtn = Gtk.Button(label="View Provision Log")
+                lbtn.connect("clicked", lambda *_: _run_in_terminal("Provision Log", "tail -n 60 -f /var/log/black-devin-provision.log"))
+                prof_actions.append(lbtn)
+            return False
+
+        def _worker_profile() -> None:
+            prof = backend.get_software_profile_status()
+            GLib.idle_add(_populate_profile, prof)
+
+        threading.Thread(target=_worker_profile, daemon=True).start()
 
         actions = _make_card("Quick Actions")
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
