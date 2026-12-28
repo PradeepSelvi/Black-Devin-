@@ -2,10 +2,14 @@
 /etc/NetworkManager/conf.d/20-dns-resolved.conf
 /etc/NetworkManager/conf.d/30-disable-connectivity-check.conf
 /etc/apparmor.d/code-insiders
+/etc/apparmor.d/usr.local.bin.adlab
+/etc/apparmor.d/usr.local.bin.black-devin-panic
+/etc/apparmor.d/usr.local.bin.black-devin-webapp
 /etc/apt/apt.conf.d/80-black-devin-timeshift-autosnap
 /etc/audit/rules.d/99-black-devin.rules
 /etc/bash_completion.d/black-devin
 /etc/black-devin-sudo-banner
+/etc/black-devin/release-signing.pub
 /etc/environment.d/50-black-devin-toolchains.conf
 /etc/environment.d/60-black-devin-privacy.conf
 /etc/fail2ban/jail.d/10-black-devin.conf
@@ -30,6 +34,7 @@
 /etc/systemd/coredump.conf.d/10-black-devin.conf
 /etc/systemd/journald.conf.d/10-black-devin.conf
 /etc/systemd/resolved.conf.d/10-black-devin-privacy.conf
+/etc/systemd/system-sleep/99-black-devin-resume
 /etc/systemd/system.conf.d/10-black-devin-fast-shutdown.conf
 /etc/systemd/system/black-devin-adlab-isolation.service
 /etc/systemd/system/black-devin-aide-init.service

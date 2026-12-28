@@ -43,6 +43,8 @@ Usage:
   black-devin-ctl repair [network | audio | disk | printing-on | printing-off]
   black-devin-ctl disk-encrypt [status | recovery-key <luks-dev> | enroll-tpm2 <luks-dev>]
   black-devin-ctl apt-repo [status | enable [--url <url>] | disable]
+  black-devin-ctl display [status | scale <1|1.5|2> | arandr]
+  black-devin-ctl hardware-check
   black-devin-ctl mac [status | refresh <iface>]
   black-devin-ctl lab create <name> [--image kali|debian|ubuntu|alpine|<img_ref>] [--isolated]
   black-devin-ctl lab enter <name>
@@ -51,7 +53,7 @@ Usage:
   black-devin-ctl net <status|start|stop>
   black-devin-ctl audit
   black-devin-ctl snapshot <create [comment] | list>
-  black-devin-ctl auth <status | unlock <user> | enable-totp <user> | enable-fido2 <user>>
+  black-devin-ctl auth <status | unlock <user> | enable-totp <user> | enable-fido2 <user> | enable-fingerprint <user>>
   black-devin-ctl user <list | create <name> --tier <standard|operator|admin>>
   black-devin-ctl oobe [--reset]
   black-devin-ctl --help
@@ -686,8 +688,25 @@ EOF
             DEBIAN_FRONTEND=noninteractive pam-auth-update --package
             badge_ok "FIDO2/U2F hardware key enrolled for '${user}' and enabled via PAM."
             ;;
+        enable-fingerprint)
+            local user="${1:-}"
+            [[ -z "$user" ]] && { echo "ERROR: Username required." >&2; exit 1; }
+            require_root auth enable-fingerprint "$user"
+            if ! id "$user" >/dev/null 2>&1; then
+                echo "ERROR: User '${user}' does not exist." >&2
+                exit 1
+            fi
+            if ! command -v fprintd-enroll >/dev/null 2>&1; then
+                echo "ERROR: fprintd / libpam-fprintd is not installed (run: sudo black-devin-ctl sync-tools)." >&2
+                exit 1
+            fi
+            echo "==> Enrolling fingerprint for '${user}' (touch sensor repeatedly when prompted)..."
+            fprintd-enroll "$user"
+            DEBIAN_FRONTEND=noninteractive pam-auth-update --enable fprintd --package
+            badge_ok "Fingerprint authentication enrolled for '${user}' and enabled via PAM."
+            ;;
         *)
-            echo "ERROR: Unknown auth subcommand '$sub'. Use: status | unlock <user> | enable-totp <user> | enable-fido2 <user>" >&2
+            echo "ERROR: Unknown auth subcommand '$sub'. Use: status | unlock <user> | enable-totp <user> | enable-fido2 <user> | enable-fingerprint <user>" >&2
             exit 1
             ;;
     esac
@@ -851,7 +870,7 @@ cmd_sync_tools() {
         wafw00f smbclient ldap-utils hping3 netdiscover rkhunter \
         gocryptfs cryfs sirikali onionshare nyx seahorse pass opensnitch python3-opensnitch-ui \
         minisign xclip rfkill libnotify-bin borgbackup vorta restic blueman arandr chkrootkit redshift-gtk \
-        systemd-cryptsetup tpm2-tools mokutil \
+        systemd-cryptsetup tpm2-tools mokutil fprintd libpam-fprintd \
         gnome-software gnome-software-plugin-flatpak libspa-0.2-bluetooth ffmpeg gstreamer1.0-libav gstreamer1.0-plugins-good cups system-config-printer \
         cppcheck clang-tidy clang-format shfmt python3-mypy python3-flake8 \
         lcov gcovr zzuf apache2-utils mariadb-client mycli buildah zoxide ncdu \
@@ -1562,6 +1581,124 @@ cmd_apt_repo() {
     esac
 }
 
+cmd_display() {
+    local sub="${1:-status}"
+    shift || true
+    case "${sub}" in
+        -h|--help|help)
+            cat <<'EOF'
+Usage:
+  black-devin-ctl display status
+  black-devin-ctl display scale <1|1.5|2>
+  black-devin-ctl display arandr
+EOF
+            ;;
+        status)
+            echo -e "${C_CYAN}=== Black Devin Display & HiDPI Status ===${C_RESET}"
+            if [[ -n "${DISPLAY:-}" ]] && command -v xrandr >/dev/null 2>&1; then
+                xrandr --query 2>/dev/null | grep -E ' connected| disconnected' | head -n 10 || true
+            else
+                echo "  (No active X11 DISPLAY — run inside desktop session to inspect monitors.)"
+            fi
+            if command -v xfconf-query >/dev/null 2>&1 && [[ -n "${DISPLAY:-}" ]]; then
+                echo "  GDK scale: $(xfconf-query -c xsettings -p /Gdk/WindowScalingFactor 2>/dev/null || echo default)"
+                echo "  Xft DPI:   $(xfconf-query -c xsettings -p /Xft/DPI 2>/dev/null || echo default)"
+            fi
+            ;;
+        scale)
+            local factor="${1:-}"
+            local gdk_scale xft_dpi qt_scale
+            case "${factor}" in
+                1)   gdk_scale=1; xft_dpi=96;  qt_scale=1 ;;
+                1.5) gdk_scale=1; xft_dpi=144; qt_scale=1.5 ;;
+                2)   gdk_scale=2; xft_dpi=192; qt_scale=2 ;;
+                *)
+                    echo "ERROR: Scale must be 1, 1.5, or 2." >&2
+                    exit 1
+                    ;;
+            esac
+            if command -v xfconf-query >/dev/null 2>&1 && [[ -n "${DISPLAY:-}" ]]; then
+                xfconf-query -c xsettings -p /Gdk/WindowScalingFactor -n -t int -s "${gdk_scale}"
+                xfconf-query -c xsettings -p /Xft/DPI -n -t int -s "${xft_dpi}"
+            fi
+            mkdir -p "${HOME}/.config/environment.d"
+            cat > "${HOME}/.config/environment.d/60-black-devin-hidpi.conf" <<EOF
+# Managed by black-devin-ctl display scale ${factor}
+GDK_SCALE=${gdk_scale}
+QT_SCALE_FACTOR=${qt_scale}
+EOF
+            badge_ok "HiDPI scaling set to ${factor}x (DPI=${xft_dpi}, GDK_SCALE=${gdk_scale}). Log out/in for Qt/Electron apps."
+            ;;
+        arandr)
+            if command -v arandr >/dev/null 2>&1; then
+                exec arandr
+            else
+                echo "ERROR: arandr is not installed." >&2
+                exit 1
+            fi
+            ;;
+        *)
+            echo "ERROR: Use: display [status | scale <1|1.5|2> | arandr]" >&2
+            exit 1
+            ;;
+    esac
+}
+
+cmd_hardware_check() {
+    echo -e "${C_CYAN}=== Black Devin Bare-Metal Hardware Check ===${C_RESET}"
+    local cpu_virt="no"
+    grep -qE '(vmx|svm)' /proc/cpuinfo 2>/dev/null && cpu_virt="yes"
+    [[ -e /dev/kvm ]] && badge_ok "Virtualization: /dev/kvm ready (CPU flags=${cpu_virt})" || badge_warn "Virtualization: /dev/kvm unavailable (CPU flags=${cpu_virt})"
+    [[ -e /dev/tpmrm0 ]] && badge_ok "TPM 2.0: /dev/tpmrm0 present" || badge_warn "TPM 2.0: not detected"
+    if [[ -d /sys/firmware/efi ]]; then
+        local sb="unknown"
+        command -v mokutil >/dev/null 2>&1 && sb="$(mokutil --sb-state 2>/dev/null | head -n1 || echo unknown)"
+        badge_ok "Firmware: UEFI (${sb})"
+    else
+        badge_warn "Firmware: Legacy BIOS"
+    fi
+    if compgen -G "/dev/dri/renderD*" >/dev/null 2>&1; then
+        badge_ok "GPU DRM: $(find /dev/dri -maxdepth 1 -name 'renderD*' 2>/dev/null | tr '\n' ' ')"
+    else
+        badge_warn "GPU DRM: no /dev/dri/renderD* device"
+    fi
+    if [[ -d /sys/class/ieee80211 ]] && [[ -n "$(ls -A /sys/class/ieee80211 2>/dev/null || true)" ]]; then
+        badge_ok "Wi-Fi: wireless phy present ($(ls -1 /sys/class/ieee80211 | tr '\n' ' '))"
+    else
+        badge_warn "Wi-Fi: no wireless phy detected (expected in VMs)"
+    fi
+    if [[ -d /sys/class/bluetooth ]] && [[ -n "$(ls -A /sys/class/bluetooth 2>/dev/null || true)" ]]; then
+        badge_ok "Bluetooth: adapter present (AutoEnable=false privacy default)"
+    else
+        badge_warn "Bluetooth: no adapter detected"
+    fi
+    if [[ -r /sys/power/mem_sleep ]]; then
+        echo "  Sleep modes: $(cat /sys/power/mem_sleep 2>/dev/null || echo unknown)"
+    fi
+    if compgen -G "/sys/class/power_supply/BAT*" >/dev/null 2>&1; then
+        badge_ok "Battery: $(ls -1 /sys/class/power_supply | grep '^BAT' | tr '\n' ' ')"
+    else
+        echo "  Battery: none detected (desktop/VM)"
+    fi
+    if command -v fprintd-list >/dev/null 2>&1; then
+        badge_ok "Fingerprint stack: fprintd installed (D-Bus on-demand)"
+    else
+        badge_warn "Fingerprint stack: not installed"
+    fi
+    if [[ -d /run/live/persistence ]]; then
+        badge_ok "Live USB persistence: active (/run/live/persistence)"
+    elif [[ -d /run/live/medium ]]; then
+        badge_warn "Live USB persistence: not enabled (boot with Persistent entry + persistence partition)"
+    else
+        badge_ok "Storage mode: installed disk"
+    fi
+    if [[ -x /etc/systemd/system-sleep/99-black-devin-resume ]]; then
+        badge_ok "Suspend-resume hook: installed (/etc/systemd/system-sleep/99-black-devin-resume)"
+    else
+        badge_warn "Suspend-resume hook: missing"
+    fi
+}
+
 shift || true
 case "$ACTION" in
     status)           cmd_status "$@" ;;
@@ -1581,6 +1718,8 @@ case "$ACTION" in
     repair)           cmd_repair "$@" ;;
     disk-encrypt)     cmd_disk_encrypt "$@" ;;
     apt-repo)         cmd_apt_repo "$@" ;;
+    display)          cmd_display "$@" ;;
+    hardware-check)   cmd_hardware_check "$@" ;;
     mac)              cmd_mac "$@" ;;
     lab)              cmd_lab "$@" ;;
     net)              cmd_net "$@" ;;

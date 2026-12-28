@@ -1,7 +1,7 @@
 # Black Devin
 
 [![CI](https://github.com/PradeepSelvi/Black-Devin-/actions/workflows/ci.yml/badge.svg)](https://github.com/PradeepSelvi/Black-Devin-/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/Release-v2.2.0-0ea5e9?logo=github)](https://github.com/PradeepSelvi/Black-Devin-/releases/tag/v2.2.0)
+[![Release](https://img.shields.io/badge/Release-v2.2.1-0ea5e9?logo=github)](https://github.com/PradeepSelvi/Black-Devin-/releases/tag/v2.2.1)
 [![Debian 13](https://img.shields.io/badge/Debian-13%20(trixie)-A81D33?logo=debian&logoColor=white)](https://www.debian.org/)
 [![Linux 6.12 LTS](https://img.shields.io/badge/Kernel-6.12%20LTS-FCC624?logo=linux&logoColor=black)](https://kernel.org/)
 [![SBOM](https://img.shields.io/badge/SBOM-CycloneDX%201.5%20%E2%80%A2%203%2C273%20pkgs-16a34a)](SECURITY.md#verifying-build-artifacts)
@@ -9,7 +9,7 @@
 
 **Black Devin** is a reproducible, privacy-hardened, user-sovereign **Debian 13 (`trixie`, `amd64`)** hybrid BIOS + UEFI Live & Installable OS built for **software engineering**, **QA testing**, **reverse engineering**, **OSINT/DFIR**, and **daily-driver productivity** — engineered with Debian `live-build`, zero Snap, zero telemetry defaults, zero `exim4` MTA, zero `geoclue-2.0`, offline-capable Calamares 3.3 installation, and a unified control plane.
 
-**[Architecture](docs/ARCHITECTURE.md)** • **[CLI Reference](docs/CLI_REFERENCE.md)** • **[Security Policy](SECURITY.md)** • **[Contributing](CONTRIBUTING.md)** • **[Changelog](CHANGELOG.md)**
+**[Architecture](docs/ARCHITECTURE.md)** • **[CLI Reference](docs/CLI_REFERENCE.md)** • **[Hardware Guide](docs/HARDWARE_COMPATIBILITY.md)** • **[Security Policy](SECURITY.md)** • **[Contributing](CONTRIBUTING.md)** • **[Changelog](CHANGELOG.md)**
 
 ---
 
@@ -36,7 +36,7 @@ flowchart LR
 
 ---
 
-## Key Capabilities (`v2.2.0`)
+## Key Capabilities (`v2.2.1`)
 
 - **Complete Dev, QA Testing, RE, Office & DFIR Workstation (~`5.8 GiB` ISO, `3,280` SBOM components):**
   - **Languages & IDEs:** VS Code (`code-insiders` opt-in via `black-devin-setup vscode-insiders`), `.NET 8`, Java 21 & 25, C/C++ (`gcc`, `clang`, `clangd`, `cmake`, `ninja`, `lldb`, `valgrind`), Python 3, **`uv 0.14.0` + `uvx`**, **`mise v2026.12.19`**, Node.js/npm, Rust (`/opt/rust`), Go `1.27.5`, `neovim`, `gh`, `lazygit`, `meld`, `sqlitebrowser`, `pgcli`, `mycli`, `mariadb-client`, `postgresql-client`, `redis-tools`, `buildah`, `openocd`/`picocom`, `adb`/`fastboot`.
@@ -164,7 +164,7 @@ sudo black-devin-ctl upgrade --full --require-sig
 ├── build.sh                  # Reproducible build wrapper + cache + SBOM/manifest export
 ├── configure.sh              # live-build config & PROFILE/DESKTOP/DIST toggles
 ├── test-iso.sh               # QEMU BIOS / UEFI / Secure Boot / smoke & smoke-gui tester
-├── VERSION                   # Semantic release version (2.2.0)
+├── VERSION                   # Semantic release version (2.2.1)
 ├── CHANGELOG.md              # Release history
 ├── CODE_OF_CONDUCT.md        # Contributor Covenant v2.1
 ├── CONTRIBUTING.md           # Standards & local CI validation guide

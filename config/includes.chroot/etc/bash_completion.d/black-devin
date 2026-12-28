@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Bash completions for black-devin-ctl and black-devin-setup
 
 _black_devin_ctl() {
@@ -9,7 +10,7 @@ _black_devin_ctl() {
     }
 
     if [[ "$cword" -eq 1 ]]; then
-        COMPREPLY=( $(compgen -W "status doctor upgrade sync-tools profile grub-password mode vpn-killswitch usbguard-init hardware-privacy signing-key privacy-audit panic battery-cap repair disk-encrypt apt-repo mac lab net audit snapshot auth user oobe --help" -- "$cur") )
+        COMPREPLY=( $(compgen -W "status doctor upgrade sync-tools profile grub-password mode vpn-killswitch usbguard-init hardware-privacy signing-key privacy-audit panic battery-cap repair disk-encrypt apt-repo display hardware-check mac lab net audit snapshot auth user oobe --help" -- "$cur") )
         return 0
     fi
 
@@ -78,8 +79,15 @@ _black_devin_ctl() {
         snapshot)
             [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "create list" -- "$cur") )
             ;;
+        display)
+            if [[ "$cword" -eq 2 ]]; then
+                COMPREPLY=( $(compgen -W "status scale arandr" -- "$cur") )
+            elif [[ "${COMP_WORDS[2]}" == "scale" && "$cword" -eq 3 ]]; then
+                COMPREPLY=( $(compgen -W "1 1.5 2" -- "$cur") )
+            fi
+            ;;
         auth)
-            [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "status unlock enable-totp enable-fido2" -- "$cur") )
+            [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "status unlock enable-totp enable-fido2 enable-fingerprint" -- "$cur") )
             ;;
         oobe)
             [[ "$cword" -eq 2 ]] && COMPREPLY=( $(compgen -W "--reset" -- "$cur") )

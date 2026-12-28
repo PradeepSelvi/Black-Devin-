@@ -56,6 +56,7 @@ mkdir -p \
     "${PKG_ROOT}/usr/share/backgrounds" \
     "${PKG_ROOT}/etc/nftables.d" \
     "${PKG_ROOT}/etc/systemd/system" \
+    "${PKG_ROOT}/etc/systemd/system-sleep" \
     "${PKG_ROOT}/etc/systemd/system/polkit.service.d" \
     "${PKG_ROOT}/etc/systemd/system/systemd-logind.service.d" \
     "${PKG_ROOT}/etc/systemd/journald.conf.d" \
@@ -110,6 +111,12 @@ install -m 0644 "${SRC_CHROOT}/etc/xdg/menus/applications-merged/black-devin.men
     "${PKG_ROOT}/etc/xdg/menus/applications-merged/black-devin.menu"
 install -m 0644 "${SRC_CHROOT}/etc/apparmor.d/code-insiders" \
     "${PKG_ROOT}/etc/apparmor.d/code-insiders"
+for aa_prof in usr.local.bin.black-devin-panic usr.local.bin.black-devin-webapp usr.local.bin.adlab; do
+    install -m 0644 "${SRC_CHROOT}/etc/apparmor.d/${aa_prof}" \
+        "${PKG_ROOT}/etc/apparmor.d/${aa_prof}"
+done
+install -m 0755 "${SRC_CHROOT}/etc/systemd/system-sleep/99-black-devin-resume" \
+    "${PKG_ROOT}/etc/systemd/system-sleep/99-black-devin-resume"
 install -m 0644 "${SRC_CHROOT}/etc/fail2ban/jail.d/10-black-devin.conf" \
     "${PKG_ROOT}/etc/fail2ban/jail.d/10-black-devin.conf"
 install -m 0644 "${SRC_CHROOT}/usr/share/xsessions/black-devin-oobe.desktop" \

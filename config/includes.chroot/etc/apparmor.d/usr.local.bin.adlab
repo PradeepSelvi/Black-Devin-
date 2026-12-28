@@ -1,0 +1,33 @@
+# Black Devin AppArmor profile for adlab (defensive dev/SAST/air-gapped lab orchestrator)
+#include <tunables/global>
+
+profile adlab /usr/local/bin/adlab flags=(attach_disconnected) {
+  #include <abstractions/base>
+  #include <abstractions/bash>
+  #include <abstractions/nameservice>
+
+  capability net_admin,
+  capability net_raw,
+
+  /usr/local/bin/adlab r,
+  /bin/bash rix,
+  /usr/bin/bash rix,
+  /usr/bin/* rix,
+  /usr/sbin/* rix,
+  /usr/local/bin/* rUx,
+  /usr/local/go/bin/* rUx,
+  /opt/rust/cargo/bin/* rUx,
+  /opt/adlab/** r,
+  /etc/black-devin* r,
+  /etc/nftables.d/** r,
+  /dev/kvm rw,
+  /dev/null rw,
+  /dev/tty rw,
+  owner @{HOME}/** rw,
+  owner @{PWD}/** rw,
+  /tmp/** rwk,
+  @{PROC}/** r,
+  /sys/** r,
+  /run/systemd/** r,
+  /run/podman/** rw,
+}

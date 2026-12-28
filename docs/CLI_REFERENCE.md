@@ -1,6 +1,6 @@
 # Black Devin CLI & Operator Reference
 
-Complete command reference for **Black Devin `v2.2.0`** — unified control plane, on-demand software provisioning, privacy/sovereignty tools, defensive labs, and desktop shortcuts.
+Complete command reference for **Black Devin `v2.2.1`** — unified control plane, on-demand software provisioning, privacy/sovereignty tools, defensive labs, and desktop shortcuts.
 
 ---
 
@@ -55,6 +55,9 @@ Complete command reference for **Black Devin `v2.2.0`** — unified control plan
 | `sudo black-devin-ctl auth unlock <user>` | `sudo` | Resets `pam_faillock` lockout counter |
 | `sudo black-devin-ctl auth enable-totp <user>` | `sudo` | Enrolls TOTP 2FA via `google-authenticator` |
 | `sudo black-devin-ctl auth enable-fido2 <user>` | `sudo` | Enrolls FIDO2/YubiKey hardware key via `pam_u2f` |
+| `black-devin-ctl display [status\|scale <1\|1.5\|2>\|arandr]` | User | Multi-monitor & HiDPI scaling helper (XFCE `xsettings` + `environment.d`) |
+| `black-devin-ctl hardware-check` | User | Bare-metal hardware check: KVM, TPM 2.0, UEFI/SB, GPU, Wi-Fi/BT, sleep, battery, `fprintd`, persistence |
+| `sudo black-devin-ctl auth enable-fingerprint <user>` | `sudo` | Enrolls fingerprint via `fprintd` and enables `pam_fprintd` on demand |
 | `black-devin-ctl user list` | User | Lists users and RBAC tiers (`Tier 1 Admin`, `Tier 2 Operator`, `Tier 3 Standard`) |
 | `sudo black-devin-ctl user create <name> --tier <standard\|operator\|admin>` | `sudo` | Creates a user with `0750` home and tier-scoped groups |
 | `sudo black-devin-ctl grub-password` | `sudo` | Configures interactive PBKDF2 password protection for GRUB superuser `root` |

@@ -21,7 +21,7 @@ jobs:
       - name: Install validation tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y dpkg dpkg-dev shellcheck bats python3 python3-yaml
+          sudo apt-get install -y dpkg dpkg-dev shellcheck bats apparmor python3 python3-yaml
 
       - name: Verify Unix LF line endings
         run: |
@@ -73,6 +73,7 @@ jobs:
             config/includes.chroot/usr/local/sbin/black-devin-oobe-handoff-cleanup \
             config/includes.chroot/lib/live/config/9991-black-devin-groups \
             config/includes.chroot/lib/live/config/9992-black-devin-oobe \
+            config/includes.chroot/etc/systemd/system-sleep/99-black-devin-resume \
             packages/black-devin-base/DEBIAN/preinst \
             packages/black-devin-base/DEBIAN/postinst; do
             sh -n "$s"
@@ -106,8 +107,16 @@ jobs:
             config/includes.chroot/usr/local/sbin/black-devin-oobe-handoff-cleanup \
             config/includes.chroot/lib/live/config/9991-black-devin-groups \
             config/includes.chroot/lib/live/config/9992-black-devin-oobe \
+            config/includes.chroot/etc/systemd/system-sleep/99-black-devin-resume \
             packages/black-devin-base/DEBIAN/preinst \
             packages/black-devin-base/DEBIAN/postinst
+
+      - name: Validate AppArmor profiles
+        run: |
+          for p in config/includes.chroot/etc/apparmor.d/*; do
+            apparmor_parser -Q --preprocess "$p" >/dev/null
+            echo "OK: $p"
+          done
 
       - name: Validate config/toolchains.lock SHA256 pins
         run: |
@@ -271,3 +280,30 @@ jobs:
           bash config/includes.chroot/usr/local/bin/adlab-avd --help >/dev/null
           bats tests/cli.bats
           echo "OK: CLI smoke & bats unit tests passed."
+
+  deb-upgrade-test:
+    name: Debian 13 Container Install & Upgrade Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build black-devin-base .deb
+        run: bash ./scripts/build-deb.sh dist
+
+      - name: Test fresh install and conffile-preserving upgrade in debian:trixie-slim
+        run: |
+          docker run --rm -v "${PWD}/dist:/pkg:ro" debian:trixie-slim bash -euo pipefail -c '
+            apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends bash coreutils sudo ufw systemd adduser passwd
+            dpkg -i /pkg/black-devin-base_*.deb
+            getent group proc
+            test -f /etc/black-devin/release-signing.pub
+            test "$(stat -c %a /etc/black-devin/release-signing.pub)" = "644"
+            test "$(stat -c %a /etc/sudoers.d)" = "750"
+            test "$(stat -c %a /var/log/sudo-io)" = "700"
+            echo "# user-local-edit-sentinel" >> /etc/sysctl.d/99-black-devin-privacy.conf
+            dpkg -i --force-confdef --force-confold /pkg/black-devin-base_*.deb
+            grep -q "# user-local-edit-sentinel" /etc/sysctl.d/99-black-devin-privacy.conf
+            echo "OK: Fresh install, preinst/postinst, permissions, and conffile-preserving upgrade verified."
+          '

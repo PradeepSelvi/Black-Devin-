@@ -1,0 +1,30 @@
+# Black Devin AppArmor profile for black-devin-webapp (isolated Firefox ESR web-app builder)
+#include <tunables/global>
+
+profile black-devin-webapp /usr/local/bin/black-devin-webapp flags=(attach_disconnected) {
+  #include <abstractions/base>
+  #include <abstractions/bash>
+
+  /usr/local/bin/black-devin-webapp r,
+  /bin/bash rix,
+  /usr/bin/bash rix,
+  /usr/bin/tr rix,
+  /usr/bin/sed rix,
+  /usr/bin/grep rix,
+  /usr/bin/cut rix,
+  /usr/bin/mkdir rix,
+  /usr/bin/chmod rix,
+  /usr/bin/rm rix,
+  /usr/bin/cat rix,
+  /usr/bin/update-desktop-database rix,
+
+  owner @{HOME}/.local/share/black-devin-webapps/ rw,
+  owner @{HOME}/.local/share/black-devin-webapps/** rw,
+  owner @{HOME}/.local/share/applications/ rw,
+  owner @{HOME}/.local/share/applications/bd-webapp-*.desktop rw,
+  owner @{HOME}/.local/share/applications/mimeinfo.cache* rw,
+  owner /tmp/** rw,
+  /usr/share/mime/** r,
+  /dev/tty rw,
+  /dev/null rw,
+}

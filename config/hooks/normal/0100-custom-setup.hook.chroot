@@ -347,7 +347,9 @@ chmod 644 /etc/audit/rules.d/* 2>/dev/null || true
 chmod 644 /etc/skel/.gitconfig 2>/dev/null || true
 chmod 644 /etc/skel/.mozilla/firefox/profiles.ini /etc/skel/.mozilla/firefox/default-esr/prefs.js 2>/dev/null || true
 chmod 644 /etc/skel/.mozilla/firefox/black-devin-lab/user.js 2>/dev/null || true
-chmod 644 /etc/apparmor.d/code-insiders 2>/dev/null || true
+chmod 644 /etc/apparmor.d/code-insiders /etc/apparmor.d/usr.local.bin.black-devin-panic /etc/apparmor.d/usr.local.bin.black-devin-webapp /etc/apparmor.d/usr.local.bin.adlab 2>/dev/null || true
+chmod 644 /etc/black-devin/release-signing.pub 2>/dev/null || true
+chmod 755 /etc/systemd/system-sleep/99-black-devin-resume 2>/dev/null || true
 chmod 644 /etc/xdg/menus/applications-merged/black-devin.menu /usr/share/desktop-directories/black-devin-*.directory /usr/share/applications/bd-*.desktop 2>/dev/null || true
 chmod 644 /usr/share/applications/black-devin-firefox-lab.desktop /usr/share/applications/black-devin-rofi.desktop /usr/share/applications/black-devin-oobe.desktop 2>/dev/null || true
 chmod 644 /usr/share/xsessions/black-devin-oobe.desktop 2>/dev/null || true

@@ -110,3 +110,26 @@ teardown() {
     run sh "${POSTINST}" bogus
     [ "$status" -eq 0 ]
 }
+
+@test "black-devin-ctl display, hardware-check, and auth enable-fingerprint guards work" {
+    run bash "${CTL}" display --help
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"scale <1|1.5|2>"* ]]
+
+    run bash "${CTL}" hardware-check
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Bare-Metal Hardware Check"* ]]
+
+    run bash "${CTL}" auth enable-fingerprint
+    [ "$status" -ne 0 ]
+}
+
+@test "bundled Minisign public key and suspend-resume hook are valid" {
+    local pub="${REPO_ROOT}/config/includes.chroot/etc/black-devin/release-signing.pub"
+    local resume="${REPO_ROOT}/config/includes.chroot/etc/systemd/system-sleep/99-black-devin-resume"
+    [ -f "$pub" ]
+    run grep -qE '^RW[A-Za-z0-9+/=]{50,}$' "$pub"
+    [ "$status" -eq 0 ]
+    run sh -n "$resume"
+    [ "$status" -eq 0 ]
+}

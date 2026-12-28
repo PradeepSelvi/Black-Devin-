@@ -64,6 +64,8 @@ libpam-pwquality
 libpam-google-authenticator
 libpam-u2f
 pamu2fcfg
+fprintd
+libpam-fprintd
 libpam-tmpdir
 qrencode
 firejail

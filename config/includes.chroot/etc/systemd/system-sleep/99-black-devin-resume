@@ -1,0 +1,19 @@
+#!/bin/sh
+# Black Devin systemd-sleep resume hook
+# Restores NetworkManager & flushes DNS cache after suspend/hibernate
+# WITHOUT overriding 'airgap' mode or auto-enabling Bluetooth.
+case "${1:-}" in
+    post)
+        MODE="daily"
+        if [ -f /var/lib/black-devin/mode ]; then
+            MODE="$(tr -d ' \t\r\n' < /var/lib/black-devin/mode 2>/dev/null || printf 'daily')"
+        fi
+        if [ "${MODE}" != "airgap" ]; then
+            if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager.service 2>/dev/null; then
+                command -v nmcli >/dev/null 2>&1 && nmcli networking on >/dev/null 2>&1 || true
+            fi
+            command -v resolvectl >/dev/null 2>&1 && resolvectl flush-caches >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+exit 0

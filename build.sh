@@ -199,6 +199,12 @@ if [[ -f "${LOCK_FILE}" ]]; then
     cp -f "${LOCK_FILE}" "${WORK_DIR}/config/includes.chroot/tmp/bd-toolchains/toolchains.lock"
     if [[ -f "${WORK_DIR}/config/pip-tools.requirements.txt" ]]; then
         cp -f "${WORK_DIR}/config/pip-tools.requirements.txt" "${WORK_DIR}/config/includes.chroot/tmp/bd-toolchains/pip-tools.requirements.txt"
+        PIP_REQ_SHA="$(sha256sum "${WORK_DIR}/config/pip-tools.requirements.txt" | awk '{print $1}')"
+        if [[ -f "${TOOLCHAIN_CACHE}/venv-tools.tar.gz" && -f "${TOOLCHAIN_CACHE}/venv-tools.req.sha256" ]] \
+            && [[ "$(cat "${TOOLCHAIN_CACHE}/venv-tools.req.sha256")" == "${PIP_REQ_SHA}" ]]; then
+            echo "==> [cache hit] venv-tools.tar.gz (pip-tools.requirements.txt SHA256 matched)"
+            cp -f "${TOOLCHAIN_CACHE}/venv-tools.tar.gz" "${WORK_DIR}/config/includes.chroot/tmp/bd-toolchains/venv-tools.tar.gz"
+        fi
     fi
     fetch_verified_toolchain "${GO_FILE}" "${GO_URL}" "${GO_SHA256}"
     fetch_verified_toolchain "${ANDROID_CMDLINE_FILE}" "${ANDROID_CMDLINE_URL}" "${ANDROID_CMDLINE_SHA256}"
@@ -239,11 +245,22 @@ if [[ "${BUILD_RC}" -ne 0 ]]; then
     exit "${BUILD_RC}"
 fi
 
-# Cache /opt/rust toolchain archive for faster/resilient future rebuilds
+# Cache /opt/rust and /opt/adlab/venv-tools archives for faster/resilient future rebuilds
 if [[ ! -f "${TOOLCHAIN_CACHE}/rust.tar.gz" && -x "${WORK_DIR}/chroot/opt/rust/cargo/bin/rustc" ]]; then
     mkdir -p "${TOOLCHAIN_CACHE}"
     echo "==> Caching /opt/rust toolchain for faster rebuilds: ${TOOLCHAIN_CACHE}/rust.tar.gz"
     tar -C "${WORK_DIR}/chroot/opt" -czf "${TOOLCHAIN_CACHE}/rust.tar.gz" rust || rm -f "${TOOLCHAIN_CACHE}/rust.tar.gz"
+fi
+if [[ -n "${PIP_REQ_SHA:-}" && -x "${WORK_DIR}/chroot/opt/adlab/venv-tools/bin/frida" ]]; then
+    if [[ ! -f "${TOOLCHAIN_CACHE}/venv-tools.tar.gz" || ! -f "${TOOLCHAIN_CACHE}/venv-tools.req.sha256" || "$(cat "${TOOLCHAIN_CACHE}/venv-tools.req.sha256")" != "${PIP_REQ_SHA}" ]]; then
+        mkdir -p "${TOOLCHAIN_CACHE}"
+        echo "==> Caching /opt/adlab/venv-tools for faster rebuilds: ${TOOLCHAIN_CACHE}/venv-tools.tar.gz"
+        if tar -C "${WORK_DIR}/chroot/opt/adlab" -czf "${TOOLCHAIN_CACHE}/venv-tools.tar.gz" venv-tools; then
+            echo "${PIP_REQ_SHA}" > "${TOOLCHAIN_CACHE}/venv-tools.req.sha256"
+        else
+            rm -f "${TOOLCHAIN_CACHE}/venv-tools.tar.gz" "${TOOLCHAIN_CACHE}/venv-tools.req.sha256"
+        fi
+    fi
 fi
 
 # Locate resulting ISO

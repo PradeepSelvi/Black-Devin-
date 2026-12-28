@@ -1,0 +1,36 @@
+# Black Devin AppArmor profile for black-devin-panic (screen lock, clipboard scrub & FUSE vault unmount)
+#include <tunables/global>
+
+profile black-devin-panic /usr/local/bin/black-devin-panic flags=(attach_disconnected) {
+  #include <abstractions/base>
+  #include <abstractions/bash>
+  #include <abstractions/nameservice>
+
+  capability dac_read_search,
+  capability kill,
+
+  /usr/local/bin/black-devin-panic r,
+  /bin/bash rix,
+  /usr/bin/bash rix,
+  /usr/bin/env rix,
+  /usr/bin/sudo rPx,
+  /usr/bin/ssh-add rix,
+  /usr/bin/gpgconf rix,
+  /usr/bin/xclip rix,
+  /usr/bin/pkill rix,
+  /usr/bin/rm rix,
+  /usr/bin/awk rix,
+  /usr/bin/fusermount3 rPx,
+  /usr/bin/fusermount rPx,
+  /usr/bin/xfce4-screensaver-command rix,
+  /usr/bin/loginctl rix,
+
+  @{PROC}/@{pid}/mounts r,
+  @{PROC}/[0-9]*/comm r,
+  @{PROC}/[0-9]*/stat r,
+  owner @{HOME}/.cache/xfce4/clipman/textsrc rw,
+  owner /run/user/@{uid}/** rw,
+  owner /tmp/** rw,
+  /dev/tty rw,
+  /dev/null rw,
+}

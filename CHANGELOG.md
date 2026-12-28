@@ -3,6 +3,24 @@
 All notable changes to **Black Devin** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.1] - 2026-12-28
+
+**Pre-Trusted Minisign Key, Cached PyPI Venv, Custom AppArmor Profiles, Container Upgrade CI & Bare-Metal Polish.**
+
+### Added
+- **Pre-trusted Minisign release public key (`/etc/black-devin/release-signing.pub`):** Bundled inside both the ISO and `black-devin-base` (`0644`, tracked in `conffiles`) so `sudo black-devin-ctl upgrade --full --require-sig` works out of the box.
+- **Cached `/opt/adlab/venv-tools` archive (`build.sh` + `0320`):** Keyed by `config/pip-tools.requirements.txt` SHA256 to skip re-downloading 100+ PyPI wheels on rebuilds and support offline rebuilds.
+- **3 Custom AppArmor profiles:** Added profiles for `black-devin-panic`, `black-devin-webapp`, and `adlab` (validated via `apparmor_parser -Q --preprocess` in CI and shipped in `black-devin-base`).
+- **Live Debian 13 container upgrade test (`deb-upgrade-test` in `ci.yml`):** Tests fresh `dpkg -i`, `preinst`/`postinst`, `proc` group creation, permissions, and conffile-preserving upgrade inside `debian:trixie-slim`.
+- **Bare-metal / real-hardware polish:**
+  - Suspend-resume hook `/etc/systemd/system-sleep/99-black-devin-resume` (restores NetworkManager & flushes DNS cache while respecting `airgap` mode and Bluetooth `AutoEnable=false`).
+  - Fingerprint PAM support (`fprintd`, `libpam-fprintd` — D-Bus on demand, zero idle RAM) via `sudo black-devin-ctl auth enable-fingerprint <user>`.
+  - HiDPI & multi-monitor CLI (`black-devin-ctl display [status|scale <1|1.5|2>|arandr]`).
+  - Bare-metal diagnostic (`black-devin-ctl hardware-check`) and [docs/HARDWARE_COMPATIBILITY.md](docs/HARDWARE_COMPATIBILITY.md).
+
+### Fixed
+- Includes the `ca64637` fixes: async Overview profile card in Control Center, unified `EXIT` trap & safe `rustup` download in `0300`, `adlab status` `uv`/`mise`/`vscode-insiders` clarity, `sync-tools` `v2.2+` banner, resilient OpenPGP key normalizer in `apt-repo.yml`, and synced docs.
+
 ## [2.2.0] - 2026-12-27
 
 **Enterprise Hardening, Async UI, ISO Size Optimization & Supply-Chain Trust Edition (Tracks 1–3).**

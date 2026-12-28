@@ -83,13 +83,19 @@ chmod 0644 /usr/local/bin/apktool.jar
 echo "==> [0320-re-and-testing-tools] Creating /opt/adlab/venv-tools (pinned PyPI requirements)..."
 mkdir -p /opt/adlab
 rm -rf /opt/adlab/venv-tools
-python3 -m venv /opt/adlab/venv-tools
-/opt/adlab/venv-tools/bin/pip install --no-cache-dir --upgrade pip
-if [[ -f "${STAGE_DIR}/pip-tools.requirements.txt" ]]; then
-    /opt/adlab/venv-tools/bin/pip install --no-cache-dir -r "${STAGE_DIR}/pip-tools.requirements.txt"
+if [[ -f "${STAGE_DIR}/venv-tools.tar.gz" ]]; then
+    echo "==> [0320-re-and-testing-tools] Restoring cached venv-tools.tar.gz (skipping PyPI download)..."
+    tar -C /opt/adlab -xzf "${STAGE_DIR}/venv-tools.tar.gz"
+    rm -f "${STAGE_DIR}/venv-tools.tar.gz"
 else
-    echo "ERROR: [0320] Missing ${STAGE_DIR}/pip-tools.requirements.txt!" >&2
-    exit 1
+    python3 -m venv /opt/adlab/venv-tools
+    /opt/adlab/venv-tools/bin/pip install --no-cache-dir --upgrade pip
+    if [[ -f "${STAGE_DIR}/pip-tools.requirements.txt" ]]; then
+        /opt/adlab/venv-tools/bin/pip install --no-cache-dir -r "${STAGE_DIR}/pip-tools.requirements.txt"
+    else
+        echo "ERROR: [0320] Missing ${STAGE_DIR}/pip-tools.requirements.txt!" >&2
+        exit 1
+    fi
 fi
 find /opt/adlab/venv-tools -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null || true
 rm -rf /usr/share/doc/*/examples 2>/dev/null || true
